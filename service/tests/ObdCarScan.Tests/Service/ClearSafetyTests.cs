@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using ObdCarScan.CableSimulator;
 using ObdCarScan.Service;
+using ObdCarScan.Service.Storage;
 using ObdCarScan.Tests.Support;
 
 namespace ObdCarScan.Tests.Service;
@@ -249,6 +250,49 @@ public sealed class ClearSafetyTests
     }
 
     /// <summary>Regresión: al recargar la página durante un borrado se perdía cómo había acabado.</summary>
+    /// <summary>
+    /// Regresión: si entre la última comprobación y el envío pasaba tiempo (un disco ocupado, el portátil suspendido), se
+    /// enviaba con lo que se sabía antes.
+    /// </summary>
+    [Fact]
+    public async Task Si_pasa_el_tiempo_entre_comprobar_y_enviar_se_vuelve_a_comprobar()
+    {
+        await using var setup = await ClearSetup.Start();
+        var key = Key(await setup.Prepare());
+        var database = setup.Service.Service<Database>();
+        SqliteConnection? other = null;
+        var last = false;
+        // Justo al comprobar el coche por última vez, otro programa ocupa la base de datos y el envío tiene que esperar.
+        setup.Cable.Script = (_, data) =>
+        {
+            last |= data is [0x18, ..];
+            if (last && other is null && data is [0x2C, 0x10, ..])
+            {
+                other = database.Open();
+                other.Execute("BEGIN IMMEDIATE");
+            }
+
+            return null;
+        };
+        var running = setup.Executed(key);
+        for (var i = 0; i < 200 && other is null; i++)
+        {
+            await Task.Delay(20);
+        }
+
+        setup.Cable.Car.EngineRunning = true;
+        await Task.Delay(3_500);
+        Assert.NotNull(other);
+        other.Execute("ROLLBACK");
+        await other.DisposeAsync();
+
+        var result = await running;
+
+        Assert.Equal("aborted", Outcome(result));
+        Assert.Contains("Motor en marcha", Message(result), StringComparison.Ordinal);
+        Assert.Equal(0, setup.Writes);
+    }
+
     [Fact]
     public async Task El_resultado_se_puede_volver_a_ver()
     {

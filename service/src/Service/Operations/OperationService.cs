@@ -631,9 +631,18 @@ public sealed class OperationService
 
     private sealed class ExecuteJob(OperationService service, Pending pending) : OperationJob(service, "borrar averías")
     {
+        /// <summary>Cuánto puede tardar el envío desde la última comprobación del coche; después se repite.</summary>
+        private static readonly TimeSpan CheckIsFresh = TimeSpan.FromSeconds(3);
+
+        /// <summary>Cuántas veces se repite antes de renunciar: algo va demasiado lento para escribir.</summary>
+        private const int MaximumChecks = 3;
+
         private readonly TaskCompletionSource<OperationResult> _completion =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
         private Phase _phase;
+        private DateTimeOffset _checkedAt;
+        private int _checks;
+        private bool _announced;
         private bool _sent;
         private bool _reported;
         private SourceResult<bool>? _write;
@@ -714,6 +723,8 @@ public sealed class OperationService
         /// <summary>Lo último antes de enviar: desde la preparación han podido pasar hasta 60 segundos.</summary>
         private bool CheckConditions()
         {
+            _checkedAt = Service._time.GetUtcNow();
+            _checks++;
             var (state, problem) = Service.ReadState(Source!);
             if (state is null)
             {
@@ -747,11 +758,25 @@ public sealed class OperationService
             Progress(pending.Address, "Borrando");
             try
             {
-                Service._operations.WillSend(Id, pending.Address, E90Modules.Find(pending.Address).ShortName, pending.CopyScanId);
+                if (!_announced)
+                {
+                    Service._operations.WillSend(
+                        Id, pending.Address, E90Modules.Find(pending.Address).ShortName, pending.CopyScanId);
+                    _announced = true;
+                }
             }
             catch (SqliteException e)
             {
                 return Abort($"no se puede anotar la operación en el registro ({e.Message}).");
+            }
+
+            // Un disco ocupado o el portátil suspendido pueden separar la comprobación del envío: con lo de antes no se envía,
+            // y se vuelve a mirar todo, también que sean el mismo módulo y las mismas averías.
+            if (Service._time.GetUtcNow() - _checkedAt > CheckIsFresh)
+            {
+                _phase = Phase.CheckModule;
+                return _checks >= MaximumChecks
+                    && Abort("no se ha podido comprobar el coche justo antes de enviar; todo va demasiado lento.");
             }
 
             // Antes de enviar: si algo falla a partir de aquí, no se sabe si la centralita lo hizo.
