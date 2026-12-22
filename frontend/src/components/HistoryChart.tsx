@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   LineChart,
   Line,
@@ -23,20 +23,22 @@ interface Point {
 export function HistoryChart({ data }: Props) {
   const [history, setHistory] = useState<Point[]>([]);
 
-  useEffect(() => {
-    if (!data) return;
-    setHistory((prev) => {
-      const next = [
+  // Adjusting state while rendering is React's recommended pattern for
+  // accumulating values from a changing prop (no effect, no extra commit).
+  const [previous, setPrevious] = useState<OBDData | null>(null);
+  if (data && data !== previous) {
+    setPrevious(data);
+    setHistory((prev) =>
+      [
         ...prev,
         {
           time: new Date(data.timestamp * 1000).toLocaleTimeString(),
           rpm: data.rpm ?? 0,
           coolant: data.coolant_temp ?? 0,
         },
-      ];
-      return next.slice(-40);
-    });
-  }, [data]);
+      ].slice(-40),
+    );
+  }
 
   return (
     <section className="bg-[#1c2128] border border-[#2a303a] rounded p-5 mx-7 mb-7">

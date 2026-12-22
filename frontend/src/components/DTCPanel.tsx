@@ -3,18 +3,11 @@ import type { DTCCode } from "../types";
 
 export function DTCPanel() {
   const [codes, setCodes] = useState<DTCCode[]>([]);
-  const [confirming, setConfirming] = useState(false);
 
   async function scan() {
     const res = await fetch("/api/dtc");
     const json = await res.json();
     setCodes(json.codes);
-  }
-
-  async function clear() {
-    await fetch("/api/dtc/clear", { method: "POST" });
-    setConfirming(false);
-    scan();
   }
 
   return (
@@ -29,36 +22,19 @@ export function DTCPanel() {
             Escanear
           </button>
           <button
-            onClick={() => setConfirming(true)}
-            className="bg-[#a13d3d] text-[#f2e6e6] font-semibold text-sm px-4 py-2 rounded"
+            disabled
+            title="Desactivado: esta versión no comprueba el resultado del borrado"
+            className="bg-[#2a303a] text-[#7a828e] font-semibold text-sm px-4 py-2 rounded cursor-not-allowed"
           >
             Borrar códigos
           </button>
         </div>
       </div>
 
-      {confirming && (
-        <div className="bg-[#26201d] border border-[#c98a2c] rounded p-3 mb-3 text-sm">
-          <p className="mb-2">
-            Vas a borrar el historial de fallos. Si no has solucionado la
-            causa, el código puede volver a aparecer.
-          </p>
-          <div className="flex gap-2">
-            <button
-              onClick={clear}
-              className="bg-[#a13d3d] text-[#f2e6e6] text-xs font-semibold px-3 py-1.5 rounded"
-            >
-              Confirmar borrado
-            </button>
-            <button
-              onClick={() => setConfirming(false)}
-              className="bg-[#2a303a] text-[#d8dce2] text-xs font-semibold px-3 py-1.5 rounded"
-            >
-              Cancelar
-            </button>
-          </div>
-        </div>
-      )}
+      <p className="text-[#c98a2c] text-xs mb-3">
+        El borrado está desactivado: esta versión no comprueba si la centralita
+        lo ha aceptado.
+      </p>
 
       <ul className="border-t border-[#2a303a]">
         {codes.length === 0 && (

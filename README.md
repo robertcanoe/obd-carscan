@@ -1,5 +1,8 @@
 # obd-carscan
 
+> **Aviso:** esta versión **no es fiable para diagnosticar**. Puede decir «sin fallos» cuando los hay
+> e indicar «Conectado» sin estarlo. El borrado de códigos está desactivado.
+
 Aplicación de diagnóstico OBD-II para vehículos, pensada inicialmente para un BMW 320d E90,pero preparada para ampliarse a otros coches de la familia. Permite conectar un adaptador ELM327 al puerto OBD-II del coche y visualizar en el ordenador, en tiempo real, los principales parámetros del motor.
 
 ## Qué hace
