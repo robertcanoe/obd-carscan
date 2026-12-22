@@ -30,6 +30,8 @@ Diagnóstico para un **BMW 320d E90 LCI (2009), motor N47**, desde un portátil 
 Cada parámetro aparece «sin validar» hasta que lo contrastes en tu coche con otro medio. La frecuencia
 de lectura se mide y se muestra; con el cable real todavía no se ha medido.
 
+**[Manual de uso](docs/MANUAL.md):** conexión, cómo interpretar las averías, operaciones y qué hacer si algo falla.
+
 ## Qué necesitas
 
 - Un cable K+DCAN **con chip FTDI** (USB `0403:6001`). Un ELM327 **no sirve**: solo ofrece los códigos
