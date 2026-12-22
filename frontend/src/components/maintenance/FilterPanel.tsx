@@ -22,9 +22,7 @@ export function FilterPanel() {
       {error && <Notice tone="text-high">{error}</Notice>}
       {!data && !error && <p className="text-muted">Cargando…</p>}
       {data?.problem && <Notice>La última lectura del filtro falló: {data.problem}</Notice>}
-      {data && !data.readAt && (
-        <p className="text-muted">Sin datos: hace falta escanear con la DDE identificada.</p>
-      )}
+      {data?.missing && <p className="text-muted">{data.missing}</p>}
       {data?.readAt && (
         <>
           <p className="text-sm text-muted">

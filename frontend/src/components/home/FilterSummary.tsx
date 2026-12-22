@@ -16,7 +16,7 @@ export function FilterSummary() {
         Filtro de partículas
       </h2>
       {error && <Notice tone="text-high">{error}</Notice>}
-      {data && !data.readAt && <p className="text-sm text-muted">Sin datos: escanea el coche.</p>}
+      {data?.missing && <p className="text-sm text-muted">{data.missing}</p>}
       <ul className="flex flex-col gap-1">
         {values.map((v) => (
           <li key={v.name} className="flex justify-between gap-3 text-sm">

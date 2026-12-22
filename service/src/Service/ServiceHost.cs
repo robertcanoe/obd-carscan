@@ -220,7 +220,7 @@ public static class ServiceHost
         if (!Directory.Exists(root))
         {
             app.MapGet("/", () => Results.Text(
-                    "La interfaz no está compilada. Ejecuta «npm run build» en frontend/ y vuelve a compilar el servicio.",
+                    "La interfaz no está compilada. Ejecuta «pnpm build» en frontend/ y vuelve a compilar el servicio.",
                     "text/plain; charset=utf-8"))
                 .ExcludeFromDescription();
             return;

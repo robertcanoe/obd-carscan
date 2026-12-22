@@ -21,6 +21,17 @@ public static class DemoProfile
 
     public static SimulatedCar CreateCar() => SimulatedCar.CreateDemo(sgbd => Store.Variant(sgbd));
 
+    /// <summary>El mismo coche con otra variante de DDE.</summary>
+    public static SimulatedCar CarWithEngine(string sgbd, ushort index)
+    {
+        var engine = new SimulatedEcu(0x12,
+            SimulatedCar.Identification(9_999_003, index, "WB", new DateOnly(2009, 3, 12), 0x05))
+        {
+            VariantSource = () => Variant(sgbd),
+        };
+        return new SimulatedCar(CreateCar().Ecus.Select(e => e.Address == 0x12 ? engine : e));
+    }
+
     private static (string, ProfileStore) Build()
     {
         var directory = Directory.CreateTempSubdirectory("obd-carscan-test-").FullName;

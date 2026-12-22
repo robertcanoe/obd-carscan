@@ -34,9 +34,10 @@ public sealed record FilterValue(string Name, string Label, double Value, string
 /// <param name="Request">Valor de la solicitud de regeneración: según la base de datos, 0 no y 1 sí.</param>
 /// <param name="Block">Valor del bloqueo de la regeneración: según la base de datos, 0 no y 1 sí.</param>
 /// <param name="StatusRegister">Registro de estado, en bruto: la base de datos no dice qué significa cada bit.</param>
+/// <param name="Missing">Si no hay ningún valor, por qué; null si los hay.</param>
 public sealed record FilterView(
     DateTimeOffset? ReadAt, string? Sgbd, string? Problem, IReadOnlyList<FilterValue> Values,
-    IReadOnlyList<int> LastRegenerationsKm, int? Request, int? Block, string? StatusRegister);
+    IReadOnlyList<int> LastRegenerationsKm, int? Request, int? Block, string? StatusRegister, string? Missing = null);
 
 /// <summary>Lo que se sabe del vehículo por los escaneos guardados.</summary>
 public sealed class VehicleViews(ScanStore store, ProfileManager profile, CatalogService catalog)
@@ -118,7 +119,7 @@ public sealed class VehicleViews(ScanStore store, ProfileManager profile, Catalo
         var problem = latest.Reading?.Problem;
         if (good.Reading is null)
         {
-            return new(null, latest.Reading?.Sgbd, problem, [], [], null, null, null);
+            return new(null, latest.Reading?.Sgbd, problem, [], [], null, null, null, NoEngineValues(vehicle));
         }
 
         var reading = good.Reading;
@@ -140,6 +141,27 @@ public sealed class VehicleViews(ScanStore store, ProfileManager profile, Catalo
             : null;
         return new(good.At, reading.Sgbd, ReferenceEquals(latest.Reading, reading) ? null : problem, values, mileage,
             State(byName, "PFltRgn_numRgn"), State(byName, "ISRBF"), status);
+    }
+
+    /// <summary>
+    /// Por qué no hay valores de la DDE. Si ya se la ha leído y sus tablas no lo permiten, volver a escanear no los traería.
+    /// </summary>
+    private string NoEngineValues(VehicleRecord? vehicle)
+    {
+        var engine = vehicle is null
+            ? null
+            : store.LatestReads(vehicle.Id).FirstOrDefault(r => r.Module.Address == KwpRequests.EngineAddress)?.Module;
+        return engine switch
+        {
+            { Status: ResultStatus.Ok, Immature: true } =>
+                $"Los datos de BMW de tu DDE ({engine.Sgbd}) son provisionales: no se leen valores con ellos.",
+            { Status: ResultStatus.Ok, Sgbd: null } => profile.Store is null
+                ? "Genera el perfil del E90 en Conexión y vuelve a escanear."
+                : "No se reconoce la variante de tu DDE: no se sabe cómo leer sus valores.",
+            { Status: ResultStatus.Ok } => "La DDE no dio los valores del filtro.",
+            not null => "La DDE no contestó en el último escaneo.",
+            _ => "Sin datos: escanea el coche.",
+        };
     }
 
     private static int? State(Dictionary<string, VehicleReading> values, string name) =>

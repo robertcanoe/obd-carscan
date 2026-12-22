@@ -89,9 +89,28 @@ public sealed class VehicleTests
             Items(filter, "lastRegenerationsKm").Select(k => k.GetInt32()));
         Assert.Equal(0, filter.GetProperty("request").GetInt32());
         Assert.Equal("0x00000000", filter.GetProperty("statusRegister").GetString());
+        Assert.Equal(JsonValueKind.Null, filter.GetProperty("missing").ValueKind);
 
         static (string?, double) Value(JsonElement v) =>
             (v.GetProperty("unit").GetString(), v.GetProperty("value").GetDouble());
+    }
+
+    /// <summary>Regresión: con unas tablas provisionales se pedía escanear otra vez, que no habría servido de nada.</summary>
+    [Fact]
+    public async Task Si_la_DDE_no_permite_leer_valores_se_dice_en_vez_de_pedir_otro_escaneo()
+    {
+        await using var service = await RunningService.Start(
+            new SimulatedCable(DemoProfile.CarWithEngine("d71n47a0", 0x0011)));
+        await using var window = await service.OpenWindow();
+        Assert.Equal("Sin datos: escanea el coche.", (await service.Get("/api/filter")).GetProperty("missing").GetString());
+        await service.Connect(window);
+        await service.Scan(window, new { stoppedConfirmed = true });
+
+        var filter = await service.Get("/api/filter");
+
+        Assert.Equal(JsonValueKind.Null, filter.GetProperty("readAt").ValueKind);
+        Assert.Contains("d71n47a0", filter.GetProperty("missing").GetString(), StringComparison.Ordinal);
+        Assert.Contains("provisionales", filter.GetProperty("missing").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -2825,6 +2825,12 @@
               "null",
               "string"
             ]
+          },
+          "missing": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

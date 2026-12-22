@@ -2726,6 +2726,7 @@ export interface components {
             /** Format: int32 */
             block: null | number;
             statusRegister: null | string;
+            missing?: null | string;
         };
         FirstClear: {
             /** Format: date-time */

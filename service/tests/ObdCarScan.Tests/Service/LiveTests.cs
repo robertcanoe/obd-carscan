@@ -16,17 +16,6 @@ public sealed class LiveTests
     private const ushort DpfPressureId = 0x0424;
     private const ushort RegenerationBlockedId = 0x03EE;
 
-    private static SimulatedCar CarWithEngine(string sgbd, ushort index)
-    {
-        var car = DemoProfile.CreateCar();
-        var engine = new SimulatedEcu(0x12,
-            SimulatedCar.Identification(9_999_003, index, "WB", new DateOnly(2009, 3, 12), 0x05))
-        {
-            VariantSource = () => DemoProfile.Variant(sgbd),
-        };
-        return new SimulatedCar(car.Ecus.Select(e => e.Address == 0x12 ? engine : e));
-    }
-
     private static async Task<JsonElement> Body(HttpResponseMessage response)
     {
         response.EnsureSuccessStatusCode();
@@ -48,7 +37,7 @@ public sealed class LiveTests
             ("d70n47b0", (ushort)0x0041, 10_000.0),
         })
         {
-            var car = CarWithEngine(sgbd, index);
+            var car = DemoProfile.CarWithEngine(sgbd, index);
             car.Ecu(0x12).LiveRaw[DpfPressureId] = [0x27, 0x10];
             await using var service = await RunningService.Start(new SimulatedCable(car));
             await using var window = await service.OpenWindow();
@@ -71,7 +60,7 @@ public sealed class LiveTests
     [Fact]
     public async Task Con_una_revision_provisional_no_hay_catalogo()
     {
-        await using var service = await RunningService.Start(new SimulatedCable(CarWithEngine("d71n47a0", 0x0011)));
+        await using var service = await RunningService.Start(new SimulatedCable(DemoProfile.CarWithEngine("d71n47a0", 0x0011)));
         await using var window = await service.OpenWindow();
         await service.Connect(window);
 
