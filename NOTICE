@@ -17,6 +17,10 @@ EdiabasLib, https://github.com/uholeschak/ediabaslib
   the service, the distributed service is covered by the GNU GPL version 3.
   EdiabasLib includes EdBase32.cs, Copyright (c) 2019 Atif Aziz, MIT license.
 
+The web interface bundles React and React DOM (Copyright (c) Meta Platforms,
+Inc. and affiliates), and its styles are generated with Tailwind CSS
+(Copyright (c) Tailwind Labs, Inc.). All under the MIT license.
+
 BMW files and data
 ------------------
 

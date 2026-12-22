@@ -7,6 +7,9 @@ __pycache__/
 .ruff_cache/
 .env
 
+# Interfaz compilada que sirve el servicio
+service/src/Service/wwwroot/
+
 # .NET
 bin/
 obj/
@@ -35,3 +38,7 @@ data/profile/
 *.pcap
 *.pcapng
 *.log
+
+# Resultados de las pruebas de navegador
+frontend/test-results/
+frontend/playwright-report/

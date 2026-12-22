@@ -1,34 +1,41 @@
 # obd-carscan
 
-> **Aviso:** esta versión **no es fiable para diagnosticar**. Puede decir «sin fallos» cuando los hay
-> e indicar «Conectado» sin estarlo. El borrado de códigos está desactivado.
+Diagnóstico para un **BMW 320d E90 LCI (2009), motor N47**, desde un portátil con Ubuntu y un cable
+**K+DCAN**, con interfaz web. Lee las centralitas del coche sin depender de ningún programa de BMW.
 
-Aplicación web de diagnóstico para un **BMW 320d E90 LCI (2009), motor N47**. Se está reconstruyendo:
-el objetivo es leer todas las centralitas del coche con un cable K+DCAN, sin depender de ningún
-programa de BMW.
+> **Aún no se ha probado en el coche.** Todo lo que se sabe de su comportamiento sale del simulador y
+> de la documentación pública. Hasta superar las pruebas en el coche, considera las lecturas **sin
+> validar** y contrástalas con otra herramienta antes de cambiar una pieza.
 
-## Qué hace la versión actual
+## Qué hace hoy
 
-Un backend en Python (FastAPI y python-OBD) y un frontend en React. Con un adaptador ELM327 solo
-lee códigos genéricos del motor y ocho valores en vivo. No lee las demás centralitas, no guarda nada
-y sus descripciones son las genéricas de python-OBD.
+- Detecta el cable, se conecta y descubre qué centralitas contestan.
+- Lee averías, sus datos ambientales y su historial; compara escaneos y genera un informe HTML.
+- Pone nombre a las averías en español (traducciones propias automáticas, con el original a la vista),
+  con fichas de causas y comprobaciones para las más habituales del N47.
+- Registra cada operación y telegrama.
+- **Solo lee.** No escribe nada en el coche.
 
-## Borrar códigos
+## Qué necesitas
 
-Borrar códigos **no es reversible**: elimina los datos ambientales de cada avería (en qué condiciones
-ocurrió) y reinicia los monitores de diagnóstico. Está desactivado hasta que la aplicación pueda
-comprobar que la centralita lo ha aceptado y volver a leer después.
+- Un cable K+DCAN **con chip FTDI** (USB `0403:6001`). Un ELM327 **no sirve**: solo ofrece los códigos
+  genéricos del motor.
+- Ubuntu (u otro Linux), [.NET SDK 10](https://dotnet.microsoft.com/download) y Node.js 22 con pnpm
+  para compilar.
 
-## Arranque de la versión actual
-
-Requiere Linux, Python 3, Node.js 22 y pnpm.
+## Arranque
 
 ```bash
-cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000
-# en otra terminal
-cd frontend && corepack enable && pnpm install && pnpm dev
+cd frontend && corepack enable && pnpm install && pnpm build && cd ..
+dotnet run --project service/src/Service -c Release
 ```
+
+El servicio escucha solo en `127.0.0.1` y abre el navegador con una clave de sesión. Opciones:
+`--port`, `--data` (carpeta de datos), `--profile`, `--no-browser` y `--simulate` (un coche inventado,
+para conocer la aplicación sin cable).
+
+La primera vez, en **Conexión**, genera el perfil del E90: descarga una base de datos pública, comprueba
+su suma y la convierte en tu ordenador. Ver [docs/DATOS.md](docs/DATOS.md).
 
 ## Ficheros de BMW y licencia
 
@@ -38,7 +45,14 @@ originales) ni enlaza descargas de ellos.
 Se publica bajo **GPL-3.0-or-later** (ver [LICENSE](LICENSE)); [NOTICE](NOTICE) cita los componentes
 de terceros, entre ellos [EdiabasLib](https://github.com/uholeschak/ediabaslib).
 
-## Comprobaciones
+## Desarrollo y pruebas
 
-`python3 scripts/check_repo.py` impide subir ficheros de BMW, bases de datos, bastidores o código
-codificado en base64. La integración continua lo ejecuta en cada push, junto con la compilación.
+```bash
+dotnet test service/ObdCarScan.slnx             # motor, decodificador, política y API, con simulador
+cd frontend && pnpm lint && pnpm test           # interfaz: los cinco estados y los flujos principales
+pnpm build && dotnet build ../service/src/Service -c Release && pnpm e2e   # en un navegador
+python3 ../scripts/check_repo.py                # impide subir ficheros de BMW, bastidores o bases de datos
+```
+
+Para desarrollar la interfaz: arranca el servicio con `--dev-origin http://localhost:5173`, ejecuta
+`pnpm dev` y abre `http://localhost:5173/#k=<la clave que imprime el servicio>`.
