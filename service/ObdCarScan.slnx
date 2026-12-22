@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Diagnostics/ObdCarScan.Diagnostics.csproj" />
+    <Project Path="src/Engine/ObdCarScan.Engine.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/CableSimulator/ObdCarScan.CableSimulator.csproj" />
+    <Project Path="tools/ProfileBuilder/ObdCarScan.ProfileBuilder.csproj" />
+  </Folder>
+  <Folder Name="/vendor/">
+    <Project Path="vendor/ediabaslib/EdiabasLib.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ObdCarScan.Tests/ObdCarScan.Tests.csproj" />
+  </Folder>
+</Solution>
