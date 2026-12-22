@@ -1,1 +1,49 @@
-aW1wb3J0IHNxbGl0ZTMKZnJvbSBwYXRobGliIGltcG9ydCBQYXRoCgpfREJfUEFUSCA9IFBhdGgoX19maWxlX18pLnBhcmVudCAvICJibXcuc3FsaXRlIgpfY29ubiA9IE5vbmUKCgpkZWYgX2dldF9jb25uKCk6CiAgICBnbG9iYWwgX2Nvbm4KICAgIGlmIF9jb25uIGlzIG5vdCBOb25lOgogICAgICAgIHJldHVybiBfY29ubgogICAgaWYgbm90IF9EQl9QQVRILmV4aXN0cygpOgogICAgICAgIHJldHVybiBOb25lCiAgICBfY29ubiA9IHNxbGl0ZTMuY29ubmVjdChzdHIoX0RCX1BBVEgpLCBjaGVja19zYW1lX3RocmVhZD1GYWxzZSkKICAgIF9jb25uLnJvd19mYWN0b3J5ID0gc3FsaXRlMy5Sb3cKICAgIHJldHVybiBfY29ubgoKCmRlZiBsb29rdXBfZHRjKGNvZGU6IHN0cikgLT4gc3RyOgogICAgIiIiCiAgICBSZXR1cm5zIGEgaHVtYW4tcmVhZGFibGUgZGVzY3JpcHRpb24gZm9yIGEgc3RhbmRhcmQgT0JELUlJIERUQyBjb2RlCiAgICAoZm9ybWF0IFB4eHh4LCBDeHh4eCwgQnh4eHgsIFV4eHh4KSB1c2luZyB0aGUgZ2VuZXJpY19kdGMgdGFibGUgZnJvbQogICAgYm13LXVuaWZpZWQtZGIsIHdoaWNoIGNvbnRhaW5zIDMsMDcxIElTTyAxNTAzMSAvIFNBRSBKMjAxMiBjb2Rlcy4KCiAgICBOb3RlOiBlbmdsaXNoX2R0YyBpbiB0aGlzIGRhdGFiYXNlIHVzZXMgaW50ZXJuYWwgQk1XIGhleCBsb2NhdGlvbgogICAgY29kZXMgKGUuZy4gMHg5MzA5MDApLCBub3QgT0JELUlJIHN0cmluZyBjb2Rlcywgc28gaXQgaXMgbm90CiAgICBhcHBsaWNhYmxlIGZvciB3aGF0IGFuIEVMTTMyNyBhZGFwdGVyIHJlcG9ydHMuIFRoZSBnZW5lcmljX2R0YwogICAgdGFibGUgaXMgdGhlIGNvcnJlY3QgbGF5ZXIgZm9yIHN0YW5kYXJkIE9CRC1JSSBjb2Rlcy4KCiAgICBSZXR1cm5zIHRoZSBkZXNjcmlwdGlvbiBpZiBmb3VuZCwgb3IgdGhlIHJhdyBjb2RlIGlmIG5vdCBmb3VuZAogICAgb3IgaWYgdGhlIGRhdGFiYXNlIGlzIG5vdCBhdmFpbGFibGUuCiAgICAiIiIKICAgIGNvbm4gPSBfZ2V0X2Nvbm4oKQogICAgaWYgY29ubiBpcyBOb25lOgogICAgICAgIHJldHVybiBjb2RlCiAgICB0cnk6CiAgICAgICAgcm93ID0gY29ubi5leGVjdXRlKAogICAgICAgICAgICAiU0VMRUNUIGRlc2NyaXB0aW9uIEZST00gZ2VuZXJpY19kdGMgV0hFUkUgY29kZSA9ID8gTElNSVQgMSIsCiAgICAgICAgICAgIChjb2RlLnVwcGVyKCksKSwKICAgICAgICApLmZldGNob25lKCkKICAgICAgICBpZiByb3c6CiAgICAgICAgICAgIHJldHVybiByb3dbImRlc2NyaXB0aW9uIl0KICAgIGV4Y2VwdCBFeGNlcHRpb246CiAgICAgICAgcGFzcwogICAgcmV0dXJuIGNvZGUKCgpkZWYgaXNfZGJfYXZhaWxhYmxlKCkgLT4gYm9vbDoKICAgIHJldHVybiBfREJfUEFUSC5leGlzdHMoKQo=
+import sqlite3
+from pathlib import Path
+
+_DB_PATH = Path(__file__).parent / "bmw.sqlite"
+_conn = None
+
+
+def _get_conn():
+    global _conn
+    if _conn is not None:
+        return _conn
+    if not _DB_PATH.exists():
+        return None
+    _conn = sqlite3.connect(str(_DB_PATH), check_same_thread=False)
+    _conn.row_factory = sqlite3.Row
+    return _conn
+
+
+def lookup_dtc(code: str) -> str:
+    """
+    Returns a human-readable description for a standard OBD-II DTC code
+    (format Pxxxx, Cxxxx, Bxxxx, Uxxxx) using the generic_dtc table from
+    bmw-unified-db, which contains 3,071 ISO 15031 / SAE J2012 codes.
+
+    Note: english_dtc in this database uses internal BMW hex location
+    codes (e.g. 0x930900), not OBD-II string codes, so it is not
+    applicable for what an ELM327 adapter reports. The generic_dtc
+    table is the correct layer for standard OBD-II codes.
+
+    Returns the description if found, or the raw code if not found
+    or if the database is not available.
+    """
+    conn = _get_conn()
+    if conn is None:
+        return code
+    try:
+        row = conn.execute(
+            "SELECT description FROM generic_dtc WHERE code = ? LIMIT 1",
+            (code.upper(),),
+        ).fetchone()
+        if row:
+            return row["description"]
+    except Exception:
+        pass
+    return code
+
+
+def is_db_available() -> bool:
+    return _DB_PATH.exists()
