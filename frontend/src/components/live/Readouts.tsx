@@ -33,8 +33,9 @@ function Value({ entry, reading, now, limit, big }: {
   const seconds = reading.at === null ? null : Math.max(0, Math.round(now / 1000 - reading.at));
   const stale = seconds === null || seconds > 2;
   return (
-    <div className={stale ? "opacity-50" : ""}>
-      <p className={`font-semibold ${big ? "text-6xl" : "text-3xl"}`}>
+    <div>
+      {/* Un valor antiguo se apaga, pero sigue leyéndose con contraste AA, y el texto lo dice. */}
+      <p className={`font-semibold ${stale ? "text-muted" : ""} ${big ? "text-6xl" : "text-3xl"}`}>
         {reading.value === null ? "—" : number(reading.value, entry.digits)}
         {entry.unit && (
           <>
@@ -43,7 +44,9 @@ function Value({ entry, reading, now, limit, big }: {
           </>
         )}
       </p>
-      <p className="text-xs text-muted">{seconds === null ? "sin datos" : `hace ${seconds} s`}</p>
+      <p className={`text-xs ${stale && seconds !== null ? "text-medium" : "text-muted"}`}>
+        {seconds === null ? "sin datos" : `${stale ? "sin actualizar · " : ""}hace ${seconds} s`}
+      </p>
       {limit && (
         <p className="flex items-center gap-1 text-sm font-semibold text-high">
           <Icon name="triangle" className="size-3.5" />
@@ -72,7 +75,7 @@ export function Readouts({ names, entries, thresholds, charted, onToggleChart, o
         return (
           <li key={name} className={`card flex flex-col gap-1 ${limit ? "border-high" : ""}`}>
             <div className="flex items-start gap-2">
-              <h3 className="min-w-0 flex-1 text-sm font-medium" title={entry.original ?? name}>
+              <h3 className="min-w-0 flex-1 text-sm font-medium wrap-anywhere" title={entry.original ?? name}>
                 {slot !== undefined && (
                   <span
                     aria-hidden="true"

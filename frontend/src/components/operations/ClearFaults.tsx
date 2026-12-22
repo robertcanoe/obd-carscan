@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { act, request } from "../../api/client";
 import type { OperationAvailability, OperationResult, PreparedOperation } from "../../api/types";
 import { useNow } from "../../lib/useNow";
@@ -26,6 +26,7 @@ export function ClearFaults({ address, hasFaults }: { address: string; hasFaults
   const [preparing, setPreparing] = useState(false);
   const [prepared, setPrepared] = useState<PreparedOperation | null>(null);
   const [result, setResult] = useState<OperationResult | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const option = data?.find((o) => o.id === "clear-faults");
 
   if (!prepared && !result && !preparing && (!option || !hasFaults)) return null;
@@ -53,7 +54,7 @@ export function ClearFaults({ address, hasFaults }: { address: string; hasFaults
         </div>
       ) : (
         option && hasFaults && (option.available && controller ? (
-          <button type="button" className="button self-start" onClick={prepare}>
+          <button ref={trigger} type="button" className="button self-start" onClick={prepare}>
             Borrar averías…
           </button>
         ) : (
@@ -63,6 +64,7 @@ export function ClearFaults({ address, hasFaults }: { address: string; hasFaults
       {prepared && (
         <ClearDialog
           prepared={prepared}
+          returnTo={trigger}
           onClose={() => setPrepared(null)}
           onDone={(done) => {
             setPrepared(null);
@@ -74,8 +76,9 @@ export function ClearFaults({ address, hasFaults }: { address: string; hasFaults
   );
 }
 
-function ClearDialog({ prepared, onClose, onDone }: {
+function ClearDialog({ prepared, returnTo, onClose, onDone }: {
   prepared: PreparedOperation;
+  returnTo: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
   onDone: (result: OperationResult) => void;
 }) {
@@ -105,6 +108,7 @@ function ClearDialog({ prepared, onClose, onDone }: {
       cancel={prepared.key ? "Cancelar" : "Cerrar"}
       disabled={!ready}
       busy={sending}
+      returnTo={returnTo}
       onConfirm={execute}
       onCancel={() => {
         void act(() => request("DELETE", "/api/operations/current"));
@@ -191,8 +195,11 @@ function faultLabel(result: OperationResult["faults"][number]["result"], outcome
 
 function Result({ result, onClose }: { result: OperationResult; onClose: () => void }) {
   const look = OUTCOME[result.outcome];
+  const card = useRef<HTMLElement>(null);
+  // Quien usa el teclado o un lector de pantalla va directo a lo que ha pasado.
+  useEffect(() => card.current?.focus(), []);
   return (
-    <section className="card flex flex-col gap-2" aria-label="Resultado del borrado">
+    <section ref={card} tabIndex={-1} className="card flex flex-col gap-2" aria-label="Resultado del borrado">
       <p className={`flex items-center gap-2 font-semibold ${look.tone}`} role="status">
         <Icon name={look.icon} />
         {look.label}

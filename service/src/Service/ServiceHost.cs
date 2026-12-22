@@ -40,6 +40,9 @@ public static class ServiceHost
         builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(2));
         builder.Services.ConfigureHttpJsonOptions(o => ApiJson.Configure(o.SerializerOptions));
         builder.Services.AddOpenApi();
+        // La interfaz viaja comprimida (T-703). Las respuestas de la API, no: son pequeñas y llevan datos del coche.
+        builder.Services.AddResponseCompression(o => o.MimeTypes =
+            ["text/html", "text/css", "text/javascript", "application/javascript", "image/svg+xml"]);
 
         var services = builder.Services;
         services.AddSingleton(options);
@@ -78,6 +81,7 @@ public static class ServiceHost
         // Primero: la comprobación de seguridad necesita saber si la petición es un WebSocket.
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(10) });
         app.UseLocalSecurity(app.Services.GetRequiredService<SessionKey>(), options);
+        app.UseResponseCompression();
         app.MapApi();
         MapSocket(app);
         MapInterface(app);

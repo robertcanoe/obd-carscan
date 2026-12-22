@@ -25,7 +25,9 @@ function Row({ item }: { item: ServiceItem }) {
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-raised" aria-hidden="true">
           <span className="block h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
         </span>
-        <span aria-label={`${percent} % disponible`}>{percent} %</span>
+        <span>
+          {percent} %<span className="sr-only"> disponible</span>
+        </span>
       </p>
     </li>
   );

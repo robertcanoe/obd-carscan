@@ -1,7 +1,10 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 
-/** Un diálogo modal del navegador: el foco queda dentro y Escape cancela. */
-export function ConfirmDialog({ title, children, confirm, cancel = "Cancelar", disabled = false, busy = false, onConfirm, onCancel }: {
+/**
+ * Un diálogo modal del navegador: el foco queda dentro, Escape cancela y al cerrarse el foco vuelve a quien lo abrió
+ * (o a `returnTo`, si el botón que lo abrió se ha redibujado entretanto).
+ */
+export function ConfirmDialog({ title, children, confirm, cancel = "Cancelar", disabled = false, busy = false, returnTo, onConfirm, onCancel }: {
   title: string;
   children: ReactNode;
   /** Sin acción, el diálogo solo se puede cerrar. */
@@ -10,6 +13,7 @@ export function ConfirmDialog({ title, children, confirm, cancel = "Cancelar", d
   disabled?: boolean;
   /** Mientras se envía no se puede cancelar. */
   busy?: boolean;
+  returnTo?: RefObject<HTMLElement | null>;
   onConfirm?: () => void;
   onCancel: () => void;
 }) {
@@ -17,9 +21,14 @@ export function ConfirmDialog({ title, children, confirm, cancel = "Cancelar", d
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
+    // Las referencias ya apuntan a lo dibujado cuando se ejecuta el efecto.
+    const opener = returnTo?.current ?? document.activeElement;
     if (typeof element.showModal === "function") element.showModal();
     else element.setAttribute("open", "");
-  }, []);
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, [returnTo]);
 
   return (
     <dialog

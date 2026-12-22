@@ -219,7 +219,7 @@ function Scans() {
                     aria-label={`Descargar el informe del escaneo de ${when(scan.startedAt)}`}
                     onClick={() => act(() => download(`/api/scans/${scan.id}/report?vin=${vin}`, "informe.html"))}
                   >
-                    <Icon name="download" className="size-3.5" /> HTML
+                    <Icon name="download" className="size-3.5" /> Descargar
                   </button>
                 </td>
               </tr>

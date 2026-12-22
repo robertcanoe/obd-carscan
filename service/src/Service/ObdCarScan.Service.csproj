@@ -8,6 +8,8 @@
     <OpenApiGenerateDocumentsOptions>--file-name openapi</OpenApiGenerateDocumentsOptions>
     <!-- Un programa de escritorio para una sola persona: no hace falta el recolector de servidor. -->
     <ServerGarbageCollector>false</ServerGarbageCollector>
+    <!-- La compresión se hace al servir: las copias .br/.gz de la publicación no se usarían. -->
+    <CompressionEnabled>false</CompressionEnabled>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />

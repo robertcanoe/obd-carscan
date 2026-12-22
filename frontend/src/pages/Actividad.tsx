@@ -10,9 +10,9 @@ function Notices() {
   const history = useStore((s) => s.history);
   return (
     <section className="card" aria-labelledby="avisos">
-      <h2 id="avisos" className="text-lg font-bold">
+      <h3 id="avisos" className="text-lg font-bold">
         Avisos de esta sesión
-      </h2>
+      </h3>
       {history.length === 0 ? (
         <p className="text-sm text-muted">Ninguno todavía.</p>
       ) : (
@@ -38,9 +38,9 @@ function Register() {
   return (
     <section className="card" aria-labelledby="registro">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="registro" className="text-lg font-bold">
+        <h3 id="registro" className="text-lg font-bold">
           Registro de operaciones
-        </h2>
+        </h3>
         <button type="button" className="button" onClick={() => act(() => download("/api/audit/export", "registro.json"))}>
           <Icon name="download" /> Exportar registro y telegramas
         </button>
@@ -84,6 +84,7 @@ function Register() {
 export function Actividad() {
   return (
     <div className="flex flex-col gap-4">
+      <h2 className="text-xl font-bold">Actividad</h2>
       <Notices />
       <Register />
     </div>
