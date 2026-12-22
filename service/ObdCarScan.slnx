@@ -5,6 +5,7 @@
     <Project Path="src/Service/ObdCarScan.Service.csproj" />
   </Folder>
   <Folder Name="/tools/">
+    <Project Path="tools/CableBridge/ObdCarScan.CableBridge.csproj" />
     <Project Path="tools/CableSimulator/ObdCarScan.CableSimulator.csproj" />
     <Project Path="tools/DemoData/ObdCarScan.DemoData.csproj" />
     <Project Path="tools/ProfileBuilder/ObdCarScan.ProfileBuilder.csproj" />

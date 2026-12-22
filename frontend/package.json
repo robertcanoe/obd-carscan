@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "types": "openapi-typescript src/api/openapi.json -o src/api/schema.d.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "rehearsal": "playwright test -c rehearsal"
   },
   "dependencies": {
     "react": "^19.3.1",

@@ -1,0 +1,294 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { Cable, close, finish, install, LONG, open, PACKAGE, pause, PREVIOUS, running, uninstall, vm } from "./machine.ts";
+
+// Cada prueba sigue donde la dejó la anterior: es una sesión entera, de instalar a desinstalar.
+test.describe.configure({ mode: "serial" });
+
+const PROFILE = "--profile ~/ensayo/perfil.sqlite";
+const DATA = "~/.local/share/obd-carscan";
+/** Las únicas peticiones que puede recibir el coche. */
+const READ = /^(ef 1a80|[0-9a-f]{2} (1a80|1802ffff|17[0-9a-f]{4}|222000|221001|221010)|12 2c10([0-9a-f]{4})*)$/;
+
+let page: Page;
+let cable: Cable | null = null;
+const everything: string[] = [];
+
+const banner = () => page.getByRole("banner");
+const state = (text: RegExp | string) => expect(banner()).toContainText(text, { timeout: 30_000 });
+const go = (section: string) => page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: section, exact: true }).click();
+const step = (n: number) => page.getByRole("listitem").filter({ hasText: new RegExp(`(Hecho|Pendiente): ${n}\\.`) });
+
+async function unplug() {
+  if (!cable) return;
+  await cable.unplug();
+  everything.push(...cable.requests());
+  cable = null;
+}
+
+async function enter(url: string) {
+  // Otra vez la misma pestaña: el estado de antes no cuenta.
+  await page.goto("about:blank");
+  await page.goto(url);
+  await expect(banner()).toBeVisible();
+}
+
+async function scan(from = page.getByRole("button", { name: "Escanear" }).first()) {
+  await from.click();
+  const working = page.getByRole("progressbar").first();
+  // Sin el perfil no se sabe leer la velocidad: lo pregunta.
+  const parked = page.getByRole("button", { name: "Está parado: escanear" });
+  await expect(working.or(parked)).toBeVisible();
+  if (await parked.isVisible()) {
+    await parked.click();
+    await expect(working).toBeVisible();
+  }
+  await expect(page.getByRole("progressbar")).toHaveCount(0, { timeout: 90_000 });
+}
+
+/** Cuántas comprobaciones del cable hay guardadas. */
+const checks = () => page.evaluate(async () => {
+  const answer = await fetch("/api/cable-checks", { headers: { "X-Session-Key": sessionStorage.getItem("obdcs.key")! } });
+  return ((await answer.json()) as { id: number }[])[0]?.id ?? 0;
+});
+
+/** Comprueba el cable y devuelve lo que dice la aplicación. Con el coche callado acaba enseguida, sin llegar a verse el progreso. */
+async function checkCable(): Promise<string> {
+  await go("Conexión");
+  const before = await checks();
+  await step(4).getByRole("button", { name: "Comprobar el cable" }).click();
+  await expect.poll(checks, { timeout: 120_000 }).toBeGreaterThan(before);
+  await expect(step(4).getByRole("progressbar")).toHaveCount(0);
+  await pause(500);
+  return step(4).innerText();
+}
+
+test.beforeAll(async ({ browser }) => {
+  page = await browser.newPage();
+  await close();
+});
+
+test.afterAll(async () => {
+  await unplug();
+  await close();
+  finish();
+});
+
+test("actualizar desde la versión anterior conserva los datos y guarda una copia de cómo estaban", async () => {
+  test.skip(!PREVIOUS, "Sin ENSAYO_ANTERIOR no hay versión anterior que actualizar.");
+  vm(`rm -rf ${DATA}`);
+  expect(install(PREVIOUS!)).toContain("Instalado.");
+  await enter(await open());
+  cable = await Cable.plug();
+  await go("Conexión");
+  await page.getByRole("button", { name: "Usar este cable" }).click();
+  await state(/Conectado · DDE|Conectado/);
+  await go("Averías");
+  await scan();
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(2);
+  await unplug();
+  await close();
+
+  expect(install(PACKAGE)).toContain("Instalado.");
+  await enter(await open());
+  await go("Averías");
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(2);
+  expect(vm(`ls ${DATA}`)).toMatch(/antes-de-actualizar-v\d+-.*\.sqlite/);
+  await go("Ajustes");
+  await expect(page.getByRole("region", { name: "Copia de seguridad" })).toContainText("Solo en este ordenador: 1 escaneo.");
+  await close();
+});
+
+test("instalar desde cero deja el cable, los permisos y el menú preparados", async () => {
+  uninstallIfNeeded();
+  vm(`rm -rf ${DATA}`);
+  const output = install(PACKAGE);
+  expect(output).toContain("Instalado.");
+  expect(vm("cat /etc/udev/rules.d/99-kdcan.rules")).toContain('ATTR{latency_timer}="1"');
+  expect(vm("id -nG")).toContain("dialout");
+  expect(vm("cat ~/.local/share/applications/obd-carscan.desktop")).toMatch(/Exec=".*obd-carscan" --menu/);
+  expect(vm("~/.local/bin/obd-carscan --help")).toContain("--simulate");
+});
+
+function uninstallIfNeeded() {
+  if (vm("test -e ~/.local/lib/obd-carscan && echo sí || true")) uninstall();
+}
+
+test("el cable aparece al enchufarlo y se dice qué es", async () => {
+  vm("mkdir -p ~/ensayo && cat > ~/ensayo/perfil.sqlite", readFileSync(process.env.ENSAYO_PERFIL!));
+  await enter(await open(PROFILE));
+  await go("Conexión");
+  await expect(step(2)).toContainText("No se ve ningún cable USB serie.");
+
+  cable = await Cable.plug();
+
+  await expect(step(2)).toContainText("0403:6001", { timeout: 15_000 });
+  await expect(step(2)).toContainText("latencia 1 ms");
+  await expect(step(2)).not.toContainText("dialout");
+  // El chip que emula QEMU no es el de los cables: se tiene que notar.
+  await expect(step(2)).toContainText("FT232B");
+});
+
+test("sin corriente del coche y con el contacto quitado se dice lo que pasa, también al comprobar el cable", async () => {
+  await cable!.order("suelto");
+  await page.getByRole("main").getByRole("button", { name: "Conectar", exact: true }).click();
+  await state("Cable en el USB, sin respuesta del coche");
+  expect(await checkCable()).toContain("No vuelve nada del cable");
+
+  await cable!.order("callado");
+  await page.getByRole("button", { name: "Reintentar ahora" }).click();
+  await state("El coche no contesta");
+  expect(await checkCable()).toContain("la electrónica del motor no contesta");
+});
+
+test("con el contacto puesto, «Reintentar ahora» conecta y el cable pasa la comprobación", async () => {
+  await cable!.order("contacto");
+  await page.getByRole("button", { name: "Reintentar ahora" }).click();
+  await state(/Conectado · DDE/);
+  await state(/\d,\d V/);
+
+  expect(await checkCable()).toContain("600 de 600 peticiones contestadas y enteras");
+  await expect(step(4)).toContainText(/^Hecho/);
+});
+
+test("tres escaneos leen lo mismo y los valores en vivo se renuevan", async () => {
+  for (let i = 0; i < 3; i++) await scan(step(5).getByRole("button", { name: "Escanear" }));
+  await expect(step(5)).toContainText("Los últimos 3 escaneos han leído lo mismo.");
+
+  await go("En vivo");
+  await expect(page.getByText(/Frecuencia medida/)).toBeVisible({ timeout: 30_000 });
+  await pause(5000);
+  await expect(page.getByText(/sin actualizar/)).toHaveCount(0);
+});
+
+test("desenchufarlo a mitad de un escaneo guarda lo leído, y al volver se conecta solo", async () => {
+  await go("Averías");
+  await page.getByRole("button", { name: "Escanear" }).first().click();
+  await expect(page.getByRole("progressbar")).toBeVisible();
+  await pause(600);
+  await unplug();
+  await state("Sin cable");
+  await expect(page.getByText(/Cable desconectado\./).first()).toBeVisible();
+  await expect(page.getByText(/Error interno/)).toHaveCount(0);
+
+  cable = await Cable.plug();
+  await state(/Conectado · DDE/);
+});
+
+test("desenchufarlo en cualquier momento, comprobando o leyendo en vivo, no deja nada colgado", async () => {
+  // Es cuando más se escribe y se lee: el corte cae cada vez en un punto distinto de una petición.
+  for (const moment of [150, 420, 830, 1370, 2010, 2790]) {
+    await go("Conexión");
+    const before = await checks();
+    await step(4).getByRole("button", { name: "Comprobar el cable" }).click();
+    await expect(step(4).getByRole("progressbar")).toBeVisible();
+    await pause(moment);
+    await unplug();
+    await expect.poll(checks, { timeout: 20_000, message: `Desenchufado a los ${moment} ms` }).toBeGreaterThan(before);
+    await expect(step(4)).toContainText("La comprobación no ha terminado. Cable desconectado.");
+    await state("Sin cable");
+    cable = await Cable.plug();
+    await state(/Conectado · DDE/);
+  }
+
+  await go("En vivo");
+  for (const moment of [500, 1700]) {
+    await expect(page.getByText(/Frecuencia medida/)).toBeVisible({ timeout: 30_000 });
+    await pause(moment);
+    await unplug();
+    await state("Sin cable");
+    cable = await Cable.plug();
+    await state(/Conectado · DDE/);
+  }
+
+  await expect(page.getByText(/Frecuencia medida/)).toBeVisible({ timeout: 30_000 });
+});
+
+test("si otro programa tiene el puerto se dice cuál, y al soltarlo se conecta solo", async () => {
+  await go("Conexión");
+  await page.getByRole("main").getByRole("button", { name: "Desconectar" }).click();
+  await state("Sin conectar");
+  vm(`setsid -f python3 -c 'import os,time; os.open("/dev/ttyUSB0", os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK); time.sleep(600)' < /dev/null > /dev/null 2>&1; sleep 1`);
+  await expect(step(2)).toContainText("El cable lo está usando otro programa: «python3»", { timeout: 15_000 });
+
+  await page.getByRole("main").getByRole("button", { name: "Conectar", exact: true }).click();
+  await state("El cable no se puede abrir");
+  vm("pkill -x python3");
+
+  await state(/Conectado · DDE/);
+});
+
+test("con la latencia de fábrica avisa y lee más despacio", async () => {
+  vm("echo 16 | sudo tee /sys/bus/usb-serial/devices/ttyUSB0/latency_timer");
+  await go("Conexión");
+  await expect(step(2)).toContainText("La latencia del chip es 16 ms", { timeout: 15_000 });
+  vm("echo 1 | sudo tee /sys/bus/usb-serial/devices/ttyUSB0/latency_timer");
+  await expect(step(2)).not.toContainText("La latencia del chip", { timeout: 15_000 });
+});
+
+test("tras cinco minutos sin respuesta deja de preguntar, y «Volver a buscar el coche» lo reanuda", async () => {
+  test.skip(!LONG, "Dura más de cinco minutos: ENSAYO_LARGO=1.");
+  test.setTimeout(480_000);
+  await cable!.order("callado");
+  await expect(banner()).toContainText("búsqueda en pausa", { timeout: 420_000 });
+  const asked = cable!.requests().length;
+  await pause(15_000);
+  expect(cable!.requests()).toHaveLength(asked);
+
+  await cable!.order("contacto");
+  await go("Conexión");
+  await page.getByRole("button", { name: "Volver a buscar el coche" }).click();
+  await state(/Conectado · DDE/);
+});
+
+test("el informe de conexión dice que solo se ha leído, y el registro del cable lo confirma", async () => {
+  await go("Conexión");
+  const [report] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Descargar el informe de conexión" }).click(),
+  ]);
+  const html = readFileSync(await report.path(), "utf8");
+  expect(html).toContain("y todas son lecturas conocidas.");
+  expect(html).toContain("Ubuntu 24.04");
+
+  const sent = [...everything, ...cable!.requests()];
+  // Solo la comprobación del cable son 600: con menos, este registro no demostraría nada.
+  expect(sent.length).toBeGreaterThan(800);
+  expect(sent.filter((request) => !READ.test(request))).toEqual([]);
+  console.log(`      ${sent.length} telegramas han llegado al cable: todos son lecturas conocidas.`);
+});
+
+test("abrirlo otra vez lleva al que ya está abierto", async () => {
+  expect(vm("~/.local/bin/obd-carscan --no-browser")).toContain("OBD CarScan ya estaba abierto: http://127.0.0.1:");
+  expect(vm(`stat -c %a ${DATA}/obd-carscan.sqlite.url`)).toBe("600");
+});
+
+test("una copia se restaura en una instalación nueva, y se puede cerrar y desinstalar", async () => {
+  await go("Averías");
+  const before = await page.getByRole("table").getByRole("row").count();
+  await go("Ajustes");
+  const [copy] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Descargar copia" }).click()]);
+  const file = await copy.path();
+
+  await page.getByRole("button", { name: "Cerrar OBD CarScan" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cerrar", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "OBD CarScan se ha cerrado" })).toBeVisible();
+  await expect.poll(running, { timeout: 15_000 }).toBe(false);
+  expect(vm("fuser /dev/ttyUSB0 2>&1 || true")).toBe("");
+
+  expect(uninstall()).toContain("Desinstalado.");
+  expect(vm("ls ~/.local/bin/obd-carscan ~/.local/lib/obd-carscan ~/.local/share/applications/obd-carscan.desktop 2>/dev/null || true")).toBe("");
+  // Los datos se quedan: se apartan para que la instalación sea nueva de verdad.
+  vm(`mv ${DATA} ~/ensayo/datos-$(date +%s)`);
+  install(PACKAGE);
+  await enter(await open(PROFILE));
+  await go("Averías");
+  await expect(page.getByText("Todavía no hay escaneos guardados.")).toBeVisible();
+
+  await go("Ajustes");
+  await page.locator('input[type="file"]').setInputFiles(file);
+  await page.getByRole("dialog").getByRole("button", { name: "Restaurar" }).click();
+  await expect(page.getByText(/Restaurado: \d+ escaneos/)).toBeVisible({ timeout: 30_000 });
+  await go("Averías");
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(before);
+});

@@ -144,14 +144,16 @@ class InstallerTest(unittest.TestCase):
     def test_it_refuses_to_update_or_remove_while_the_program_is_open(self):
         self.run_installer()
         self.make_package("dos")
-        shutil.copy("/bin/sleep", self.program / "abierto")
-        running = subprocess.Popen([str(self.program / "abierto"), "30"])
-        self.addCleanup(running.wait)
+        # A copy of bash that waits: the coreutils of recent Ubuntu versions are one program that needs its own name.
+        shutil.copy(shutil.which("bash"), self.program / "abierto")
+        running = subprocess.Popen([str(self.program / "abierto"), "-c", "read -r"], stdin=subprocess.PIPE)
+        self.addCleanup(running.communicate)
         self.addCleanup(running.kill)
 
         for arguments in ([], ["--quitar"]):
+            self.assertIsNone(running.poll(), "The fake program must still be open.")
             code, output, _ = self.run_installer(*arguments, PID_ABIERTO=str(running.pid))
-            self.assertEqual(code, 1)
+            self.assertEqual(code, 1, output)
             self.assertIn("está abierto", output)
             self.assertEqual(self.installed(), "uno")
 
