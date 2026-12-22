@@ -24,7 +24,7 @@ export function connectLive(): void {
   socket.onmessage = (event) => handle(JSON.parse(event.data as string) as ServerMessage);
   socket.onclose = () => {
     update({
-      online: false, controller: false, clientId: null, scan: null, askedScan: null, stoppedQuestion: null,
+      online: false, controller: false, clientId: null, scan: null, cable: null, askedScan: null, stoppedQuestion: null,
     });
     timer = window.setTimeout(reconnect, retry);
     retry = Math.min(retry * 2, 10_000);
@@ -113,6 +113,13 @@ export function handle(message: ServerMessage): void {
     }
     case "scan.progress":
       update({ scan: message.data });
+      return;
+    case "cable.progress":
+      update({ cable: message.data });
+      return;
+    case "cable.done":
+      update((s) => ({ cable: null, version: s.version + 1 }));
+      notify(message.data.verdict === "good" || message.data.verdict === "occasional" ? "ok" : "error", message.data.summary);
       return;
     case "scan.done": {
       const { scanId, complete, problem, needsStoppedConfirmation } = message.data;

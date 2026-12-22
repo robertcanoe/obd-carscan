@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net;
 using System.Text;
 using ObdCarScan.Diagnostics.Faults;
 using ObdCarScan.Diagnostics.Protocol;
@@ -12,38 +11,16 @@ using ObdCarScan.Service.Storage;
 namespace ObdCarScan.Service.Reports;
 
 /// <summary>
-/// Informe de un escaneo en HTML autocontenido (T-209), para guardar o imprimir a PDF desde el navegador.
-/// No incluye el bastidor salvo que se pida, ni números de serie.
+/// Informe de un escaneo (T-209). No incluye el bastidor salvo que se pida, ni números de serie.
 /// </summary>
 public static class HtmlReport
 {
-    private static readonly CultureInfo Spanish = SpanishCulture.Value;
+    private static readonly CultureInfo Spanish = ReportPage.Spanish;
 
-    private const string Style = """
-        body{font:14px/1.45 system-ui,sans-serif;margin:24px;color:#161616;max-width:900px}
-        h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:24px 0 6px;border-bottom:2px solid #c77700}
-        table{border-collapse:collapse;width:100%;margin:6px 0}
-        th,td{border:1px solid #ccc;padding:4px 8px;text-align:left;vertical-align:top}
-        th{background:#f3f3f3}.muted{color:#666}.original{color:#555;font-style:italic}
-        .simulated{border:3px solid #b00020;color:#b00020;font-weight:bold;font-size:16px;padding:10px;margin:0 0 14px}
-        .fault{break-inside:avoid;margin:10px 0}footer{margin-top:28px;font-size:12px;color:#555}
-        @media print{body{margin:0}}
-        """;
-
-    /// <param name="origin">Un informe del simulador lo dice en el título, arriba y abajo: no se puede confundir.</param>
     public static string Write(ScanView scan, string? vin, DateTimeOffset generatedAt, DataOrigin origin)
     {
-        var simulated = origin == DataOrigin.Simulated;
-        var html = new StringBuilder();
-        html.Append("<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>")
-            .Append(simulated ? "SIMULADO · " : "").Append("Informe de diagnóstico E90</title><style>").Append(Style)
-            .Append("</style></head><body>");
-        if (simulated)
-        {
-            Simulated(html);
-        }
-
-        html.Append("<h1>").Append(simulated ? "SIMULADO · " : "").Append("Informe de diagnóstico · BMW E90</h1>");
+        var page = new ReportPage("Informe de diagnóstico E90", "Informe de diagnóstico · BMW E90", origin);
+        var html = page.Html;
         html.Append("<p class=\"muted\">Escaneo del ").Append(Date(scan.StartedAt)).Append(" · informe del ")
             .Append(Date(generatedAt)).Append(" · OBD CarScan ").Append(Encode(AppInfo.Version)).Append("</p>");
         html.Append("<table><tr><th>Kilometraje</th><td>")
@@ -90,16 +67,8 @@ public static class HtmlReport
         html.Append("</p><p>Traducciones propias automáticas, sin revisión humana; el texto original de BMW " +
             "aparece debajo. Lecturas pendientes de contrastar con el coche y con una herramienta " +
             "independiente.</p></footer>");
-        if (simulated)
-        {
-            Simulated(html);
-        }
-
-        return html.Append("</body></html>").ToString();
+        return page.Finish();
     }
-
-    private static void Simulated(StringBuilder html) =>
-        html.Append("<p class=\"simulated\">").Append(Encode(DataOrigins.Notice)).Append("</p>");
 
     private static List<ModuleView> Installed(ScanView scan) =>
         scan.Modules.Where(m => m.Status != ResultStatus.NotInstalled).ToList();
@@ -240,7 +209,7 @@ public static class HtmlReport
         _ => "Informativa",
     };
 
-    private static string Date(DateTimeOffset at) => at.ToLocalTime().ToString("d 'de' MMMM 'de' yyyy, HH:mm", Spanish);
+    private static string Date(DateTimeOffset at) => ReportPage.Date(at);
 
-    private static string Encode(string text) => WebUtility.HtmlEncode(text);
+    private static string Encode(string text) => ReportPage.Encode(text);
 }

@@ -3,6 +3,8 @@ using System.Text;
 using Microsoft.AspNetCore.Http.HttpResults;
 using ObdCarScan.Diagnostics.Faults;
 using ObdCarScan.Diagnostics.Policy;
+using ObdCarScan.Service.Cable;
+using ObdCarScan.Service.Connection;
 using ObdCarScan.Service.Faults;
 using ObdCarScan.Service.Live;
 using ObdCarScan.Service.Operations;
@@ -51,10 +53,11 @@ public static class ApiEndpoints
 
         control.MapPost("/session/disconnect", async (
             DiagnosisWorker worker, DiagnosisSession session, ScanService scans, TelemetryService telemetry,
-            RecordingService recordings, OperationService operations) =>
+            RecordingService recordings, OperationService operations, CableCheckService checks) =>
         {
             operations.Cancel();
             scans.Cancel();
+            checks.Cancel();
             recordings.Stop("Has desconectado el cable.");
             telemetry.Unsubscribe();
             return TypedResults.Ok(await worker.Run("disconnect", JobPriority.Stop, () =>
@@ -65,6 +68,32 @@ public static class ApiEndpoints
         });
 
         api.MapGet("/ports", (IPortScanner ports) => TypedResults.Ok(ports.Scan()));
+
+        control.MapPost("/cable-checks", Results<Accepted<JobStarted>, Conflict<ErrorResponse>> (
+            CableCheckService checks, ScanService scans, OperationService operations, DiagnosisSession session) =>
+            (session.Snapshot, scans.Running || operations.Busy) switch
+            {
+                (_, true) => TypedResults.Conflict(new ErrorResponse("Espera a que termine lo que está en curso.")),
+                ({ Port: null }, _) => TypedResults.Conflict(new ErrorResponse("Conecta antes el cable.")),
+                ({ Moving: true }, _) =>
+                    TypedResults.Conflict(new ErrorResponse("El coche se está moviendo: la comprobación se hace parado.")),
+                _ => TypedResults.Accepted("/api/cable-checks", new JobStarted(checks.Start())),
+            });
+
+        control.MapDelete("/cable-checks/current", Results<NoContent, NotFound> (CableCheckService checks) =>
+            checks.Cancel() ? TypedResults.NoContent() : TypedResults.NotFound());
+
+        api.MapGet("/cable-checks", (CableCheckStore store) => TypedResults.Ok(store.Recent()));
+
+        api.MapGet("/connection/repeated", (ConnectionEvidence evidence) => TypedResults.Ok(evidence.Repeated()));
+
+        api.MapGet("/connection/report", (ConnectionEvidence evidence, Database database, TimeProvider time, LogStore log) =>
+        {
+            var html = evidence.Report();
+            log.Audit("informe de conexión", new { });
+            return TypedResults.File(Encoding.UTF8.GetBytes(html), "text/html; charset=utf-8",
+                database.Origin.FileName($"informe-conexion-{time.GetLocalNow():yyyyMMdd-HHmm}.html"));
+        });
 
         api.MapGet("/profile", (ProfileManager profile) => TypedResults.Ok(profile.Status));
 
@@ -92,11 +121,12 @@ public static class ApiEndpoints
         });
 
         control.MapPost("/scans", Results<Accepted<JobStarted>, BadRequest<ErrorResponse>, Conflict<ErrorResponse>> (
-            ScanService scans, DiagnosisSession session, OperationService operations, ScanRequest? request) =>
+            ScanService scans, DiagnosisSession session, OperationService operations, CableCheckService checks,
+            ScanRequest? request) =>
         {
-            if (operations.Busy)
+            if (operations.Busy || checks.Running)
             {
-                return TypedResults.Conflict(new ErrorResponse("Espera a que termine la operación en curso."));
+                return TypedResults.Conflict(new ErrorResponse("Espera a que termine lo que está en curso."));
             }
 
             if (session.Snapshot.Moving)

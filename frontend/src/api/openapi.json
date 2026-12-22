@@ -43,6 +43,86 @@
         }
       }
     },
+    "/api/cable-checks": {
+      "get": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoredCableCheck"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/connection/repeated": {
+      "get": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepeatedReading"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/connection/report": {
+      "get": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/profile": {
       "get": {
         "tags": [
@@ -1135,6 +1215,21 @@
         }
       }
     },
+    "/api/cable-checks/current": {
+      "delete": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/profile/generate": {
       "post": {
         "tags": [
@@ -1974,6 +2069,236 @@
             ]
           }
         }
+      },
+      "CableCheckResult": {
+        "required": [
+          "cable",
+          "verdict",
+          "series",
+          "engine",
+          "voltage",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "cable": {
+            "$ref": "#/components/schemas/CableIdentity"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/CableVerdict"
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CableSeries"
+            }
+          },
+          "engine": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "voltage": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "answered": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "summary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CableIdentity": {
+        "required": [
+          "port",
+          "chip",
+          "usbId",
+          "revision",
+          "product",
+          "serial",
+          "driver",
+          "latencyMs"
+        ],
+        "type": "object",
+        "properties": {
+          "port": {
+            "type": "string"
+          },
+          "chip": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "usbId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "revision": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "product": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serial": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "driver": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latencyMs": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "CableSeries": {
+        "required": [
+          "title",
+          "long",
+          "planned",
+          "sent",
+          "answered",
+          "rejected",
+          "silent",
+          "damaged",
+          "changed",
+          "noEcho",
+          "timing"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "long": {
+            "type": "boolean"
+          },
+          "planned": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "answered": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rejected": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "silent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "damaged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "changed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "noEcho": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "timing": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CableTiming"
+              }
+            ]
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CableTiming": {
+        "required": [
+          "minimum",
+          "median",
+          "percentile95",
+          "maximum"
+        ],
+        "type": "object",
+        "properties": {
+          "minimum": {
+            "type": "number",
+            "format": "double"
+          },
+          "median": {
+            "type": "number",
+            "format": "double"
+          },
+          "percentile95": {
+            "type": "number",
+            "format": "double"
+          },
+          "maximum": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "CableVerdict": {
+        "enum": [
+          "good",
+          "occasional",
+          "unreliable",
+          "car_silent",
+          "no_echo",
+          "interrupted"
+        ]
       },
       "CarCheck": {
         "required": [
@@ -4614,6 +4939,46 @@
           }
         }
       },
+      "RepeatedReading": {
+        "required": [
+          "equal",
+          "needed",
+          "scans",
+          "differences",
+          "compared"
+        ],
+        "type": "object",
+        "properties": {
+          "equal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "needed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scans": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "differences": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "compared": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          }
+        }
+      },
       "RestoreSummary": {
         "required": [
           "scans",
@@ -5184,6 +5549,27 @@
           },
           "chargerConnected": {
             "type": "boolean"
+          }
+        }
+      },
+      "StoredCableCheck": {
+        "required": [
+          "id",
+          "at",
+          "result"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "result": {
+            "$ref": "#/components/schemas/CableCheckResult"
           }
         }
       },

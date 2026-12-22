@@ -28,7 +28,7 @@ public sealed class BackupService(Database database, TimeProvider time)
     private static readonly string[] Tables =
     [
         "vehicle", "module", "scan", "scan_module", "fault", "maintenance_entry", "reminder", "recording", "channel",
-        "sample", "marker", "panel", "threshold", "setting", "operation_event", "telegram", "audit",
+        "sample", "marker", "panel", "threshold", "setting", "cable_check", "operation_event", "telegram", "audit",
     ];
 
     /// <summary>

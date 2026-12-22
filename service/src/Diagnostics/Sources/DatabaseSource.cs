@@ -92,7 +92,7 @@ public sealed class DatabaseSource(GuardedBus bus) : IDiagnosisSource
 
         try
         {
-            return new SourceResult<T>(ResultStatus.Ok, decode(exchange.Response!)) { Raw = exchange.Response };
+            return new SourceResult<T>(ResultStatus.Ok, decode(exchange.Response!)) { Raw = exchange.Response, Exchange = exchange };
         }
         catch (DecodeException e)
         {
@@ -100,11 +100,14 @@ public sealed class DatabaseSource(GuardedBus bus) : IDiagnosisSource
             {
                 Problem = e.Message,
                 Raw = exchange.Response,
+                Exchange = exchange,
             };
         }
     }
 
-    private static SourceResult<T> Failure<T>(Exchange exchange) => exchange.Status switch
+    private static SourceResult<T> Failure<T>(Exchange exchange) => Describe<T>(exchange) with { Exchange = exchange };
+
+    private static SourceResult<T> Describe<T>(Exchange exchange) => exchange.Status switch
     {
         ExchangeStatus.Rejected => new SourceResult<T>(ResultStatus.Rejected, default)
         {

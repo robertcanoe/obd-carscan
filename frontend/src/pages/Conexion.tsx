@@ -1,10 +1,13 @@
 import { useState, type ReactNode } from "react";
-import { act, request } from "../api/client";
-import type { PortAdvice, PortReport, SettingsResponse } from "../api/types";
+import { act, download, request } from "../api/client";
+import type { Milestones, PortAdvice, PortReport, RepeatedReading, SettingsResponse, StoredCableCheck } from "../api/types";
 import { Notice, Tag } from "../components/Badges";
+import { CableCheck } from "../components/connection/CableCheck";
+import { RepeatedScans } from "../components/connection/RepeatedScans";
 import { Icon } from "../components/Icon";
-import { describeSession } from "../components/status";
+import { cablePassed, describeSession } from "../components/status";
 import { number, when } from "../lib/format";
+import { href } from "../lib/router";
 import { useStore } from "../state/store";
 import { useResource } from "../state/useResource";
 
@@ -193,10 +196,34 @@ function BmwFolder() {
   );
 }
 
+function Report() {
+  return (
+    <section className="card flex flex-col gap-2" aria-labelledby="informe-conexion">
+      <h3 id="informe-conexion" className="label">
+        Informe de conexión
+      </h3>
+      <p className="text-sm">
+        Con qué cable, qué ha contestado, qué ha fallado y qué se ha enviado al coche. No lleva el bastidor ni las respuestas del
+        coche: es lo que hay que enviar para pedir ayuda.
+      </p>
+      <button
+        type="button"
+        className="button self-start"
+        onClick={() => act(() => download("/api/connection/report", "informe-conexion.html"))}
+      >
+        <Icon name="download" /> Descargar el informe de conexión
+      </button>
+    </section>
+  );
+}
+
 export function Conexion() {
   const app = useStore((s) => s.app);
   const controller = useStore((s) => s.controller);
   const ports = useResource<PortReport>("/api/ports", LOOK_EVERY);
+  const checks = useResource<StoredCableCheck[]>("/api/cable-checks");
+  const repeated = useResource<RepeatedReading>("/api/connection/repeated");
+  const milestones = useResource<Milestones>("/api/milestones");
   if (!app) return <p className="text-muted">Cargando…</p>;
   const session = app.session;
   const state = describeSession(session);
@@ -259,7 +286,23 @@ export function Conexion() {
             arrancar: pulsa el botón START/STOP sin pisar el embrague ni el freno.
           </p>
         </Step>
+        <Step done={!session.simulated && cablePassed(checks.data?.[0])} title="4. Comprobación del cable">
+          <CableCheck checks={checks.data} />
+        </Step>
+        <Step
+          done={!session.simulated && (repeated.data ? repeated.data.equal >= repeated.data.needed : false)}
+          title="5. Tres escaneos que lean lo mismo"
+        >
+          <RepeatedScans reading={repeated.data} />
+        </Step>
+        <Step done={!session.simulated && (milestones.data?.hito2Passed ?? false)} title="6. Lo que lees, contrastado">
+          <p className="text-sm text-muted">
+            Abre <a className="underline" href={href("vivo")}>En vivo</a> y compara la tensión con un polímetro y el régimen con el
+            cuadro. Después apunta en <a className="underline" href={href("ajustes")}>Ajustes</a> lo que hayas comprobado en tu coche.
+          </p>
+        </Step>
       </ol>
+      <Report />
       <BmwFolder />
     </div>
   );

@@ -74,6 +74,137 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cable-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StoredCableCheck"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobStarted"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connection/repeated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RepeatedReading"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connection/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profile": {
         parameters: {
             query?: never;
@@ -1536,6 +1667,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cable-checks/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profile/generate": {
         parameters: {
             query?: never;
@@ -2536,6 +2707,68 @@ export interface components {
             translation: null | components["schemas"]["Translation"];
             text?: null | string;
         };
+        CableCheckResult: {
+            cable: components["schemas"]["CableIdentity"];
+            verdict: components["schemas"]["CableVerdict"];
+            series: components["schemas"]["CableSeries"][];
+            engine: null | string;
+            /** Format: double */
+            voltage: null | number;
+            problem: null | string;
+            /** Format: int32 */
+            sent?: number;
+            /** Format: int32 */
+            answered?: number;
+            /** Format: int32 */
+            failed?: number;
+            summary?: null | string;
+        };
+        CableIdentity: {
+            port: string;
+            chip: null | string;
+            usbId: null | string;
+            revision: null | string;
+            product: null | string;
+            serial: null | string;
+            driver: null | string;
+            /** Format: int32 */
+            latencyMs: null | number;
+        };
+        CableSeries: {
+            title: string;
+            long: boolean;
+            /** Format: int32 */
+            planned: number;
+            /** Format: int32 */
+            sent: number;
+            /** Format: int32 */
+            answered: number;
+            /** Format: int32 */
+            rejected: number;
+            /** Format: int32 */
+            silent: number;
+            /** Format: int32 */
+            damaged: number;
+            /** Format: int32 */
+            changed: number;
+            /** Format: int32 */
+            noEcho: number;
+            timing: null | components["schemas"]["CableTiming"];
+            /** Format: int32 */
+            failed?: number;
+        };
+        CableTiming: {
+            /** Format: double */
+            minimum: number;
+            /** Format: double */
+            median: number;
+            /** Format: double */
+            percentile95: number;
+            /** Format: double */
+            maximum: number;
+        };
+        /** @enum {unknown} */
+        CableVerdict: "good" | "occasional" | "unreliable" | "car_silent" | "no_echo" | "interrupted";
         CarCheck: {
             id: string;
             text: string;
@@ -3147,6 +3380,16 @@ export interface components {
             /** Format: int32 */
             daysLeft: null | number;
         };
+        RepeatedReading: {
+            /** Format: int32 */
+            equal: number;
+            /** Format: int32 */
+            needed: number;
+            scans: number[];
+            differences: string[];
+            /** Format: int64 */
+            compared: null | number;
+        };
         RestoreSummary: {
             /** Format: int32 */
             scans: number;
@@ -3292,6 +3535,13 @@ export interface components {
         SimulatorState: {
             engineRunning: boolean;
             chargerConnected: boolean;
+        };
+        StoredCableCheck: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            at: string;
+            result: components["schemas"]["CableCheckResult"];
         };
         SymptomReading: {
             original: string;

@@ -1,4 +1,4 @@
-import type { FaultStatus, ModuleSummary, Session, SeverityLevel } from "../api/types";
+import type { CableVerdict, FaultStatus, ModuleSummary, Session, SeverityLevel, StoredCableCheck } from "../api/types";
 import { plural } from "../lib/format";
 import type { IconName } from "./Icon";
 
@@ -14,6 +14,19 @@ export const SEVERITY: Record<SeverityLevel, Appearance> = {
   low: { icon: "diamond", label: "Baja", tone: "text-low" },
   info: { icon: "info", label: "Informativa", tone: "text-muted" },
 };
+
+export const CABLE_VERDICT: Record<CableVerdict, Appearance> = {
+  good: { icon: "check", label: "Bien", tone: "text-ok" },
+  occasional: { icon: "check", label: "Sirve, con algún fallo", tone: "text-medium" },
+  unreliable: { icon: "triangleSolid", label: "No es de fiar", tone: "text-high" },
+  car_silent: { icon: "circle", label: "El coche no contesta", tone: "text-medium" },
+  no_echo: { icon: "circle", label: "Sin corriente", tone: "text-medium" },
+  interrupted: { icon: "dash", label: "Sin terminar", tone: "text-muted" },
+};
+
+/** Con este resultado ya se puede leer con el cable. */
+export const cablePassed = (check: StoredCableCheck | undefined) =>
+  check?.result.verdict === "good" || check?.result.verdict === "occasional";
 
 export function presence(status: FaultStatus): string {
   switch (status.presence) {

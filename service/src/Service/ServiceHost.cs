@@ -5,6 +5,8 @@ using ObdCarScan.CableSimulator;
 using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Service.Api;
 using ObdCarScan.Service.Backup;
+using ObdCarScan.Service.Cable;
+using ObdCarScan.Service.Connection;
 using ObdCarScan.Service.Faults;
 using ObdCarScan.Service.Live;
 using ObdCarScan.Service.Operations;
@@ -78,9 +80,12 @@ public static class ServiceHost
         services.AddSingleton<DiagnosisSession>();
         services.AddSingleton<ClientHub>();
         services.AddSingleton<ScanService>();
+        services.AddSingleton<CableCheckStore>();
+        services.AddSingleton<CableCheckService>();
         services.AddSingleton<OperationService>();
         services.AddSingleton<TelemetryService>();
         services.AddSingleton<CatalogService>();
+        services.AddSingleton<ConnectionEvidence>();
         services.AddSingleton<VehicleViews>();
         services.AddSingleton<MaintenanceStore>();
         services.AddSingleton<PanelStore>();
@@ -143,6 +148,7 @@ public static class ServiceHost
         var worker = services.GetRequiredService<DiagnosisWorker>();
         var hub = services.GetRequiredService<ClientHub>();
         var scans = services.GetRequiredService<ScanService>();
+        var checks = services.GetRequiredService<CableCheckService>();
         var telemetry = services.GetRequiredService<TelemetryService>();
         var log = services.GetRequiredService<LogStore>();
 
@@ -176,6 +182,7 @@ public static class ServiceHost
         hub.LastClientLeft += () =>
         {
             scans.Cancel();
+            checks.Cancel();
             telemetry.ClientsGone();
         };
 

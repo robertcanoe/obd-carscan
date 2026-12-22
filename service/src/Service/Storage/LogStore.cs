@@ -11,6 +11,15 @@ public sealed record TelegramRecord(
     long Id, DateTimeOffset At, string? JobId, string? JobKind, int Address, string Addressing, string Request,
     string? Response, string Status, int? Nrc, double DurationMs, string? Error);
 
+/// <summary>Cuántas veces se ha enviado una petición y qué ha pasado con ella.</summary>
+/// <param name="Ok">Con respuesta positiva.</param>
+/// <param name="Rejected">La centralita contestó que no.</param>
+/// <param name="Silent">Sin respuesta.</param>
+/// <param name="Damaged">Con una respuesta que no se puede dar por buena.</param>
+/// <param name="CableError">El cable o el puerto fallaron.</param>
+public sealed record RequestCount(
+    string Request, string Addressing, int Sent, int Ok, int Rejected, int Silent, int Damaged, int CableError, double AverageMs);
+
 /// <summary>Telegramas y auditoría (T-108). Solo se insertan.</summary>
 /// <remarks>
 /// Que no se pueda anotar algo (disco lleno, base bloqueada) no interrumpe lo que se está haciendo: cortar una escritura a
@@ -67,6 +76,26 @@ public sealed partial class LogStore(Database database, TimeProvider time, ILogg
             r.GetString(5), r.GetString(6), r.TextOrNull(7), r.GetString(8), (int?)r.LongOrNull(9), r.GetDouble(10),
             r.TextOrNull(11)),
         ("$limit", limit), ("$job", jobId)));
+
+    /// <summary>Todo lo anotado, contado por petición exacta.</summary>
+    public IReadOnlyList<RequestCount> RequestCounts() => database.Read(c => c.Query(
+        """
+        SELECT request_hex, addressing, COUNT(*), SUM(status = 'Ok'), SUM(status = 'Rejected'),
+            SUM(status IN ('NoResponse', 'StillBusy')), SUM(status = 'CommError'), SUM(status = 'CableError'), AVG(duration_ms)
+        FROM telegram GROUP BY request_hex, addressing ORDER BY request_hex
+        """,
+        r => new RequestCount(r.GetString(0), r.GetString(1), r.GetInt32(2), r.GetInt32(3), r.GetInt32(4), r.GetInt32(5),
+            r.GetInt32(6), r.GetInt32(7), r.GetDouble(8))));
+
+    /// <summary>Las últimas peticiones que no se contestaron bien, la más reciente primero.</summary>
+    public IReadOnlyList<TelegramRecord> Failures(int limit) => database.Read(c => c.Query(
+        """
+        SELECT id, at, job_id, job_kind, address, addressing, request_hex, status, duration_ms, error
+        FROM telegram WHERE status NOT IN ('Ok', 'Rejected') ORDER BY id DESC LIMIT $limit
+        """,
+        r => new TelegramRecord(r.GetInt64(0), r.Time(1), r.TextOrNull(2), r.TextOrNull(3), r.GetInt32(4), r.GetString(5),
+            r.GetString(6), null, r.GetString(7), null, r.GetDouble(8), r.TextOrNull(9)),
+        ("$limit", limit)));
 
     internal static JsonSerializerOptions JsonOptions { get; } = new(JsonSerializerDefaults.Web);
 }

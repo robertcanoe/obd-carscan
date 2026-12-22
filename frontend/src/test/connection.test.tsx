@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { handle } from "../api/live";
-import type { PortInfo, Session } from "../api/types";
+import type { CableVerdict, PortInfo, RepeatedReading, Session, StoredCableCheck } from "../api/types";
 import { appState, inventory, module, session } from "./fixtures";
 import { answer, fakeService } from "./server";
 
@@ -107,7 +107,9 @@ describe("estado de la conexión", () => {
       { "GET /api/ports": { system: [], ports: [] }, "GET /api/settings": {} });
 
     const steps = screen.getAllByRole("listitem").filter((li) => /^(Hecho|Pendiente): \d\./.test(li.textContent ?? ""));
-    expect(steps.map((li) => li.textContent!.slice(0, 13))).toEqual(["Hecho: 1. Dat", "Hecho: 2. Cab", "Pendiente: 3."]);
+    expect(steps.map((li) => li.textContent!.slice(0, 13))).toEqual([
+      "Hecho: 1. Dat", "Hecho: 2. Cab", "Pendiente: 3.", "Pendiente: 4.", "Pendiente: 5.", "Pendiente: 6.",
+    ]);
     expect(screen.queryByText("Cable desconectado.")).toBeNull();
   });
 });
@@ -181,5 +183,99 @@ describe("el cable", () => {
     expect(screen.getByRole("banner")).toHaveTextContent("El cable no se puede abrir");
     expect(screen.getByText("Otro programa está usando el cable.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reintentar ahora" })).toBeEnabled();
+  });
+});
+
+describe("la primera vez en el coche", () => {
+  const check = (id: number, verdict: CableVerdict, port = "/dev/ttyUSB0"): StoredCableCheck => ({
+    id, at: "2026-12-22T10:00:00+00:00",
+    result: {
+      cable: { port, chip: "FT232R", usbId: "0403:6001", revision: "6.00", product: null, serial: "A9PRUEBA", driver: "ftdi_sio", latencyMs: 1 },
+      verdict, engine: "d71n47c0", voltage: 12.5, problem: null, sent: 600, answered: 597, failed: 3, summary: `Resumen ${verdict} ${id}`,
+      series: [{
+        title: "24 valores a la vez", long: true, planned: 200, sent: 200, answered: 197, rejected: 0, silent: 1, damaged: 2, changed: 0,
+        noEcho: 0, failed: 3, timing: { minimum: 20, median: 31.4, percentile95: 40, maximum: 77.7 },
+      }],
+    },
+  });
+  const repeated = (change: Partial<RepeatedReading>): RepeatedReading => ({
+    equal: 0, needed: 3, scans: [], differences: [], compared: null, ...change,
+  });
+  const visit = (checks: StoredCableCheck[], reading: RepeatedReading, change: Partial<Session> = {}) => {
+    window.location.hash = "#/conexion";
+    return open(change, {
+      "GET /api/ports": { system: [], ports: [] }, "GET /api/settings": {}, "GET /api/cable-checks": checks,
+      "GET /api/connection/repeated": reading, "POST /api/cable-checks": { jobId: "c1" }, "DELETE /api/cable-checks/current": null,
+    });
+  };
+  const step = (n: number) => screen.getAllByRole("listitem").find((li) => new RegExp(`^(Hecho|Pendiente): ${n}\\.`).test(li.textContent ?? ""))!;
+
+  it("comprobar el cable: se lanza, se ve por dónde va, se puede cancelar y dice el resultado", async () => {
+    const calls = visit([], repeated({}));
+    await userEvent.click(await screen.findByRole("button", { name: "Comprobar el cable" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/api/cable-checks")).toBe(true));
+
+    act(() => handle({ type: "cable.progress", data: { jobId: "c1", done: 150, total: 600 } }));
+    expect(screen.getByRole("progressbar", { name: "Progreso de la comprobación" })).toHaveValue(150);
+    expect(screen.queryByRole("button", { name: "Comprobar el cable" })).toBeNull();
+    await userEvent.click(within(step(4)).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/cable-checks/current")).toBe(true));
+
+    act(() => handle({ type: "cable.done", data: { jobId: "c1", checkId: 1, verdict: "unreliable", summary: "El cable no es de fiar: 20 de 80." } }));
+    expect(screen.getByText("El cable no es de fiar: 20 de 80.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Comprobar el cable" })).toBeEnabled();
+  });
+
+  it("solo cuenta como hecho lo que ha salido bien, y se ve qué ha fallado y con qué cable", async () => {
+    visit([check(3, "good"), check(2, "unreliable", "/dev/ttyUSB7")], repeated({}), { port: "/dev/ttyUSB0" });
+
+    expect(await within(step(4)).findByText("Resumen good 3")).toBeInTheDocument();
+    expect(step(4)).toHaveTextContent(/^Hecho/);
+    const row = within(step(4)).getAllByRole("row", { name: /24 valores a la vez/ })[0];
+    expect(within(row).getAllByRole("cell").map((c) => c.textContent)).toEqual(["200", "197", "1", "2", "0", "0", "31 ms", "78 ms"]);
+    expect(within(step(4)).getByText(/con otro cable/)).toBeInTheDocument();
+    expect(within(step(4)).getByText("Anteriores (1)")).toBeInTheDocument();
+  });
+
+  it.each(["unreliable", "car_silent", "no_echo", "interrupted"] as const)("con «%s» sigue pendiente", async (verdict) => {
+    visit([check(1, verdict)], repeated({}));
+
+    expect(await within(step(4)).findByText(`Resumen ${verdict} 1`)).toBeInTheDocument();
+    expect(step(4)).toHaveTextContent(/^Pendiente/);
+  });
+
+  it("con el simulador no se da nada por comprobado", async () => {
+    visit([check(1, "good")], repeated({ equal: 3, scans: [3, 2, 1] }), { simulated: true });
+
+    expect(await within(step(4)).findByText(/no dice nada de tu cable/)).toBeInTheDocument();
+    await within(step(5)).findByText(/Los últimos 3 escaneos han leído lo mismo/);
+    for (const n of [2, 3, 4, 5, 6]) expect(step(n)).toHaveTextContent(/^Pendiente/);
+  });
+
+  it("dice cuántos escaneos seguidos coinciden y en qué no", async () => {
+    visit([], repeated({ equal: 1, scans: [9], compared: 8, differences: ["DSC solo contestó la primera vez."] }));
+
+    expect(await within(step(5)).findByText("DSC solo contestó la primera vez.")).toBeInTheDocument();
+    expect(within(step(5)).getByText(/El escaneo n.º 8 y el siguiente no leyeron lo mismo/)).toBeInTheDocument();
+    expect(step(5)).toHaveTextContent(/^Pendiente/);
+  });
+
+  it("con tres iguales el paso queda hecho", async () => {
+    visit([], repeated({ equal: 3, scans: [9, 8, 7] }));
+
+    expect(await within(step(5)).findByText(/Los últimos 3 escaneos han leído lo mismo/)).toBeInTheDocument();
+    expect(step(5)).toHaveTextContent(/^Hecho/);
+  });
+
+  it("sin cable elegido o durante un escaneo no se puede comprobar, y dice por qué", async () => {
+    visit([], repeated({}), { state: "no_cable", wantsConnection: false, port: null, voltage: null, voltageAt: null });
+    expect(await screen.findByRole("button", { name: "Comprobar el cable" })).toBeDisabled();
+    expect(step(4)).toHaveTextContent("Conecta antes el cable.");
+
+    act(() => handle({ type: "session", data: session() }));
+    expect(screen.getByRole("button", { name: "Comprobar el cable" })).toBeEnabled();
+    act(() => handle({ type: "scan.progress", data: { jobId: "e", module: 1, modules: 16, address: 0, step: "JBE" } }));
+    expect(screen.getByRole("button", { name: "Comprobar el cable" })).toBeDisabled();
+    expect(step(4)).toHaveTextContent("Espera a que termine el escaneo.");
   });
 });

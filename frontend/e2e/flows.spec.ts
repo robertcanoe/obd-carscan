@@ -187,6 +187,37 @@ test("solo lectura: ninguna pantalla ofrece borrar y la API lo rechaza y lo anot
   await expect(page.getByRole("cell", { name: "escritura bloqueada: solo lectura" }).first()).toBeVisible();
 });
 
+test("primera conexión: comprobar el cable, repetir el escaneo y descargar el informe", async ({ page }) => {
+  await page.goto(process.env.OBDCS_URL!);
+  await expect(page.getByText(/Conectado ·/).first()).toBeVisible({ timeout: 30_000 });
+  const take = page.getByRole("button", { name: "Tomar el control" });
+  if (await take.isVisible()) await take.click();
+  await page.evaluate(() => (location.hash = "#/conexion"));
+
+  await page.getByRole("button", { name: "Comprobar el cable" }).click();
+  await expect(page.getByRole("progressbar", { name: "Progreso de la comprobación" })).toBeVisible();
+  const check = page.getByRole("listitem").filter({ hasText: "4. Comprobación del cable" });
+  await expect(check).toContainText("600 de 600 peticiones contestadas y enteras", { timeout: 60_000 });
+  await expect(check).toContainText("no dice nada de tu cable");
+
+  const repeat = page.getByRole("listitem").filter({ hasText: "5. Tres escaneos" });
+  for (let i = 0; i < 3; i++) {
+    await repeat.getByRole("button", { name: "Escanear" }).click();
+    await expect(repeat.getByRole("progressbar")).toBeVisible();
+    await expect(repeat.getByRole("progressbar")).toHaveCount(0, { timeout: 60_000 });
+  }
+  await expect(repeat).toContainText(/Los últimos \d+ escaneos han leído lo mismo/);
+
+  const [report] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Descargar el informe de conexión" }).click(),
+  ]);
+  expect(report.suggestedFilename()).toMatch(/^SIMULADO-informe-conexion-.*\.html$/);
+  const html = readFileSync(await report.path(), "utf8");
+  expect(html).toContain("y todas son lecturas conocidas");
+  expect(html).not.toContain("VINDEPRUEBA");
+});
+
 test("copia de seguridad: descargarla, desconectar y restaurarla", async ({ page }) => {
   const problems: string[] = [];
   page.on("pageerror", (e) => problems.push(e.message));

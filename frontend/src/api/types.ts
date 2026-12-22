@@ -45,6 +45,9 @@ export type ImportResult = Schema<"ImportResult">;
 export type Milestones = Schema<"MilestonesResponse">;
 export type CarCheck = Schema<"CarCheck">;
 export type SimulatorState = Schema<"SimulatorState">;
+export type StoredCableCheck = Schema<"StoredCableCheck">;
+export type CableVerdict = Schema<"CableVerdict">;
+export type RepeatedReading = Schema<"RepeatedReading">;
 export type RestoreSummary = Schema<"RestoreSummary">;
 
 /** Muestra de telemetría que llega por el WebSocket. */
@@ -79,6 +82,21 @@ export interface ScanProgress {
   step: string;
 }
 
+/** Por dónde va una comprobación del cable. */
+export interface CableProgress {
+  jobId: string;
+  done: number;
+  total: number;
+}
+
+export interface CableDone {
+  jobId: string;
+  /** null si no se ha podido guardar. */
+  checkId: number | null;
+  verdict: CableVerdict;
+  summary: string;
+}
+
 export interface ScanDone {
   jobId: string;
   scanId: number | null;
@@ -98,4 +116,6 @@ export type ServerMessage =
   | { type: "recording"; data: RecordingEvent }
   | { type: "scan.progress"; data: ScanProgress }
   | { type: "scan.done"; data: ScanDone }
+  | { type: "cable.progress"; data: CableProgress }
+  | { type: "cable.done"; data: CableDone }
   | { type: "control"; data: { controller: boolean } };

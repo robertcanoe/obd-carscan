@@ -11,7 +11,7 @@ public sealed class WrongDatabaseException(string message) : Exception(message);
 /// </summary>
 public sealed class Database
 {
-    public const int SchemaVersion = 4;
+    public const int SchemaVersion = 5;
 
     private readonly string _connectionString;
 
@@ -189,6 +189,7 @@ public sealed class Database
         CREATE TABLE IF NOT EXISTS threshold(
             parameter TEXT PRIMARY KEY, minimum REAL, maximum REAL);
         CREATE TABLE IF NOT EXISTS setting(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS cable_check(id INTEGER PRIMARY KEY, at TEXT NOT NULL, result_json TEXT NOT NULL);
 
         CREATE TABLE IF NOT EXISTS operation_event(
             id INTEGER PRIMARY KEY, operation_id TEXT NOT NULL, at TEXT NOT NULL, stage TEXT NOT NULL,

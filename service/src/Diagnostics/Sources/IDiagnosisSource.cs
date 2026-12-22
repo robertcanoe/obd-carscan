@@ -30,6 +30,9 @@ public sealed record SourceResult<T>(ResultStatus Status, T? Value)
     /// <summary>El fallo es del cable o del puerto, no de la centralita.</summary>
     public bool CableFailure { get; init; }
 
+    /// <summary>Lo que pasó por el cable, para quien mide el propio cable. Null si salió de más de una petición.</summary>
+    public Exchange? Exchange { get; init; }
+
     public bool IsOk => Status == ResultStatus.Ok;
 
     public SourceResult<TOther> As<TOther>() => new(Status, default)
