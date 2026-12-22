@@ -33,7 +33,8 @@ from typing import NamedTuple
 ROOT = Path(__file__).resolve().parent.parent
 SERVICE = ROOT / "service/src/Service"
 SYSTEMS = {"linux-x64": "linux", "win-x64": "windows"}
-DOCUMENTS = ("LICENSE", "NOTICE", "docs/MANUAL.md", "docs/ESCRITURAS.md", "docs/DATOS.md")
+DOCUMENTS = ("LICENSE", "NOTICE", "docs/MANUAL.md", "docs/ESCRITURAS.md", "docs/DATOS.md",
+             "docs/DECISIONES.md")
 STANDARD_LICENCES = ("MIT", "Apache-2.0")
 EXECUTABLES = {"obd-carscan", "createdump", "instalar.sh"}
 

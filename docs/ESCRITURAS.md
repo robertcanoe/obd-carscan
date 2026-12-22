@@ -1,10 +1,10 @@
 # Escrituras en el coche
 
 La aplicación **solo sabe hacer una escritura: borrar la memoria de averías** de una centralita. No codifica,
-no programa, no reinicia intervalos, no registra baterías ni mueve actuadores.
+no programa, no reinicia intervalos, no registra baterías ni inyectores y no mueve actuadores.
 
-> **Nunca se ha ejecutado en un coche.** Se ha probado contra el simulador. La primera vez en el coche,
-> empieza por una avería leve y antigua de un módulo que no sea de seguridad.
+> **Nunca se ha ejecutado en un coche.** Todo lo que sigue se ha probado contra un simulador. Cumplir las
+> condiciones reduce el riesgo; no demuestra que la operación esté validada en tu BMW.
 
 ## Qué hace el borrado
 
@@ -12,52 +12,102 @@ Borra las averías de esa centralita **y los datos que guardó al aparecer cada 
 de emisiones. **No se puede deshacer:** solo queda la copia que la aplicación guarda antes. Las averías cuya
 causa siga presente volverán.
 
-No está disponible en airbag, DSC (frenos y estabilidad), EPS (dirección) ni CAS (arranque y llaves).
+## En qué centralitas
 
-## Cuándo aparece
+Hay una lista cerrada, escrita en el código. En las demás no se puede escribir aunque alguien cambie los
+ficheros de datos.
 
-En un coche real el botón está oculto hasta que declaras en **Ajustes → Comprobaciones en tu coche**:
+| Módulo | Se puede borrar | Motivo |
+|---|---|---|
+| ULF, RLS/FZD, Radio 63, IHKA | Sí, son de **confort** | Si algo saliera mal, el coche circularía igual |
+| DDE, EKPS, EGS | Sí, **tras uno de confort** | Hacen falta para circular |
+| Airbag, DSC, EPS, CAS, AFS, VGSG, LDM | Nunca | Seguridad o inmovilizador |
+| JBE | No | Es la pasarela hacia los demás módulos |
+| Cuadro (KOMBI) | No | Da los avisos de seguridad y guarda el kilometraje |
+| FRM | No | BMW reconoce que puede averiarse durante una diagnosis (SIB 01 20 16) |
+| PDC, Radio 62 | No | Los datos de BMW no describen cómo borrar todas sus averías |
+| Los demás | No | No se ha comprobado cómo se borran |
 
-1. **Hito 2:** los intervalos coinciden con el cuadro; el FRM señala una bombilla de la matrícula al quitarla y
-   deja de darla por presente al ponerla; y el escaneo coincide con otra herramienta (Deep OBD o ISTA).
-2. **Un cargador o fuente que mantenga 13 V o más.** Sin confirmarlo no se ofrece ninguna escritura.
+Además, la variante exacta que se identifica en tu coche tiene que estar en `documentedVariants`
+(`data/policy/database-source.json`) con la misma huella de sus tablas. Estar en esa lista significa que **los
+datos de BMW describen ese borrado y que las tablas no han cambiado**. No significa que alguien lo haya revisado
+ni probado. El sensor de lluvia (`rls_87`) y varias radios se quedan fuera por eso.
+
+## Cuándo aparece el botón
+
+En un coche real está oculto hasta que en **Ajustes → Comprobaciones en tu coche** superas el **hito 2**. Cada
+casilla exige una lectura guardada **de ese mismo coche** (se apunta a su bastidor y no vale para otro):
+
+1. Los intervalos de servicio coinciden con los del cuadro.
+2. Al quitar una bombilla de la matrícula, el FRM señala una avería presente, y al ponerla deja de estarlo.
+3. El escaneo coincide con otra herramienta (Deep OBD o ISTA) en módulos, códigos y estado.
+
+Con el botón a la vista, sigue desactivado, y dice por qué, mientras falte algo de esto:
+
+- El coche está conectado, no se mueve y se conoce su bastidor.
+- Has contrastado en **En vivo**, en ese coche, la **tensión** (con un polímetro), la **velocidad** y el
+  **régimen** (con el cuadro). La velocidad solo se puede dar por buena si se ha visto a 20 km/h o más, y el
+  régimen, a 500 rpm o más: un valor que siempre dice cero no demuestra nada.
+- Has dicho que tienes un cargador o una fuente que mantiene 13 V o más.
+- Las averías de ese módulo están leídas.
+- **El primer borrado** se hace en un módulo de confort si alguno tiene averías. Si ninguno las tiene, puedes
+  empezar por otro, con una confirmación aparte.
 
 Con `--simulate` no hace falta declarar nada: no hay ningún coche.
 
 ## Qué se comprueba antes de enviar
 
+Al pulsar «Borrar averías…» la aplicación observa el coche durante **10 segundos**. Lo que falta, lo imposible y
+lo que se contradice cuenta como **no cumplido**.
+
 | Condición | Cómo se sabe |
 |---|---|
-| Copia previa de las averías | La aplicación vuelve a leer el módulo y la guarda como lectura |
-| Coche detenido (0 km/h) | Velocidad que da la DDE |
-| Motor parado | Régimen que da la DDE |
-| Batería a 12,4 V o más, estable 10 s (variación de 0,3 V como mucho) | Tensión que da la DDE. **Los dos límites son criterio propio y prudente, no datos de BMW** |
-| Contacto puesto | **Lo confirmas tú:** la aplicación no sabe leerlo con seguridad |
-| Freno de mano puesto | Lo confirmas tú |
+| Es el coche escaneado | Se vuelve a leer su bastidor. Si no se lee o es otro, no se borra |
+| Copia completa | Se releen las averías y **el detalle de todas**. Si falta uno, no se borra |
+| Coche detenido | Dos velocidades de la DDE, a 0 km/h y de acuerdo entre sí |
+| Motor parado | Dos regímenes de la DDE, a 0 rpm y de acuerdo entre sí |
+| Contacto | La DDE no dice que esté quitado, **y lo confirmas tú** |
+| Batería a **13,0 V o más**, estable (0,3 V como mucho) | Dos tensiones de la DDE, que no pueden diferir más de 0,5 V |
+| Freno de mano puesto y cargador conectado y encendido | Lo confirmas tú |
 
-Además hay que escribir el nombre del módulo. La preparación vale **60 s y una sola vez**, deja de valer si se
-vuelve a conectar, y justo antes de enviar se vuelven a leer las condiciones y la identificación del módulo.
-Si algo ha cambiado, no se envía nada.
+Los límites son **criterio propio y prudente, no datos de BMW**. Con el motor parado, 13 V solo los da un
+cargador: es lo que mantiene la tensión si la centralita tarda.
 
-## Cómo se envía y qué puede pasar
+Después marcas las confirmaciones y escribes el nombre del módulo. La preparación vale **60 segundos y una sola
+vez**. Justo antes de enviar se releen el estado del coche, la identificación del módulo y la lista de averías: si
+algo ha cambiado, aunque sea una avería nueva, **no se envía nada**.
 
-Se manda **una sola petición** (`14 FF FF`), sin reintentos y con la telemetría en pausa. Después se vuelve a
-leer el módulo y se dice de cada avería si se ha borrado, ha vuelto, sigue o es nueva.
+## Cómo se envía
+
+Se manda **una sola petición** (`14 FF FF`), sin reintentos y con la telemetría en pausa. Antes de enviarla se
+anota en el disco que va a salir; si no se puede anotar, no se envía. Si la centralita pide tiempo, se la espera
+hasta 30 segundos.
+
+## Cómo puede acabar
+
+El resultado lo decide **lo que se lee después**, no lo que contestó la centralita.
 
 | Resultado | Significado |
 |---|---|
-| Borrado y comprobado | La centralita aceptó y la nueva lectura lo confirma, avería por avería |
-| La centralita lo ha rechazado | Contestó que no |
-| No se sabe si se ha borrado | Se envió y no hubo respuesta. **No se repite:** se vuelve a leer y se muestra cómo quedó |
-| No se ha enviado nada | Una condición dejó de cumplirse o se canceló antes de enviar |
+| Borrado y comprobado | Aceptó, y al releer no queda ninguna de las anteriores sin borrar |
+| No lo ha borrado todo | Dijo que sí, pero alguna sigue igual o no consta que se borrara |
+| La centralita lo ha rechazado | Dijo que no, y no consta que haya cambiado nada |
+| No se sabe si se ha borrado | No contestó, no se pudo releer, o dijo que no y algo cambió. **No se repite** |
+| No se ha enviado nada | Una condición dejó de cumplirse, o se canceló antes de enviar |
 
-Todo queda en **Actividad**: lo preparado, lo rechazado, lo enviado y el resultado, además de cada telegrama en
-el registro.
+De cada avería se dice si está borrada, si ha vuelto, si sigue igual o si es nueva. El último borrado de cada
+módulo se puede volver a ver en su pantalla, aunque recargues la página o se cierre la aplicación a la mitad: en
+ese caso consta como «no se sabe».
+
+Si el resultado es «no se sabe» o «no lo ha borrado todo», **no lo repitas sin más**: escanea el módulo y mira
+cómo ha quedado.
+
+Todo queda en **Actividad**, con cada telegrama en el registro.
 
 ## Garantías en el código
 
 - La política deniega todo lo que no esté en la lista permitida (`data/policy/database-source.json`).
-- Aunque alguien añada algo al fichero por error, los límites escritos en el código (`HardLimits`) solo dejan
-  construir las lecturas conocidas y `14 FF FF`, y nunca escribir en airbag, DSC, EPS ni CAS.
-- En el coche real solo se escribe en variantes cuyas tablas se han revisado (`reviewedVariants`).
+- Aunque alguien añada algo al fichero por error, los límites del código (`HardLimits`) solo dejan construir las
+  lecturas conocidas y `14 FF FF`, y solo escribir en la lista cerrada de módulos.
+- Las lecturas y las escrituras van por caminos separados: una escritura no puede salir por el de lectura.
 - No existe ninguna consola para enviar telegramas libres.
