@@ -121,7 +121,7 @@ public sealed class ScanService(
             if (_steps is null)
             {
                 _scanner = new Scanner(_source, service.Store(), service.Time);
-                _steps = _scanner.Run(service.KnownAddresses(), only).GetEnumerator();
+                _steps = _scanner.Run(service.KnownAddresses, only).GetEnumerator();
                 service.Activity("Escaneando");
                 service.Audit("escaneo iniciado", new { trabajo = Id, paradoSegunUsuario = _byUser });
             }
@@ -228,9 +228,14 @@ public sealed class ScanService(
 
     private TimeProvider Time => time;
 
-    private byte[] KnownAddresses() => store.CurrentVehicle() is { } vehicle
-        ? [.. store.Modules(vehicle.Id).Select(m => (byte)m.Address)]
-        : [];
+    /// <summary>
+    /// Los módulos que ya contestaron en ese coche; si no se sabe cuál es, en el último. Lo que llevaba otro no se echa en
+    /// falta.
+    /// </summary>
+    private byte[] KnownAddresses(string? vin) =>
+        (vin is null ? store.CurrentVehicle() : store.Vehicle(vin)) is { } vehicle
+            ? [.. store.Modules(vehicle.Id).Select(m => (byte)m.Address)]
+            : [];
 
     private void Activity(string? activity) => session.SetActivity(activity);
 

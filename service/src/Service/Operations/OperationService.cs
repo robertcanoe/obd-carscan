@@ -125,8 +125,9 @@ public sealed class OperationService
         return [new(ClearFaults, ClearFaultsTitle, (int)OperationClass.ServiceWrite, reason is null, reason)];
     }
 
-    /// <summary>Cómo acabó el último borrado de un módulo.</summary>
-    public LastOperation? Last(byte address) => _operations.Last(address);
+    /// <summary>Cómo acabó el último borrado de un módulo en este coche.</summary>
+    public LastOperation? Last(byte address) =>
+        (_session.Vehicle ?? _store.CurrentVehicle()) is { } vehicle ? _operations.Last(address, vehicle.Id) : null;
 
     /// <summary>
     /// Al arrancar: lo que se envió y no llegó a terminar porque el programa se cerró queda como desconocido, y se dice.
@@ -386,7 +387,7 @@ public sealed class OperationService
         /// <returns>True cuando ha terminado.</returns>
         public bool Step()
         {
-            _steps ??= _scanner.Run([], only: [address]).GetEnumerator();
+            _steps ??= _scanner.Run(_ => [], only: [address]).GetEnumerator();
             if (_steps.MoveNext())
             {
                 return false;

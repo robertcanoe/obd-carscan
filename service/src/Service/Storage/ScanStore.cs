@@ -78,6 +78,8 @@ public sealed class ScanStore(Database database, TimeProvider time)
 
     public VehicleRecord? Vehicle(long id) => database.Read(c => Vehicles(c).FirstOrDefault(v => v.Id == id));
 
+    public VehicleRecord? Vehicle(string vin) => database.Read(c => Vehicles(c).FirstOrDefault(v => v.Vin == vin));
+
     /// <summary>Los bastidores conocidos: ninguno sale en lo que se exporta sin pedirlo.</summary>
     public IReadOnlyList<string> Vins() => database.Read(c => Vehicles(c).Select(v => v.Vin).OfType<string>().ToList());
 

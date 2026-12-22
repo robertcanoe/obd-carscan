@@ -32,13 +32,15 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
 
     public ScanResult? Result { get; private set; }
 
-    /// <param name="knownAddresses">Módulos vistos antes en este coche: si no contestan, se dice.</param>
+    /// <param name="known">
+    /// Módulos vistos antes en el coche con ese bastidor (o, si no se pudo leer, en el último): si no contestan, se dice.
+    /// </param>
     /// <param name="only">Para reintentar módulos concretos, sin buscar los demás.</param>
-    public IEnumerable<ScanProgress> Run(IReadOnlyCollection<byte> knownAddresses, IReadOnlyCollection<byte>? only = null)
+    public IEnumerable<ScanProgress> Run(
+        Func<string?, IReadOnlyCollection<byte>> known, IReadOnlyCollection<byte>? only = null)
     {
         _started = _time.GetUtcNow();
         var replies = new Dictionary<byte, ModuleReply>();
-        List<byte> addresses;
         if (only is null)
         {
             var discovery = source.Discover();
@@ -74,30 +76,32 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
                 }
             }
 
-            addresses = replies.Keys
-                .Union(E90Modules.All.Where(m => m.Presence != ModulePresence.Rare).Select(m => m.Address))
-                .Union(knownAddresses)
-                .Order()
-                .ToList();
         }
         else
         {
-            _scope = addresses = [.. only.Distinct().Order()];
-            yield return new ScanProgress(0, addresses.Count, null, "Reintentando");
+            _scope = [.. only.Distinct().Order()];
+            yield return new ScanProgress(0, _scope.Count, null, "Reintentando");
         }
 
         // Lo primero es saber de qué coche son los datos: así consta aunque el escaneo se corte.
         if (replies.GetValueOrDefault(KwpRequests.CasAddress)?.Identification.Status == ResultStatus.Ok
-            || (only is not null && knownAddresses.Contains(KwpRequests.CasAddress)))
+            || (only is not null && known(null).Contains(KwpRequests.CasAddress)))
         {
             var vin = ReadVin();
-            yield return new ScanProgress(0, addresses.Count, KwpRequests.CasAddress, "Bastidor");
+            yield return new ScanProgress(0, _scope?.Count ?? 0, KwpRequests.CasAddress, "Bastidor");
             if (vin.CableFailure)
             {
                 Finish(complete: false, vin.Problem);
                 yield break;
             }
         }
+
+        var knownAddresses = known(_vin);
+        var addresses = _scope ?? replies.Keys
+            .Union(E90Modules.All.Where(m => m.Presence != ModulePresence.Rare).Select(m => m.Address))
+            .Union(knownAddresses)
+            .Order()
+            .ToList();
 
         for (var index = 0; index < addresses.Count; index++)
         {

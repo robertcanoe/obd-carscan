@@ -24,11 +24,16 @@ public sealed class OperationLog(Database database, TimeProvider time)
 
     public void Finish(string id, byte address, OperationResult result) => Insert(id, Finished, address, result);
 
-    public LastOperation? Last(byte address) => database.Read(c => c.Query(
-        "SELECT operation_id, at, detail FROM operation_event WHERE stage = $stage AND address = $address ORDER BY id DESC LIMIT 1",
+    /// <param name="vehicleId">El coche en el que se hizo: lo dice la copia que se guardó antes de borrar.</param>
+    public LastOperation? Last(byte address, long vehicleId) => database.Read(c => c.Query(
+        """
+        SELECT e.operation_id, e.at, e.detail FROM operation_event e
+        JOIN scan s ON s.id = json_extract(e.detail, '$.copyScanId')
+        WHERE e.stage = $stage AND e.address = $address AND s.vehicle_id = $vehicle ORDER BY e.id DESC LIMIT 1
+        """,
         r => new LastOperation(r.GetString(0), r.Time(1), address,
             JsonSerializer.Deserialize<OperationResult>(r.GetString(2), ApiJson.Options)!),
-        ("$stage", Finished), ("$address", (int)address)).FirstOrDefault());
+        ("$stage", Finished), ("$address", (int)address), ("$vehicle", vehicleId)).FirstOrDefault());
 
     /// <summary>Da por desconocido lo que se envió y no llegó a terminar porque el programa se cerró.</summary>
     /// <returns>Los módulos afectados.</returns>

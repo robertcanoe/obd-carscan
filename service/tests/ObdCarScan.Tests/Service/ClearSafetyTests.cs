@@ -269,8 +269,15 @@ public sealed class ClearSafetyTests
         var data = Directory.CreateTempSubdirectory("obd-carscan-cortado-").FullName;
         ServiceOptions Same(ServiceOptions o) => o with { Simulate = true, DataDirectory = data };
         var first = await RunningService.Start(configure: Same);
+        long copy;
+        await using (var window = await first.OpenWindow())
+        {
+            await first.Connect(window);
+            copy = (await first.Scan(window)).GetProperty("scanId").GetInt64();
+        }
+
         // Como lo deja un corte de luz: se anotó que se iba a enviar y nada más.
-        first.Service<ObdCarScan.Service.Operations.OperationLog>().WillSend("corte", 0x12, "DDE", 7);
+        first.Service<ObdCarScan.Service.Operations.OperationLog>().WillSend("corte", 0x12, "DDE", copy);
         first.Http.Dispose();
         await first.App.StopAsync();
         await first.App.DisposeAsync();
@@ -281,7 +288,7 @@ public sealed class ClearSafetyTests
         var last = (await second.Get("/api/operations/12/last")).GetProperty("result");
         Assert.Equal("unknown", Outcome(last));
         Assert.Contains("se cerró mientras", Message(last), StringComparison.Ordinal);
-        Assert.Equal(7, last.GetProperty("copyScanId").GetInt64());
+        Assert.Equal(copy, last.GetProperty("copyScanId").GetInt64());
         Assert.Contains("borrado de averías interrumpido", (await second.Get("/api/audit")).GetRawText(), StringComparison.Ordinal);
     }
 

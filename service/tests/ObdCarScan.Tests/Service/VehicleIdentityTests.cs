@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using ObdCarScan.CableSimulator;
 using ObdCarScan.Diagnostics.Protocol;
@@ -153,6 +154,49 @@ public sealed class VehicleIdentityTests : IDisposable
         {
             Assert.DoesNotContain(Convert.ToHexString(System.Text.Encoding.ASCII.GetBytes(vin)), export, StringComparison.Ordinal);
         }
+    }
+
+    /// <summary>Regresión: a un coche se le echaban en falta los módulos opcionales que llevaba el anterior.</summary>
+    [Fact]
+    public async Task A_otro_coche_no_se_le_echa_en_falta_lo_que_llevaba_el_anterior()
+    {
+        const byte phone = 0x55;
+        var cable = new SimulatedCable(DemoProfile.CreateCar());
+        await using var service = await RunningService.Start(cable);
+        await using var window = await service.OpenWindow();
+        await service.Connect(window);
+        await service.Scan(window);
+        async Task<string?> PhoneAfterScan()
+        {
+            window.Forget();
+            await service.Scan(window);
+            return (await service.Get("/api/modules")).GetProperty("modules").EnumerateArray()
+                .Where(m => m.GetProperty("address").GetInt32() == phone)
+                .Select(m => m.GetProperty("state").GetString()).SingleOrDefault();
+        }
+
+        // Deja de contestar en el mismo coche: se dice, porque se sabe que lo lleva.
+        cable.Behaviour = (target, _) => target == phone ? Misbehaviour.Silent : Misbehaviour.None;
+        Assert.Equal("no_response", await PhoneAfterScan());
+
+        // En otro coche no se sabe si lo lleva: no se inventa que falle.
+        cable.Car.Ecu(0x40).Vin = OtherVin;
+        Assert.Null(await PhoneAfterScan());
+    }
+
+    /// <summary>Regresión: el último borrado se enseñaba aunque fuera de otro coche.</summary>
+    [Fact]
+    public async Task El_ultimo_borrado_de_otro_coche_no_se_ensena()
+    {
+        await using var setup = await ClearSetup.Start();
+        await setup.Executed((await setup.Prepare()).GetProperty("key").GetString()!);
+        Assert.Equal(0x12, (await setup.Service.Get("/api/operations/12/last")).GetProperty("address").GetInt32());
+
+        setup.Cable.Car.Ecu(0x40).Vin = OtherVin;
+        setup.Window.Forget();
+        await setup.Service.Scan(setup.Window);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await setup.Service.Http.GetAsync("/api/operations/12/last")).StatusCode);
     }
 
     [Fact]
