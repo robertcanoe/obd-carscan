@@ -2,6 +2,7 @@ using ObdCarScan.Diagnostics.Modules;
 using ObdCarScan.Diagnostics.Profile;
 using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Diagnostics.Sources;
+using ObdCarScan.Diagnostics.Vehicle;
 
 namespace ObdCarScan.Diagnostics.Scanning;
 
@@ -14,12 +15,16 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
     private const string OdometerParameter = "ISKME";
     private const string NotRead = "No se llegaron a leer sus averías.";
 
+    /// <summary>DDE, DSC, KOMBI e IHKA guardan los intervalos de servicio (F-41).</summary>
+    public static readonly IReadOnlyList<byte> IntervalModules = [0x12, 0x29, 0x60, 0x78];
+
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly List<ModuleScan> _modules = [];
     private DateTimeOffset _started;
     private string? _problem;
     private string? _vin;
     private int? _odometer;
+    private FilterReading? _filter;
     private IReadOnlyList<byte>? _scope;
 
     public ScanResult? Result { get; private set; }
@@ -138,6 +143,24 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
             }
 
             yield return Progress("memoria de información");
+
+            if (IntervalModules.Contains(address))
+            {
+                var intervals = source.ReadServiceIntervals(address);
+                _modules[slot] = _modules[slot] with
+                {
+                    IntervalsStatus = intervals.Status,
+                    IntervalsProblem = intervals.Problem,
+                    Intervals = intervals.IsOk ? intervals.Value : null,
+                };
+                if (intervals.CableFailure)
+                {
+                    Finish(complete: false, intervals.Problem);
+                    yield break;
+                }
+
+                yield return Progress("intervalos de servicio");
+            }
         }
 
         if (_modules.Any(m => m.Address == KwpRequests.CasAddress && m.Status == ResultStatus.Ok))
@@ -152,6 +175,18 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
             var values = source.ReadEngineValues([odometer], define: true);
             _odometer = values.IsOk ? (int)Math.Round(values.Value![0].Value) : null;
             yield return new ScanProgress(addresses.Count, addresses.Count, KwpRequests.EngineAddress, "Kilometraje");
+        }
+
+        if (FilterFor(_modules) is var (sgbd, filter))
+        {
+            var values = source.ReadEngineValues(filter, define: true);
+            _filter = new FilterReading(
+                sgbd,
+                values.IsOk
+                    ? values.Value!.Select(v => new VehicleReading(v.Parameter.Name, v.Value, Units.Display(v.Parameter.Unit))).ToList()
+                    : [],
+                values.IsOk ? null : values.Problem ?? "La DDE no ha contestado a la lectura del filtro.");
+            yield return new ScanProgress(addresses.Count, addresses.Count, KwpRequests.EngineAddress, "Filtro de partículas");
         }
 
         Finish(complete: true, _problem);
@@ -170,6 +205,7 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
             Scope = _scope,
             Vin = _vin,
             OdometerKm = _odometer,
+            Filter = _filter,
         };
         return Result;
     }
@@ -213,6 +249,20 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
             Detail = result.Value,
             RawDetail = result.Raw,
         };
+    }
+
+    private (string Sgbd, IReadOnlyList<ParameterDefinition> Parameters)? FilterFor(IEnumerable<ModuleScan> modules)
+    {
+        var engine = modules.FirstOrDefault(m => m.Address == KwpRequests.EngineAddress);
+        if (engine is not { Status: ResultStatus.Ok, Sgbd: { } sgbd, Immature: false }
+            || profile?.Variant(sgbd) is not { } variant)
+        {
+            return null;
+        }
+
+        var parameters = FilterReading.Parameters.Select(variant.Parameter)
+            .OfType<ParameterDefinition>().Where(p => p.Size > 0).ToList();
+        return parameters.Count > 0 ? (sgbd, parameters) : null;
     }
 
     private ParameterDefinition? OdometerFor(IEnumerable<ModuleScan> modules)

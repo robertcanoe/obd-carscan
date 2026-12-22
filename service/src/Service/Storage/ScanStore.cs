@@ -4,6 +4,7 @@ using Microsoft.Data.Sqlite;
 using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Diagnostics.Scanning;
 using ObdCarScan.Diagnostics.Sources;
+using ObdCarScan.Diagnostics.Vehicle;
 
 namespace ObdCarScan.Service.Storage;
 
@@ -64,12 +65,13 @@ public sealed class ScanStore(Database database, TimeProvider time)
         var vehicle = Vehicle(c, scan.Vin);
         var id = c.Insert(
             """
-            INSERT INTO scan(vehicle_id, started_at, finished_at, complete, problem, odometer_km, scope)
-            VALUES ($vehicle, $started, $finished, $complete, $problem, $km, $scope)
+            INSERT INTO scan(vehicle_id, started_at, finished_at, complete, problem, odometer_km, scope, filter_json)
+            VALUES ($vehicle, $started, $finished, $complete, $problem, $km, $scope, $filter)
             """,
             ("$vehicle", vehicle.Id), ("$started", scan.StartedAt.Stamp()), ("$finished", scan.FinishedAt?.Stamp()),
             ("$complete", scan.Complete ? 1 : 0), ("$problem", scan.Problem), ("$km", scan.OdometerKm),
-            ("$scope", scan.Scope is null ? null : string.Join(',', scan.Scope.Select(a => a.ToString("X2")))));
+            ("$scope", scan.Scope is null ? null : string.Join(',', scan.Scope.Select(a => a.ToString("X2")))),
+            ("$filter", scan.Filter is null ? null : Json(scan.Filter)));
         foreach (var module in scan.Modules)
         {
             SaveModule(c, id, module);
@@ -125,13 +127,46 @@ public sealed class ScanStore(Database database, TimeProvider time)
             r => new FaultHistoryEntry(r.GetInt64(0), r.Time(1), r.GetInt64(2) != 0, (int?)r.LongOrNull(3)),
             ("$vehicle", vehicleId), ("$address", (int)address), ("$code", (int)code), ("$limit", limit)));
 
+    /// <summary>Las últimas lecturas del filtro de partículas, de la más reciente a la más antigua.</summary>
+    public IReadOnlyList<(DateTimeOffset At, FilterReading Reading)> FilterReadings(long vehicleId, int limit) =>
+        database.Read(c => c.Query(
+            """
+            SELECT started_at, filter_json FROM scan WHERE vehicle_id = $vehicle AND filter_json IS NOT NULL
+            ORDER BY id DESC LIMIT $limit
+            """,
+            r => (r.Time(0), JsonSerializer.Deserialize<FilterReading>(r.GetString(1), LogStore.JsonOptions)!),
+            ("$vehicle", vehicleId), ("$limit", limit)));
+
+    /// <summary>La última lectura buena de intervalos de cada módulo.</summary>
+    public IReadOnlyList<(DateTimeOffset At, byte Address, IReadOnlyList<ServiceInterval> Intervals)> LatestIntervals(
+        long vehicleId) => database.Read(c => c.Query(
+        """
+        SELECT s.started_at, m.address, m.intervals_json FROM scan_module m JOIN scan s ON s.id = m.scan_id
+        WHERE s.vehicle_id = $vehicle AND m.intervals_json IS NOT NULL AND m.scan_id = (
+            SELECT MAX(o.scan_id) FROM scan_module o JOIN scan t ON t.id = o.scan_id
+            WHERE t.vehicle_id = $vehicle AND o.address = m.address AND o.intervals_json IS NOT NULL)
+        ORDER BY m.address
+        """,
+        r => (r.Time(0), (byte)r.GetInt64(1),
+            (IReadOnlyList<ServiceInterval>)JsonSerializer.Deserialize<List<ServiceInterval>>(r.GetString(2), LogStore.JsonOptions)!),
+        ("$vehicle", vehicleId)));
+
+    /// <summary>El último kilometraje que dio la DDE.</summary>
+    public (DateTimeOffset At, int Km)? LatestOdometer(long vehicleId) => database.Read(c => c.Query(
+        "SELECT started_at, odometer_km FROM scan WHERE vehicle_id = $vehicle AND odometer_km IS NOT NULL ORDER BY id DESC LIMIT 1",
+        r => ((DateTimeOffset, int)?)(r.Time(0), r.GetInt32(1)),
+        ("$vehicle", vehicleId)).FirstOrDefault());
+
     public StoredScan? Get(long id) => database.Read(c =>
     {
         var header = c.Query(
-            "SELECT vehicle_id, started_at, finished_at, complete, problem, odometer_km, scope FROM scan WHERE id = $id",
+            """
+            SELECT vehicle_id, started_at, finished_at, complete, problem, odometer_km, scope, filter_json
+            FROM scan WHERE id = $id
+            """,
             r => (Vehicle: r.GetInt64(0), Started: r.Time(1), Finished: r.IsDBNull(2) ? (DateTimeOffset?)null : r.Time(2),
                 Complete: r.GetInt64(3) != 0, Problem: r.TextOrNull(4), Km: (int?)r.LongOrNull(5),
-                Scope: Scope(r.TextOrNull(6))),
+                Scope: Scope(r.TextOrNull(6)), Filter: r.TextOrNull(7)),
             ("$id", id)).ToList();
         if (header.Count == 0)
         {
@@ -148,6 +183,7 @@ public sealed class ScanStore(Database database, TimeProvider time)
             OdometerKm = h.Km,
             Modules = ReadModules(c, id),
             Scope = h.Scope,
+            Filter = h.Filter is null ? null : JsonSerializer.Deserialize<FilterReading>(h.Filter, LogStore.JsonOptions),
         });
     });
 
@@ -186,9 +222,10 @@ public sealed class ScanStore(Database database, TimeProvider time)
         c.Execute(
             """
             INSERT INTO scan_module(scan_id, address, status, problem, sgbd, immature, identification_json,
-                identification_hex, faults_status, faults_problem, faults_read, info_status, info_json)
+                identification_hex, faults_status, faults_problem, faults_read, info_status, info_json,
+                intervals_status, intervals_problem, intervals_json)
             VALUES ($scan, $address, $status, $problem, $sgbd, $immature, $identification, $hex, $faultsStatus,
-                $faultsProblem, $faultsRead, $infoStatus, $info)
+                $faultsProblem, $faultsRead, $infoStatus, $info, $intervalsStatus, $intervalsProblem, $intervals)
             """,
             ("$scan", scanId), ("$address", (int)module.Address), ("$status", module.Status.ToString()),
             ("$problem", module.Problem), ("$sgbd", module.Sgbd), ("$immature", module.Immature ? 1 : 0),
@@ -196,7 +233,9 @@ public sealed class ScanStore(Database database, TimeProvider time)
             ("$hex", Hex(module.RawIdentification)), ("$faultsStatus", module.FaultsStatus.ToString()),
             ("$faultsProblem", module.FaultsProblem), ("$faultsRead", module.Faults is null ? 0 : 1),
             ("$infoStatus", module.InfoStatus.ToString()),
-            ("$info", module.Info is null ? null : Json(module.Info.Select(e => new[] { e.Code, e.Status.Raw }))));
+            ("$info", module.Info is null ? null : Json(module.Info.Select(e => new[] { e.Code, e.Status.Raw }))),
+            ("$intervalsStatus", module.IntervalsStatus?.ToString()), ("$intervalsProblem", module.IntervalsProblem),
+            ("$intervals", module.Intervals is null ? null : Json(module.Intervals)));
         foreach (var fault in module.Faults ?? [])
         {
             var detail = fault.Detail is null
@@ -267,7 +306,8 @@ public sealed class ScanStore(Database database, TimeProvider time)
         return c.Query(
             """
             SELECT address, status, problem, sgbd, immature, identification_json, identification_hex, faults_status,
-                faults_problem, faults_read, info_status, info_json FROM scan_module WHERE scan_id = $scan ORDER BY address
+                faults_problem, faults_read, info_status, info_json, intervals_status, intervals_problem, intervals_json
+            FROM scan_module WHERE scan_id = $scan ORDER BY address
             """,
             r =>
             {
@@ -289,6 +329,11 @@ public sealed class ScanStore(Database database, TimeProvider time)
                     Info = r.TextOrNull(11) is { } info
                         ? [.. JsonSerializer.Deserialize<int[][]>(info, LogStore.JsonOptions)!
                             .Select(e => new FaultEntry((ushort)e[0], new FaultStatus((byte)e[1])))]
+                        : null,
+                    IntervalsStatus = r.TextOrNull(12) is { } status ? Enum.Parse<ResultStatus>(status) : null,
+                    IntervalsProblem = r.TextOrNull(13),
+                    Intervals = r.TextOrNull(14) is { } intervals
+                        ? JsonSerializer.Deserialize<List<ServiceInterval>>(intervals, LogStore.JsonOptions)
                         : null,
                 };
             },

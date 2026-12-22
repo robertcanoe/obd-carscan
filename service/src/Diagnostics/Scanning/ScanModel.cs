@@ -1,5 +1,6 @@
 using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Diagnostics.Sources;
+using ObdCarScan.Diagnostics.Vehicle;
 
 namespace ObdCarScan.Diagnostics.Scanning;
 
@@ -45,6 +46,13 @@ public sealed record ModuleScan(byte Address)
     public ResultStatus InfoStatus { get; init; } = ResultStatus.Ok;
 
     public IReadOnlyList<FaultEntry>? Info { get; init; }
+
+    /// <summary>Null en los módulos a los que no se les piden intervalos de servicio.</summary>
+    public ResultStatus? IntervalsStatus { get; init; }
+
+    public string? IntervalsProblem { get; init; }
+
+    public IReadOnlyList<ServiceInterval>? Intervals { get; init; }
 }
 
 public sealed record ScanResult
@@ -67,6 +75,9 @@ public sealed record ScanResult
 
     /// <summary>Kilometraje que dio la DDE en el momento del escaneo.</summary>
     public int? OdometerKm { get; init; }
+
+    /// <summary>Datos del filtro de partículas; null si no se pidieron.</summary>
+    public FilterReading? Filter { get; init; }
 }
 
 public sealed record ScanProgress(int Module, int Modules, byte? Address, string Step);

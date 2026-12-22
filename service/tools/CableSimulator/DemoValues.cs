@@ -50,6 +50,14 @@ internal static class DemoValues
             "PCBS_lDistanceOut" => 89_760,
             "ISOED" => 1,
             "ISKME" => 187_654,
+            "PFltRgn_tiSnceRgn" => 15_300,
+            "PFltRgn_ctRgnSucEEP_mp" => 214,
+            "PCBS_lSumDPFChng" => 187_650,
+            "IKMRE0" => 187_483_000,
+            "IKMRE1" => 187_110_000,
+            "IKMRE2" => 186_740_000,
+            "IKMRE3" => 186_370_000,
+            "IKMRE4" => 185_990_000,
             _ => 0,
         };
 

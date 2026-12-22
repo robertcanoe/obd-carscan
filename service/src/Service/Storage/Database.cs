@@ -8,7 +8,7 @@ namespace ObdCarScan.Service.Storage;
 /// </summary>
 public sealed class Database
 {
-    public const int SchemaVersion = 2;
+    public const int SchemaVersion = 3;
 
     private readonly string _connectionString;
 
@@ -63,13 +63,30 @@ public sealed class Database
 
         using var transaction = connection.BeginTransaction();
         connection.Execute(Schema);
-        if (version == 1)
+        // Las tablas recién creadas ya traen todas las columnas; a las de versiones anteriores se añaden las
+        // que les falten.
+        if (version > 0 && version < SchemaVersion)
         {
-            connection.Execute("ALTER TABLE scan ADD COLUMN scope TEXT");
+            AddColumn(connection, "scan", "scope");
+            AddColumn(connection, "scan", "filter_json");
+            AddColumn(connection, "scan_module", "intervals_status");
+            AddColumn(connection, "scan_module", "intervals_problem");
+            AddColumn(connection, "scan_module", "intervals_json");
         }
 
         connection.Execute($"PRAGMA user_version={SchemaVersion}");
         transaction.Commit();
+    }
+
+    private static void AddColumn(SqliteConnection connection, string table, string column)
+    {
+        var exists = connection.Query(
+            "SELECT 1 FROM pragma_table_info($table) WHERE name = $column", _ => 1,
+            ("$table", table), ("$column", column)).Count > 0;
+        if (!exists)
+        {
+            connection.Execute($"ALTER TABLE {table} ADD COLUMN {column} TEXT");
+        }
     }
 
     private const string Schema = """
@@ -82,12 +99,13 @@ public sealed class Database
             first_seen TEXT NOT NULL, last_seen TEXT NOT NULL, PRIMARY KEY(vehicle_id, address));
         CREATE TABLE IF NOT EXISTS scan(
             id INTEGER PRIMARY KEY, vehicle_id INTEGER NOT NULL REFERENCES vehicle(id), started_at TEXT NOT NULL,
-            finished_at TEXT, complete INTEGER NOT NULL, problem TEXT, odometer_km INTEGER, scope TEXT);
+            finished_at TEXT, complete INTEGER NOT NULL, problem TEXT, odometer_km INTEGER, scope TEXT, filter_json TEXT);
         CREATE TABLE IF NOT EXISTS scan_module(
             scan_id INTEGER NOT NULL REFERENCES scan(id), address INTEGER NOT NULL, status TEXT NOT NULL,
             problem TEXT, sgbd TEXT, immature INTEGER NOT NULL, identification_json TEXT, identification_hex TEXT,
             faults_status TEXT NOT NULL, faults_problem TEXT, faults_read INTEGER NOT NULL,
-            info_status TEXT NOT NULL, info_json TEXT, PRIMARY KEY(scan_id, address));
+            info_status TEXT NOT NULL, info_json TEXT, intervals_status TEXT, intervals_problem TEXT,
+            intervals_json TEXT, PRIMARY KEY(scan_id, address));
         CREATE TABLE IF NOT EXISTS fault(
             id INTEGER PRIMARY KEY, scan_id INTEGER NOT NULL REFERENCES scan(id), address INTEGER NOT NULL,
             code INTEGER NOT NULL, status INTEGER NOT NULL, detail_status TEXT NOT NULL, detail_problem TEXT,

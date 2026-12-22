@@ -12,6 +12,8 @@
     <EmbeddedResource Include="../../../data/policy/*.json" LogicalName="policy/%(Filename).json" />
     <EmbeddedResource Include="../../../data/i18n/**/*.json" LogicalName="i18n/%(RecursiveDir)%(Filename).json" />
     <EmbeddedResource Include="../../../data/knowledge/*.json" LogicalName="knowledge/%(Filename).json" />
+    <!-- WithCulture="false": sin él, el «.es» del nombre mandaría el recurso a un ensamblado satélite. -->
+    <EmbeddedResource Include="../../../data/service/*.json" LogicalName="service/%(Filename).json" WithCulture="false" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ObdCarScan.Tests" />

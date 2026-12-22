@@ -1,0 +1,26 @@
+{
+  "comment": "Nombres propios en español de los códigos de intervalo (columna CBS_K de CBSKENNUNG). Sin revisar.",
+  "names": {
+    "Oel": "Aceite de motor",
+    "Br_v": "Pastillas de freno delanteras",
+    "Br_h": "Pastillas de freno traseras",
+    "Brfl": "Líquido de frenos",
+    "Filt": "Microfiltro del habitáculo",
+    "CSF": "Filtro de partículas",
+    "Batt": "Batería",
+    "QMV": "Aceite del diferencial trasero (QMV)",
+    "VTG": "Aceite de la caja de transferencia",
+    "DKG": "Aceite del cambio de doble embrague",
+    "ZKrz": "Bujías",
+    "ZKrz_a": "Bujías (intervalo adaptativo)",
+    "NOx_a": "Aditivo de NOx",
+    "Sic": "Revisión visual del vehículo",
+    "Kfl": "Líquido refrigerante",
+    "H2": "Control de hidrógeno",
+    "Ueb": "Revisión de entrega",
+    "Efk": "Control de rodaje",
+    "DAD": "Aditivo del filtro de partículas",
+    "TUV": "Inspección técnica (ITV)",
+    "AU": "Control de emisiones"
+  }
+}

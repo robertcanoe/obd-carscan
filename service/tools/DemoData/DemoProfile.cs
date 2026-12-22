@@ -145,6 +145,8 @@ public static class DemoProfile
             P("ISKME", 0x05DD, u32, "km", "1"), P("IKMRE0", 0x03FD, u32, "m", "1"),
             P("IKMRE1", 0x03FE, u32, "m", "1"), P("IKMRE2", 0x03FF, u32, "m", "1"),
             P("IKMRE3", 0x0400, u32, "m", "1"), P("IKMRE4", 0x0401, u32, "m", "1"),
+            P("PFltRgn_tiSnceRgn", 0x0408, u32, "s", "1"), P("PFltRgn_ctRgnSucEEP_mp", 0x0407, u16, "-", "1"),
+            P("PCBS_lSumDPFChng", 0x0BA5, u32, "km", "10"),
         ];
     }
 
