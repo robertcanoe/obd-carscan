@@ -20,8 +20,11 @@ Diagnóstico para un **BMW 320d E90 LCI (2009), motor N47**, desde un portátil 
   partículas (hollín, regeneraciones y distancias; todavía no puede decir si hay una en curso); un libro
   con recordatorios por kilómetros o fecha, que se exporta e importa, y la ficha del vehículo con el
   bastidor oculto.
+- **Borrar averías**, la única escritura: en módulos que no son de seguridad, con copia previa, condiciones
+  comprobadas (coche y motor parados, batería estable), confirmación escrita y relectura. No aparece hasta que
+  compruebas en tu coche que la aplicación lee bien, y **nunca se ha ejecutado en un coche**
+  ([docs/ESCRITURAS.md](docs/ESCRITURAS.md)).
 - Registra cada operación y telegrama.
-- **Solo lee.** No escribe nada en el coche.
 
 Cada parámetro aparece «sin validar» hasta que lo contrastes en tu coche con otro medio. La frecuencia
 de lectura se mide y se muestra; con el cable real todavía no se ha medido.
@@ -42,7 +45,7 @@ dotnet run --project service/src/Service -c Release
 
 El servicio escucha solo en `127.0.0.1` y abre el navegador con una clave de sesión. Opciones:
 `--port`, `--data` (carpeta de datos), `--profile`, `--no-browser` y `--simulate` (un coche inventado,
-para conocer la aplicación sin cable).
+para conocer la aplicación sin cable; el motor simulado se para y arranca desde el aviso amarillo).
 
 La primera vez, en **Conexión**, genera el perfil del E90: descarga una base de datos pública, comprueba
 su suma y la convierte en tu ordenador. Ver [docs/DATOS.md](docs/DATOS.md).
