@@ -5,7 +5,7 @@ namespace ObdCarScan.CableSimulator;
 /// <summary>Valores inventados pero verosímiles, codificados con las escalas de la variante.</summary>
 internal static class DemoValues
 {
-    public static byte[]? Live(VariantData? variant, ushort id, double seconds)
+    public static byte[]? Live(VariantData? variant, ushort id, double seconds, bool engineRunning)
     {
         var parameter = variant?.Parameters.FirstOrDefault(p => p.Id == id && p.Size > 0);
         if (parameter is null)
@@ -14,7 +14,16 @@ internal static class DemoValues
         }
 
         var wave = Math.Sin(seconds * 1.7);
-        double physical = parameter.Name switch
+        double? stopped = engineRunning
+            ? null
+            : parameter.Name switch
+            {
+                "INMOT" or "IPRDR" or "SPRDR" or "ILMMG" or "SLMMG" or "IMEIA" or "IMOAK" => 0,
+                "IUBAT2" => 12_520 + (10 * wave),
+                "IPLAD" or "SPLAD" or "IPUMG" => 1008,
+                _ => null,
+            };
+        double physical = stopped ?? parameter.Name switch
         {
             "INMOT" => 830 + (25 * wave),
             "OBD_PID0D_VehV_vSens" => 0,

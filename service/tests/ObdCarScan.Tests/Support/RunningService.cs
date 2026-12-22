@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ObdCarScan.CableSimulator;
+using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Service;
 using ObdCarScan.Service.Api;
 using ObdCarScan.Service.Security;
@@ -41,7 +42,9 @@ internal sealed class RunningService : IAsyncDisposable
 
     public T Service<T>() where T : notnull => App.Services.GetRequiredService<T>();
 
-    public static async Task<RunningService> Start(SimulatedCable? cable = null, string? profile = null)
+    public static async Task<RunningService> Start(
+        SimulatedCable? cable = null, string? profile = null, Func<ServiceOptions, ServiceOptions>? configure = null,
+        OperationPolicy? policy = null)
     {
         var data = Directory.CreateTempSubdirectory("obd-carscan-servicio-").FullName;
         cable ??= new SimulatedCable(DemoProfile.CreateCar());
@@ -53,7 +56,8 @@ internal sealed class RunningService : IAsyncDisposable
             OpenBrowser = false,
             FixedKey = Key,
         };
-        var app = ServiceHost.Create(options, new SimulatorCableFactory(cable));
+        var app = ServiceHost.Create(
+            configure?.Invoke(options) ?? options, new SimulatorCableFactory(cable), policy: policy);
         await app.StartAsync();
         return new RunningService(app, cable, data);
     }

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using ObdCarScan.Diagnostics.Faults;
 using ObdCarScan.Service.Faults;
 using ObdCarScan.Service.Live;
+using ObdCarScan.Service.Operations;
 using ObdCarScan.Service.Reports;
 using ObdCarScan.Service.Ports;
 using ObdCarScan.Service.Profiles;
@@ -46,8 +47,9 @@ public static class ApiEndpoints
 
         control.MapPost("/session/disconnect", async (
             DiagnosisWorker worker, DiagnosisSession session, ScanService scans, TelemetryService telemetry,
-            RecordingService recordings) =>
+            RecordingService recordings, OperationService operations) =>
         {
+            operations.Cancel();
             scans.Cancel();
             recordings.Stop("Has desconectado el cable.");
             telemetry.Unsubscribe();
@@ -86,8 +88,13 @@ public static class ApiEndpoints
         });
 
         control.MapPost("/scans", Results<Accepted<JobStarted>, BadRequest<ErrorResponse>, Conflict<ErrorResponse>> (
-            ScanService scans, DiagnosisSession session, ScanRequest? request) =>
+            ScanService scans, DiagnosisSession session, OperationService operations, ScanRequest? request) =>
         {
+            if (operations.Busy)
+            {
+                return TypedResults.Conflict(new ErrorResponse("Espera a que termine la operación en curso."));
+            }
+
             if (session.Snapshot.Moving)
             {
                 return TypedResults.Conflict(new ErrorResponse("El coche se está moviendo: el escaneo se hace parado."));
@@ -161,6 +168,7 @@ public static class ApiEndpoints
 
         app.MapLiveApi(api, control);
         VehicleEndpoints.MapVehicleApi(api, control);
+        OperationEndpoints.MapOperationApi(api, control);
 
         api.MapGet("/audit", (LogStore log, int? limit) =>
             TypedResults.Ok(log.RecentAudit(Math.Clamp(limit ?? 200, 1, 1000))));

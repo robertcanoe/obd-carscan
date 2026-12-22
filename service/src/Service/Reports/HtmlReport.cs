@@ -15,20 +15,7 @@ namespace ObdCarScan.Service.Reports;
 /// </summary>
 public static class HtmlReport
 {
-    private static readonly CultureInfo Spanish = SpanishFormat();
-
-    /// <summary>El servicio funciona sin ICU (globalización invariante): el formato español se define aquí.</summary>
-    private static CultureInfo SpanishFormat()
-    {
-        string[] months = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
-            "septiembre", "octubre", "noviembre", "diciembre", ""];
-        var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
-        culture.NumberFormat.NumberDecimalSeparator = ",";
-        culture.NumberFormat.NumberGroupSeparator = ".";
-        culture.DateTimeFormat.MonthNames = months;
-        culture.DateTimeFormat.MonthGenitiveNames = months;
-        return CultureInfo.ReadOnly(culture);
-    }
+    private static readonly CultureInfo Spanish = SpanishCulture.Value;
 
     private const string Style = """
         body{font:14px/1.45 system-ui,sans-serif;margin:24px;color:#161616;max-width:900px}

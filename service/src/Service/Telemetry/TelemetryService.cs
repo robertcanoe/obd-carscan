@@ -48,6 +48,7 @@ public sealed class TelemetryService(
     private readonly List<ITelemetrySink> _sinks = [];
     private IReadOnlyList<string> _selection = [];
     private TelemetryJob? _job;
+    private int _paused;
 
     public IReadOnlyList<string> Selection
     {
@@ -75,6 +76,26 @@ public sealed class TelemetryService(
             lock (_gate)
             {
                 return _sinks.Any(s => s.KeepsReading);
+            }
+        }
+    }
+
+    /// <summary>Deja de pedir datos hasta que se libere (mientras dura una escritura, sección 7.4).</summary>
+    public IDisposable Pause()
+    {
+        Interlocked.Increment(ref _paused);
+        return new Resume(this);
+    }
+
+    private sealed class Resume(TelemetryService service) : IDisposable
+    {
+        private int _done;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _done, 1) == 0)
+            {
+                Interlocked.Decrement(ref service._paused);
             }
         }
     }
@@ -222,6 +243,12 @@ public sealed class TelemetryService(
             }
 
             var now = service.Now;
+            if (Volatile.Read(ref service._paused) > 0)
+            {
+                NotBefore = now + Waiting;
+                return false;
+            }
+
             if (service.Source is not { } source)
             {
                 Problem("No hay conexión con el cable.");

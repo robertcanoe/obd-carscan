@@ -65,6 +65,15 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
                 variant?.InfoTexts.GetValueOrDefault(e.Code))).ToList());
     }
 
+    /// <summary>Cómo se llama una avería: en español si hay traducción; si no, como la describe la base de datos.</summary>
+    public (string Text, bool Original) FaultName(ModuleScan module, ScannedFault fault)
+    {
+        var description = Interpreter().Describe(module, fault, milestones.EngineCodesValidated);
+        return description.Translation is { } translation
+            ? (translation.Text, false)
+            : description.Original is { } original ? (original, true) : ("Código sin texto", false);
+    }
+
     /// <summary>Las averías de la última lectura de cada módulo, las más graves primero.</summary>
     public IReadOnlyList<ModuleFaultView> Faults()
     {

@@ -12,13 +12,17 @@ public sealed record PolicyDecision(bool Allowed, string Reason, PolicyRule? Rul
 /// Autoriza cada petición antes de que llegue al cable: deniega por defecto. Comprueba la forma de la
 /// petición, las reglas, la dirección, los argumentos y la variante.
 /// </summary>
-public sealed class OperationPolicy(PolicyDocument document)
+/// <param name="simulatedCable">
+/// Con el cable simulado no hay ninguna centralita que dañar: no se exige que las tablas sean las revisadas
+/// (así se puede probar una escritura con datos inventados). Los demás límites se aplican igual.
+/// </param>
+public sealed class OperationPolicy(PolicyDocument document, bool simulatedCable = false)
 {
     public static TimeSpan GrantLifetime { get; } = TimeSpan.FromSeconds(60);
 
     public PolicyDocument Document { get; } = document;
 
-    public static OperationPolicy Default() => new(PolicyDocument.LoadEmbedded());
+    public static OperationPolicy Default(bool simulatedCable = false) => new(PolicyDocument.LoadEmbedded(), simulatedCable);
 
     public PolicyDecision Check(byte address, ReadOnlySpan<byte> request, Addressing addressing, VariantData? variant)
     {
@@ -56,8 +60,9 @@ public sealed class OperationPolicy(PolicyDocument document)
                 return PolicyDecision.Deny("Para escribir hace falta una variante identificada y madura.");
             }
 
-            if (!Document.ReviewedVariants.TryGetValue(variant.Sgbd, out var reviewed)
-                || !string.Equals(reviewed, variant.Fingerprint, StringComparison.Ordinal))
+            if (!simulatedCable
+                && (!Document.ReviewedVariants.TryGetValue(variant.Sgbd, out var reviewed)
+                    || !string.Equals(reviewed, variant.Fingerprint, StringComparison.Ordinal)))
             {
                 return PolicyDecision.Deny($"Las tablas de {variant.Sgbd} no coinciden con las revisadas: solo lectura.");
             }

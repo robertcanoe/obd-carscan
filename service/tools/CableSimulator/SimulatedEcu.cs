@@ -52,6 +52,9 @@ public sealed class SimulatedEcu(byte address, byte[]? identification)
     /// <summary>Permite fingir que los parámetros cambian con el tiempo.</summary>
     public Func<double> Clock { get; set; } = () => Environment.TickCount64 / 1000.0;
 
+    /// <summary>Lo marca <see cref="SimulatedCar.EngineRunning"/>.</summary>
+    internal volatile bool EngineRunning = true;
+
     public int ClearCount { get; private set; }
 
     /// <summary>La respuesta (solo datos) o null si no contesta.</summary>
@@ -124,7 +127,7 @@ public sealed class SimulatedEcu(byte address, byte[]? identification)
             {
                 answer.AddRange(raw);
             }
-            else if (DemoValues.Live(Variant, id, Clock()) is { } synthesized)
+            else if (DemoValues.Live(Variant, id, Clock(), EngineRunning) is { } synthesized)
             {
                 answer.AddRange(synthesized);
             }

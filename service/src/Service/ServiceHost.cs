@@ -6,6 +6,7 @@ using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Service.Api;
 using ObdCarScan.Service.Faults;
 using ObdCarScan.Service.Live;
+using ObdCarScan.Service.Operations;
 using ObdCarScan.Service.Maintenance;
 using ObdCarScan.Service.Ports;
 using ObdCarScan.Service.Profiles;
@@ -28,7 +29,8 @@ public static class ServiceHost
     /// Al generar OpenAPI al compilar no se toca el disco ni el cable.
     /// </param>
     public static WebApplication Create(
-        ServiceOptions options, ICableFactory? cable = null, string[]? args = null, bool documentGeneration = false)
+        ServiceOptions options, ICableFactory? cable = null, string[]? args = null, bool documentGeneration = false,
+        OperationPolicy? policy = null)
     {
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = args ?? [] });
         builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
@@ -49,13 +51,16 @@ public static class ServiceHost
         services.AddSingleton<Milestones>();
         services.AddSingleton<DiagnosisViews>();
         services.AddSingleton<ProfileManager>();
-        services.AddSingleton(OperationPolicy.Default());
         services.AddSingleton(sp => cable ?? CreateCableFactory(sp));
+        // Solo con el cable simulado (nunca toca un coche) se puede escribir con tablas sin revisar.
+        services.AddSingleton(sp => policy ?? OperationPolicy.Default(
+            simulatedCable: options.Simulate && sp.GetRequiredService<ICableFactory>() is SimulatorCableFactory));
         services.AddSingleton<IPortScanner>(_ => OperatingSystem.IsWindows() ? new WindowsPortScanner() : new LinuxPortScanner());
         services.AddSingleton<DiagnosisWorker>();
         services.AddSingleton<DiagnosisSession>();
         services.AddSingleton<ClientHub>();
         services.AddSingleton<ScanService>();
+        services.AddSingleton<OperationService>();
         services.AddSingleton<TelemetryService>();
         services.AddSingleton<CatalogService>();
         services.AddSingleton<VehicleViews>();

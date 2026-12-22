@@ -190,7 +190,7 @@ public sealed class FaultViewTests
         Assert.True(before.GetProperty("withheld").GetBoolean());
         Assert.Equal(JsonValueKind.Null, before.GetProperty("pCode").ValueKind);
 
-        service.Service<SettingsStore>().Set("milestone.2", new Milestone2(DateTimeOffset.UnixEpoch, true));
+        service.Service<Milestones>().Declare(new Milestone2(DateTimeOffset.UnixEpoch, true, true, true, EngineCodesMatch: true));
         var after = (await service.Get("/api/faults"))[0].GetProperty("fault");
         Assert.Equal("P2002", after.GetProperty("pCode").GetProperty("code").GetString());
     }

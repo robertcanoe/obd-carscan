@@ -10,6 +10,19 @@ public sealed class SimulatedCar
 
     public IReadOnlyList<SimulatedEcu> Ecus { get; }
 
+    /// <summary>Con el motor parado (y el contacto puesto) se pueden probar las escrituras.</summary>
+    public bool EngineRunning
+    {
+        get => Ecus.All(e => e.EngineRunning);
+        set
+        {
+            foreach (var ecu in Ecus)
+            {
+                ecu.EngineRunning = value;
+            }
+        }
+    }
+
     public SimulatedEcu Ecu(byte address) => Ecus.First(e => e.Address == address);
 
     public IEnumerable<SimulatedEcu> Targets(byte target) =>

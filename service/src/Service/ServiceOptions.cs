@@ -24,6 +24,19 @@ public sealed record ServiceOptions
     /// <summary>Clave de sesión fija, solo para las pruebas.</summary>
     public string? FixedKey { get; init; }
 
+    // Tiempos de las escrituras (sección 7.2). No hay opciones para cambiarlos: solo los ajustan las pruebas.
+
+    /// <summary>Cuánto se observa la tensión antes de una escritura de servicio.</summary>
+    public TimeSpan VoltageWindow { get; init; } = TimeSpan.FromSeconds(10);
+
+    public TimeSpan VoltageSampling { get; init; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>Cuánto vale la clave de una escritura preparada.</summary>
+    public TimeSpan OperationKeyLifetime { get; init; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>Espera entre una escritura y la relectura.</summary>
+    public TimeSpan SettleDelay { get; init; } = TimeSpan.FromSeconds(1);
+
     public string Profile => ProfilePath ?? Path.Combine(DataDirectory, "perfil-e90.sqlite");
 
     public string Database => Path.Combine(DataDirectory, Simulate ? "simulador.sqlite" : "obd-carscan.sqlite");

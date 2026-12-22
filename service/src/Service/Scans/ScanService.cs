@@ -35,6 +35,37 @@ public sealed class ScanService(
         }
     }
 
+    public bool Running
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _job is { Finished: false, CancelRequested: false };
+            }
+        }
+    }
+
+    /// <summary>Guarda un escaneo y apunta las variantes identificadas.</summary>
+    /// <returns>Null si no hay nada que guardar: un escaneo sin ningún módulo no dice nada del coche.</returns>
+    public long? Save(ScanResult? result)
+    {
+        if (result is not { Modules.Count: > 0 })
+        {
+            return null;
+        }
+
+        foreach (var module in result.Modules)
+        {
+            if (module.Status == ResultStatus.Ok)
+            {
+                session.Remember(module.Address, module.Identification, module.Sgbd);
+            }
+        }
+
+        return store.Save(result);
+    }
+
     public bool Cancel()
     {
         lock (_gate)
@@ -144,21 +175,7 @@ public sealed class ScanService(
 
     private void Completed(string jobId, ScanResult? result, string? problem)
     {
-        long? scanId = null;
-        // Un escaneo sin ningún módulo no dice nada del coche: no se guarda.
-        if (result is { Modules.Count: > 0 })
-        {
-            foreach (var module in result.Modules)
-            {
-                if (module.Status == ResultStatus.Ok)
-                {
-                    session.Remember(module.Address, module.Identification, module.Sgbd);
-                }
-            }
-
-            scanId = store.Save(result);
-        }
-
+        var scanId = Save(result);
         session.SetActivity(null);
         log.Audit("escaneo terminado",
             new { trabajo = jobId, escaneo = scanId, completo = result?.Complete ?? false, motivo = problem ?? result?.Problem });

@@ -1142,6 +1142,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/operations/{address}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    address: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperationAvailability"][];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/milestones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MilestonesResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/simulator": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SimulatorState"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SimulatorState"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SimulatorState"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/audit": {
         parameters: {
             query?: never;
@@ -1968,6 +2121,231 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/operations/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PrepareRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PreparedOperation"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/operations/execute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExecuteRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperationResult"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/operations/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/milestones/hito2": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Hito2Request"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MilestonesResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/milestones/charger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChargerRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MilestonesResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2006,6 +2384,9 @@ export interface components {
             validatedAt: null | string;
             /** Format: int32 */
             digits: number;
+        };
+        ChargerRequest: {
+            available: boolean;
         };
         ConnectRequest: {
             port: null | string;
@@ -2057,6 +2438,11 @@ export interface components {
         ErrorResponse: {
             error: string;
         };
+        ExecuteRequest: {
+            key: string;
+            confirmations: string[];
+            typedName: string;
+        };
         ExportedReminder: {
             title: string;
             /** Format: int32 */
@@ -2094,6 +2480,8 @@ export interface components {
             read: boolean;
             status: null | components["schemas"]["FaultStatusView"];
         };
+        /** @enum {unknown} */
+        FaultOutcome: "cleared" | "present" | "new" | "unread";
         /** @enum {unknown} */
         FaultPresence: "not_occurred" | "stored" | "pending" | "active";
         FaultReading: {
@@ -2153,6 +2541,12 @@ export interface components {
             /** Format: int32 */
             block: null | number;
             statusRegister: null | string;
+        };
+        Hito2Request: {
+            intervalsMatch: boolean;
+            lampTestMatch: boolean;
+            scanMatches: boolean;
+            engineCodesMatch: boolean;
         };
         Identification: {
             partNumber: null | string;
@@ -2239,6 +2633,21 @@ export interface components {
         MarkerRequest: {
             label: null | string;
         };
+        Milestone2: {
+            /** Format: date-time */
+            at: string;
+            intervalsMatch: boolean;
+            lampTestMatch: boolean;
+            scanMatches: boolean;
+            engineCodesMatch: boolean;
+            passed?: boolean;
+        };
+        MilestonesResponse: {
+            hito2: null | components["schemas"]["Milestone2"];
+            hito2Passed: boolean;
+            charger: boolean;
+            simulated: boolean;
+        };
         ModuleDetailView: {
             summary: components["schemas"]["ModuleSummary"];
             identification: null | components["schemas"]["Identification"];
@@ -2313,6 +2722,50 @@ export interface components {
             faults: null | components["schemas"]["FaultView"][];
             infoStatus: components["schemas"]["ResultStatus"];
         };
+        OperationAvailability: {
+            id: string;
+            title: string;
+            /** Format: int32 */
+            class: number;
+            available: boolean;
+            reason: null | string;
+        };
+        OperationCondition: {
+            id: string;
+            text: string;
+            met: boolean;
+        };
+        OperationConfirmation: {
+            id: string;
+            text: string;
+        };
+        OperationFault: {
+            /** Format: int32 */
+            code: number;
+            codeHex: string;
+            text: string;
+            original: boolean;
+            present: boolean;
+        };
+        OperationFaultResult: {
+            /** Format: int32 */
+            code: number;
+            codeHex: string;
+            text: string;
+            original: boolean;
+            result: components["schemas"]["FaultOutcome"];
+        };
+        /** @enum {unknown} */
+        OperationOutcome: "verified" | "rejected" | "unknown" | "aborted";
+        OperationResult: {
+            outcome: components["schemas"]["OperationOutcome"];
+            message: string;
+            faults: components["schemas"]["OperationFaultResult"][];
+            /** Format: int64 */
+            copyScanId: number;
+            /** Format: int64 */
+            afterScanId: null | number;
+        };
         PCodeInfo: {
             code: string;
             text: null | string;
@@ -2354,6 +2807,26 @@ export interface components {
         PortReport: {
             ports: components["schemas"]["PortInfo"][];
             system: components["schemas"]["PortAdvice"][];
+        };
+        PrepareRequest: {
+            operation: string;
+            module: string;
+        };
+        PreparedOperation: {
+            key: null | string;
+            /** Format: date-time */
+            expiresAt: null | string;
+            operation: string;
+            title: string;
+            /** Format: int32 */
+            address: number;
+            module: string;
+            effect: string;
+            conditions: components["schemas"]["OperationCondition"][];
+            confirmations: components["schemas"]["OperationConfirmation"][];
+            faults: components["schemas"]["OperationFault"][];
+            /** Format: int64 */
+            copyScanId: number;
         };
         ProfileStatus: {
             available: boolean;
@@ -2573,6 +3046,9 @@ export interface components {
         SeverityRuleLine: {
             level: components["schemas"]["SeverityLevel"];
             description: string;
+        };
+        SimulatorState: {
+            engineRunning: boolean;
         };
         TelemetryRequest: {
             parameters: string[];

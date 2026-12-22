@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using ObdCarScan.Diagnostics.Bus;
 using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Diagnostics.Profile;
@@ -18,6 +19,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
 {
     public const string VoltageParameter = "IUBAT2";
     public const string SpeedParameter = "OBD_PID0D_VehV_vSens";
+    public const string EngineSpeedParameter = "INMOT";
     private const int UnansweredBeforeSilent = 3;
     private static readonly TimeSpan PresenceInterval = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan ProbeInterval = TimeSpan.FromSeconds(2);
@@ -31,7 +33,8 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
     private readonly DiagnosisWorker _worker;
     private readonly TimeProvider _time;
     private readonly ILogger<DiagnosisSession> _logger;
-    private readonly Dictionary<byte, string?> _inventory = [];
+    // Lo escribe el hilo de diagnosis y lo leen las peticiones HTTP.
+    private readonly ConcurrentDictionary<byte, string?> _inventory = [];
     private readonly bool _simulated;
 
     private IEcuBus? _bus;
@@ -88,7 +91,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
     public VariantData? VariantAt(byte address) =>
         SgbdAt(address) is { } sgbd ? _profile.Store?.Variant(sgbd) : null;
 
-    public IReadOnlyCollection<byte> KnownModules => _inventory.Keys;
+    public IReadOnlyCollection<byte> KnownModules => (IReadOnlyCollection<byte>)_inventory.Keys;
 
     public void Connect(string? port)
     {
