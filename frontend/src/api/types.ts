@@ -44,6 +44,7 @@ export type PreparedOperation = Schema<"PreparedOperation">;
 export type OperationResult = Schema<"OperationResult">;
 export type Milestones = Schema<"MilestonesResponse">;
 export type SimulatorState = Schema<"SimulatorState">;
+export type RestoreSummary = Schema<"RestoreSummary">;
 
 /** Paso de una operación de escritura en curso, que llega por el WebSocket. */
 export interface OperationProgress {

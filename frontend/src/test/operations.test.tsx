@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import App from "../App";
 import { handle } from "../api/live";
 import type { ModuleDetail, OperationResult, PreparedOperation } from "../api/types";
-import { appState, module } from "./fixtures";
+import { appState, module, session } from "./fixtures";
 import { fakeService, type Call } from "./server";
 
 const detail: ModuleDetail = {
@@ -163,5 +163,30 @@ describe("comprobaciones en el coche", () => {
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
       intervalsMatch: true, lampTestMatch: true, scanMatches: true, engineCodesMatch: false,
     }));
+  });
+});
+
+describe("copia de seguridad", () => {
+  it("restaurar pide confirmación, envía el fichero tal cual y dice dónde quedó lo anterior", async () => {
+    const calls = open("#/ajustes", {
+      "GET /api/milestones": { hito2: null, hito2Passed: false, charger: false, simulated: false },
+      "GET /api/thresholds": [],
+      "GET /api/parameters": { sgbd: null, parameters: [] },
+      "POST /api/backup/restore": { scans: 2, entries: 3, reminders: 0, recordings: 1, previousCopy: "/datos/antes.sqlite" },
+    });
+    const card = await screen.findByRole("region", { name: "Copia de seguridad" });
+    expect(card).toHaveTextContent("desconecta antes el coche");
+
+    act(() => handle({ type: "session", data: session({ state: "no_cable", wantsConnection: false }) }));
+    const file = new File(["SQLite format 3"], "copia.sqlite");
+    await userEvent.upload(within(card).getByLabelText("Restaurar una copia…"), file);
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Restaurar" }));
+
+    expect(await within(card).findByRole("status")).toHaveTextContent("2 escaneos, 3 entradas del libro");
+    expect(card).toHaveTextContent("/datos/antes.sqlite");
+    const sent = calls.find((c) => c.path === "/api/backup/restore")!;
+    expect(sent.headers["Content-Type"]).toBe("application/octet-stream");
+    expect(sent.headers["X-Client-Id"]).toBe("ventana-1");
   });
 });

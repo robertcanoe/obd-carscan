@@ -4,6 +4,7 @@ using Microsoft.Extensions.FileProviders;
 using ObdCarScan.CableSimulator;
 using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Service.Api;
+using ObdCarScan.Service.Backup;
 using ObdCarScan.Service.Faults;
 using ObdCarScan.Service.Live;
 using ObdCarScan.Service.Operations;
@@ -49,6 +50,7 @@ public static class ServiceHost
         services.AddSingleton<SettingsStore>();
         services.AddSingleton<ScanStore>();
         services.AddSingleton<Milestones>();
+        services.AddSingleton<BackupService>();
         services.AddSingleton<DiagnosisViews>();
         services.AddSingleton<ProfileManager>();
         services.AddSingleton(sp => cable ?? CreateCableFactory(sp));

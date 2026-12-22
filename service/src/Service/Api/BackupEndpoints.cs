@@ -1,0 +1,53 @@
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Http.HttpResults;
+using ObdCarScan.Service.Backup;
+using ObdCarScan.Service.Live;
+using ObdCarScan.Service.Operations;
+using ObdCarScan.Service.Scans;
+using ObdCarScan.Service.Session;
+using ObdCarScan.Service.Storage;
+
+namespace ObdCarScan.Service.Api;
+
+/// <summary>Copia y restauración de los datos (T-702).</summary>
+internal static class BackupEndpoints
+{
+    public static void MapBackupApi(RouteGroupBuilder api, RouteGroupBuilder control)
+    {
+        api.MapGet("/backup", (BackupService backup, LogStore log, TimeProvider time) =>
+        {
+            var copy = backup.Export();
+            log.Audit("copia exportada", new { });
+            return TypedResults.File(copy, "application/vnd.sqlite3",
+                $"obd-carscan-copia-{time.GetLocalNow():yyyy-MM-dd}.sqlite");
+        });
+
+        control.MapPost("/backup/restore",
+            async Task<Results<Ok<RestoreSummary>, BadRequest<ErrorResponse>, Conflict<ErrorResponse>>> (
+                HttpContext context, BackupService backup, DiagnosisSession session, ScanService scans,
+                OperationService operations, RecordingService recordings, ThresholdMonitor thresholds, LogStore log) =>
+            {
+                if (session.Snapshot.WantsConnection || scans.Running || operations.Busy || recordings.Current is not null)
+                {
+                    return TypedResults.Conflict(new ErrorResponse("Desconecta el coche antes de restaurar."));
+                }
+
+                if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+                {
+                    limit.MaxRequestBodySize = BackupService.MaximumBytes;
+                }
+
+                try
+                {
+                    var summary = await backup.Restore(context.Request.Body, context.RequestAborted);
+                    thresholds.Reload();
+                    log.Audit("copia restaurada", summary);
+                    return TypedResults.Ok(summary);
+                }
+                catch (BackupException e)
+                {
+                    return TypedResults.BadRequest(new ErrorResponse(e.Message));
+                }
+            });
+    }
+}

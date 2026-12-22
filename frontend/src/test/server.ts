@@ -16,7 +16,7 @@ export function fakeService(routes: Record<string, unknown>): Call[] {
       method,
       path,
       headers: (init.headers ?? {}) as Record<string, string>,
-      body: init.body ? JSON.parse(init.body as string) : undefined,
+      body: init.body instanceof Blob ? init.body : init.body ? JSON.parse(init.body as string) : undefined,
     });
     const key = `${method} ${path}`;
     if (!(key in routes)) return new Response(JSON.stringify({ error: `sin ruta ${key}` }), { status: 404 });

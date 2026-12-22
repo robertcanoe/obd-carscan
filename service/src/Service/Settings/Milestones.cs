@@ -22,6 +22,9 @@ public sealed class Milestones(SettingsStore settings)
     private const string Hito2Key = "milestone.2";
     private const string ChargerKey = "charger";
 
+    /// <summary>Las claves de ajustes que son declaraciones sobre este coche y esta instalación.</summary>
+    public static IReadOnlyList<string> SettingKeys { get; } = [Hito2Key, ChargerKey];
+
     public Milestone2? Hito2 => settings.Get<Milestone2>(Hito2Key);
 
     public ChargerDeclaration? Charger => settings.Get<ChargerDeclaration>(ChargerKey);

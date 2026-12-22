@@ -24,6 +24,7 @@ Diagnóstico para un **BMW 320d E90 LCI (2009), motor N47**, desde un portátil 
   comprobadas (coche y motor parados, batería estable), confirmación escrita y relectura. No aparece hasta que
   compruebas en tu coche que la aplicación lee bien, y **nunca se ha ejecutado en un coche**
   ([docs/ESCRITURAS.md](docs/ESCRITURAS.md)).
+- **Copia de seguridad:** todos tus datos en un fichero que se restaura aquí o en otro equipo.
 - Registra cada operación y telegrama.
 
 Cada parámetro aparece «sin validar» hasta que lo contrastes en tu coche con otro medio. La frecuencia

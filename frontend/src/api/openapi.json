@@ -972,6 +972,18 @@
         }
       }
     },
+    "/api/backup": {
+      "get": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/audit": {
       "get": {
         "tags": [
@@ -1724,6 +1736,45 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MilestonesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backup/restore": {
+      "post": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -4213,6 +4264,37 @@
               "integer"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "RestoreSummary": {
+        "required": [
+          "scans",
+          "entries",
+          "reminders",
+          "recordings",
+          "previousCopy"
+        ],
+        "type": "object",
+        "properties": {
+          "scans": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "entries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reminders": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "recordings": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "previousCopy": {
+            "type": "string"
           }
         }
       },

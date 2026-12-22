@@ -12,10 +12,11 @@ public sealed class Database
 
     private readonly string _connectionString;
 
-    public Database(string path)
+    /// <param name="pooled">Sin reserva de conexiones, el fichero queda libre al cerrarlas.</param>
+    public Database(string path, bool pooled = true)
     {
         Path = path;
-        _connectionString = new SqliteConnectionStringBuilder { DataSource = path }.ToString();
+        _connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = pooled }.ToString();
     }
 
     public string Path { get; }

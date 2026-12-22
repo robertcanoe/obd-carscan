@@ -14,11 +14,14 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
   const headers: Record<string, string> = { "X-Session-Key": sessionKey() ?? "" };
   const { clientId } = getStore();
   if (clientId) headers["X-Client-Id"] = clientId;
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const file = body instanceof Blob;
+  if (body !== undefined) headers["Content-Type"] = file ? "application/octet-stream" : "application/json";
 
   let response: Response;
   try {
-    response = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    response = await fetch(path, {
+      method, headers, body: body === undefined ? undefined : file ? body : JSON.stringify(body),
+    });
   } catch {
     throw new ApiError("No se puede hablar con el servicio.", 0);
   }
@@ -39,6 +42,9 @@ export async function request<T>(method: string, path: string, body?: unknown): 
 }
 
 export const get = <T>(path: string) => request<T>("GET", path);
+
+/** Envía un fichero tal cual, sin convertirlo en JSON. */
+export const upload = <T>(path: string, file: Blob) => request<T>("POST", path, file);
 
 /** Ejecuta una acción y, si falla, lo dice en un aviso. */
 export async function act(action: () => Promise<unknown>): Promise<boolean> {

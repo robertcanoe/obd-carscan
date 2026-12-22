@@ -176,3 +176,32 @@ test("borrar averías: con el motor simulado parado, confirmar y ver qué ha vue
 
   expect(problems).toEqual([]);
 });
+
+test("copia de seguridad: descargarla, desconectar y restaurarla", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  page.on("response", (r) => {
+    if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`);
+  });
+
+  await page.goto(process.env.OBDCS_URL!);
+  await expect(page.getByText(/Conectado ·/).first()).toBeVisible({ timeout: 30_000 });
+  const take = page.getByRole("button", { name: "Tomar el control" });
+  if (await take.isVisible()) await take.click();
+  await page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Ajustes" }).click();
+  const card = page.getByRole("region", { name: "Copia de seguridad" });
+  const [copy] = await Promise.all([
+    page.waitForEvent("download"),
+    card.getByRole("button", { name: "Descargar copia" }).click(),
+  ]);
+  expect(copy.suggestedFilename()).toMatch(/^obd-carscan-copia-.*\.sqlite$/);
+
+  await page.getByRole("button", { name: "Desconectar" }).click();
+  await card.locator('input[type="file"]').setInputFiles(await copy.path());
+  await page.getByRole("dialog").getByRole("button", { name: "Restaurar" }).click();
+  await expect(card.getByRole("status")).toContainText(/Restaurado: \d+ escaneos/, { timeout: 30_000 });
+  await page.getByRole("button", { name: "Conectar" }).click();
+  await expect(page.getByText(/Conectado ·/).first()).toBeVisible({ timeout: 30_000 });
+
+  expect(problems).toEqual([]);
+});
