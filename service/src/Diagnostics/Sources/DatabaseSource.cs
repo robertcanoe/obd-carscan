@@ -8,6 +8,8 @@ namespace ObdCarScan.Diagnostics.Sources;
 /// <summary>Las peticiones del anexo E interpretadas con las tablas del perfil.</summary>
 public sealed class DatabaseSource(GuardedBus bus) : IDiagnosisSource
 {
+    private ushort[] _defined = [];
+
     public SourceResult<IReadOnlyList<ModuleReply>> Discover()
     {
         var replies = bus.Broadcast(KwpRequests.Identification);
@@ -63,10 +65,14 @@ public sealed class DatabaseSource(GuardedBus bus) : IDiagnosisSource
     public SourceResult<IReadOnlyList<LiveValue>> ReadEngineValues(
         IReadOnlyList<ParameterDefinition> parameters, bool define)
     {
-        var request = define
-            ? KwpRequests.LiveDefine([.. parameters.Select(p => p.Id)])
-            : KwpRequests.LiveReread;
-        return Interpret(bus.Read(KwpRequests.EngineAddress, request), d => LiveData.Decode(d, parameters));
+        // La centralita solo recuerda la última lista definida y la respuesta no dice de qué es: si otra
+        // lectura (el sondeo o un escaneo) la ha cambiado, hay que volver a definirla.
+        var ids = parameters.Select(p => p.Id).ToArray();
+        define = define || !ids.AsSpan().SequenceEqual(_defined);
+        var request = define ? KwpRequests.LiveDefine(ids) : KwpRequests.LiveReread;
+        var result = Interpret(bus.Read(KwpRequests.EngineAddress, request), d => LiveData.Decode(d, parameters));
+        _defined = result.IsOk ? ids : [];
+        return result;
     }
 
     public SourceResult<bool> ClearFaults(OperationGrant grant) =>
