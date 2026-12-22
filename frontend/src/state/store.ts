@@ -1,11 +1,22 @@
 import { useSyncExternalStore } from "react";
-import type { AppState, ScanProgress, TelemetrySample } from "../api/types";
+import type { AppState, RecordingStatus, ScanProgress, TelemetrySample } from "../api/types";
 
 export interface Toast {
   id: number;
   level: "info" | "ok" | "error";
   text: string;
   at: Date;
+}
+
+export interface LiveView {
+  /** Panel elegido. */
+  tab: number;
+  /** Selección cambiada a mano; null si es la del panel. */
+  custom: string[] | null;
+  /** Parámetro → color de su gráfica; null = las de serie del panel. */
+  charted: Record<string, number> | null;
+  /** Segundos que se ven en las gráficas. */
+  window: number;
 }
 
 export interface Store {
@@ -18,8 +29,15 @@ export interface Store {
   app: AppState | null;
   scan: ScanProgress | null;
   sample: TelemetrySample | null;
+  /** La grabación en marcha, según el servicio. */
+  recording: RecordingStatus | null;
   /** Aumenta cuando cambian los datos guardados: las páginas vuelven a pedirlos. */
   version: number;
+  /** Lo que se está mirando en «En vivo» (se conserva al cambiar de sección). */
+  liveView: LiveView;
+  /** La última vez que el coche se movía (ms), y si el modo de conducción se activó a mano. */
+  movedAt: number | null;
+  driving: boolean;
   toasts: Toast[];
   /** Avisos pasados, para la página Actividad. */
   history: Toast[];
@@ -33,7 +51,11 @@ const initial: Store = {
   app: null,
   scan: null,
   sample: null,
+  recording: null,
   version: 0,
+  liveView: { tab: 0, custom: null, charted: null, window: 60 },
+  movedAt: null,
+  driving: false,
   toasts: [],
   history: [],
 };

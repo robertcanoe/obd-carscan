@@ -30,6 +30,13 @@
   --medium: #ffc857;
   --low: #84bcff;
   --ok: #62d69c;
+  /* Series de las gráficas (paleta validada para daltonismo sobre --surface). */
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
 }
 
 :root[data-theme="light"] {
@@ -46,6 +53,12 @@
   --medium: #7a4e00;
   --low: #1a539f;
   --ok: #17603d;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
 }
 
 html {
@@ -57,6 +70,25 @@ body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Ubuntu", "Cantarell", sans-serif;
   font-variant-numeric: tabular-nums;
   line-height: 1.45;
+}
+
+.uplot {
+  font-family: inherit;
+}
+
+.uplot .u-legend {
+  color: var(--ink);
+  font-size: 0.8125rem;
+  text-align: left;
+}
+
+.uplot .u-select {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.uplot .u-cursor-x,
+.uplot .u-cursor-y {
+  border-color: var(--muted);
 }
 
 :focus-visible {

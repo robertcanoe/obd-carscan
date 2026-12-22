@@ -105,7 +105,12 @@ function FaultList() {
             </Notice>
           )}
           {shown.map((entry) => (
-            <FaultCard key={`${entry.address}-${entry.fault.code}`} fault={entry.fault} module={entry.moduleName} />
+            <FaultCard
+              key={`${entry.address}-${entry.fault.code}`}
+              fault={entry.fault}
+              module={entry.moduleName}
+              engine={entry.address === 0x12}
+            />
           ))}
         </>
       )}

@@ -19,7 +19,8 @@ EdiabasLib, https://github.com/uholeschak/ediabaslib
 
 The web interface bundles React and React DOM (Copyright (c) Meta Platforms,
 Inc. and affiliates), and its styles are generated with Tailwind CSS
-(Copyright (c) Tailwind Labs, Inc.). All under the MIT license.
+(Copyright (c) Tailwind Labs, Inc.). Its charts use uPlot (Copyright (c) 2022
+Leon Sorokin). All under the MIT license.
 
 BMW files and data
 ------------------

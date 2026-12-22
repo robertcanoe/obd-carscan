@@ -1,20 +1,31 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const PORT = 8799;
 
-/** Arranca el servicio ya compilado en modo simulador y sin perfil: no hace falta ningún dato de BMW. */
-export default async function startService(): Promise<() => void> {
-  const service = ["Release", "Debug"]
-    .map((c) => join(import.meta.dirname, `../../service/src/Service/bin/${c}/net10.0/obd-carscan.dll`))
+function built(project: string, assembly: string): string {
+  const path = ["Release", "Debug"]
+    .map((c) => join(import.meta.dirname, `../../service/${project}/bin/${c}/net10.0/${assembly}.dll`))
     .find(existsSync);
-  if (!service) throw new Error("Compila antes la interfaz (pnpm build) y el servicio (dotnet build service/src/Service).");
+  if (!path) {
+    throw new Error("Compila antes la interfaz (pnpm build), el servicio y service/tools/DemoData (dotnet build).");
+  }
+
+  return path;
+}
+
+/** Arranca el servicio ya compilado en modo simulador con un perfil inventado: no hace falta ningún dato de BMW. */
+export default async function startService(): Promise<() => void> {
+  const service = built("src/Service", "obd-carscan");
+  const demo = built("tools/DemoData", "obd-carscan-demo-data");
 
   const data = mkdtempSync(join(tmpdir(), "obdcs-e2e-"));
+  const profile = join(data, "perfil-inventado.sqlite");
+  execFileSync("dotnet", [demo, profile]);
   const child = spawn("dotnet", [
-    service, "--simulate", "--no-browser", "--port", String(PORT), "--data", data, "--profile", join(data, "sin-perfil.sqlite"),
+    service, "--simulate", "--no-browser", "--port", String(PORT), "--data", data, "--profile", profile,
   ]);
   let output = "";
   const url = await new Promise<string>((resolve, reject) => {

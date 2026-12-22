@@ -1,4 +1,6 @@
-import type { AppState, Inventory, ModuleSummary, Session } from "../api/types";
+import type {
+  AppState, Catalog, CatalogEntry, Inventory, ModuleSummary, PanelSet, Session, TelemetrySample,
+} from "../api/types";
 
 /** Datos inventados para las pruebas de la interfaz. */
 export function session(change: Partial<Session> = {}): Session {
@@ -14,6 +16,7 @@ export function session(change: Partial<Session> = {}): Session {
     voltageAt: new Date().toISOString(),
     speed: 0,
     speedAt: new Date().toISOString(),
+    moving: false,
     modules: [0x12, 0x29],
     simulated: false,
     nextRetryAt: null,
@@ -36,6 +39,7 @@ export function appState(change: Partial<Session> = {}): AppState {
       progress: null,
     },
     telemetry: [],
+    recording: null,
   };
 }
 
@@ -80,4 +84,27 @@ export function inventory(modules: ModuleSummary[], scanned = true): Inventory {
       : null,
     modules,
   };
+}
+
+export function entry(name: string, unit: string, label: string, change: Partial<CatalogEntry> = {}): CatalogEntry {
+  return { name, id: 1, unit, label, original: `Prueba ${name}`, note: null, validatedAt: null, digits: 0, ...change };
+}
+
+export function catalog(): Catalog {
+  return {
+    available: true,
+    problem: null,
+    sgbd: "prueba",
+    parameters: [
+      entry("INMOT", "rpm", "Régimen del motor"),
+      entry("IPLAD", "hPa", "Presión de carga"),
+      entry("ITOEL", "°C", "Temperatura del aceite", { digits: 1 }),
+    ],
+  };
+}
+
+export const panels: PanelSet = { custom: false, panels: [{ name: "Motor", parameters: ["INMOT", "IPLAD"] }] };
+
+export function sample(values: Record<string, number>, rate: number | null = 8.3): TelemetrySample {
+  return { at: new Date().toISOString(), values, rate, problem: null };
 }

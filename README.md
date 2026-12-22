@@ -13,8 +13,14 @@ Diagnóstico para un **BMW 320d E90 LCI (2009), motor N47**, desde un portátil 
 - Lee averías, sus datos ambientales y su historial; compara escaneos y genera un informe HTML.
 - Pone nombre a las averías en español (traducciones propias automáticas, con el original a la vista),
   con fichas de causas y comprobaciones para las más habituales del N47.
+- **En vivo:** los parámetros de la DDE de tu variante (más de mil), con su antigüedad, paneles de
+  motor, turbo y filtro de partículas, gráficas, grabación con marcas y exportación a CSV, límites de
+  aviso puestos por ti y un modo de conducción que solo muestra y graba.
 - Registra cada operación y telegrama.
 - **Solo lee.** No escribe nada en el coche.
+
+Cada parámetro aparece «sin validar» hasta que lo contrastes en tu coche con otro medio. La frecuencia
+de lectura se mide y se muestra; con el cable real todavía no se ha medido.
 
 ## Qué necesitas
 
@@ -50,7 +56,8 @@ de terceros, entre ellos [EdiabasLib](https://github.com/uholeschak/ediabaslib).
 ```bash
 dotnet test service/ObdCarScan.slnx             # motor, decodificador, política y API, con simulador
 cd frontend && pnpm lint && pnpm test           # interfaz: los cinco estados y los flujos principales
-pnpm build && dotnet build ../service/src/Service -c Release && pnpm e2e   # en un navegador
+pnpm build && dotnet build ../service/src/Service -c Release \
+  && dotnet build ../service/tools/DemoData -c Release && pnpm e2e   # en un navegador, con un perfil inventado
 python3 ../scripts/check_repo.py                # impide subir ficheros de BMW, bastidores o bases de datos
 ```
 

@@ -1,3 +1,4 @@
+import { Thresholds } from "../components/Thresholds";
 import type { Theme } from "../state/theme";
 
 export function Ajustes({ theme, onTheme }: { theme: Theme; onTheme: (theme: Theme) => void }) {
@@ -18,6 +19,7 @@ export function Ajustes({ theme, onTheme }: { theme: Theme; onTheme: (theme: The
           </label>
         ))}
       </fieldset>
+      <Thresholds />
     </div>
   );
 }

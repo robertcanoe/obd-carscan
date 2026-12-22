@@ -5,7 +5,12 @@ import { useStore } from "../state/store";
 import { Icon } from "./Icon";
 import { describeSession } from "./status";
 
-export function Header({ theme, onTheme }: { theme: string; onTheme: () => void }) {
+/** En el modo de conducción (<c>readOnly</c>) no hay botones. */
+export function Header({ theme = "dark", onTheme, readOnly = false }: {
+  theme?: string;
+  onTheme?: () => void;
+  readOnly?: boolean;
+}) {
   const session = useStore((s) => s.app?.session);
   const controller = useStore((s) => s.controller);
   const now = useNow();
@@ -33,9 +38,12 @@ export function Header({ theme, onTheme }: { theme: string; onTheme: () => void 
           {volts === null ? "—" : `${number(volts, 1)} V`}
           {seconds !== null && <span className="ml-1 text-xs text-muted">hace {seconds} s</span>}
         </span>
-        <button type="button" className="button px-2" onClick={onTheme} aria-label={theme === "light" ? "Tema oscuro" : "Tema claro"}>
-          <Icon name={theme === "light" ? "moon" : "sun"} />
-        </button>
+        {!readOnly && (
+          <button type="button" className="button px-2" onClick={onTheme} aria-label={theme === "light" ? "Tema oscuro" : "Tema claro"}>
+            <Icon name={theme === "light" ? "moon" : "sun"} />
+          </button>
+        )}
+        {!readOnly && (
         <button
           type="button"
           className="button"
@@ -51,6 +59,7 @@ export function Header({ theme, onTheme }: { theme: string; onTheme: () => void 
           <Icon name="power" />
           {session?.wantsConnection ? "Desconectar" : "Conectar"}
         </button>
+        )}
       </span>
     </header>
   );

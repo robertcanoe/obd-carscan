@@ -1,4 +1,5 @@
 import type { Fault } from "../api/types";
+import { href } from "../lib/router";
 import { day, km, number, when } from "../lib/format";
 import { Notice, SeverityBadge, Tag } from "./Badges";
 import { Icon } from "./Icon";
@@ -58,7 +59,7 @@ function Records({ fault }: { fault: Fault }) {
   );
 }
 
-function Knowledge({ fault }: { fault: Fault }) {
+function Knowledge({ fault, live }: { fault: Fault; live: boolean }) {
   const card = fault.knowledge;
   if (!card) return <p className="text-sm text-muted">No hay ficha de causas y comprobaciones para esta avería.</p>;
   return (
@@ -77,6 +78,11 @@ function Knowledge({ fault }: { fault: Fault }) {
           <li key={check}>{check}</li>
         ))}
       </ul>
+      {live && card.live.length > 0 && (
+        <a className="button mt-2" href={href("vivo", "ver", card.live.join(","))}>
+          Ver en vivo
+        </a>
+      )}
       <p className="mt-2 text-xs text-muted">
         {card.source} Fecha: {new Date(card.date).toLocaleDateString("es-ES")}. Revisor: {card.reviewer.toLowerCase()}.
       </p>
@@ -96,7 +102,13 @@ function Title({ fault }: { fault: Fault }) {
 }
 
 /** Ficha de una avería (8.3). Plegada en listas; se abre con el teclado como cualquier desplegable. */
-export function FaultCard({ fault, module, open = false }: { fault: Fault; module?: string; open?: boolean }) {
+export function FaultCard({ fault, module, engine = false, open = false }: {
+  fault: Fault;
+  module?: string;
+  /** De la DDE: sus comprobaciones se pueden seguir en vivo. */
+  engine?: boolean;
+  open?: boolean;
+}) {
   const first = fault.records[0];
   const last = fault.records[fault.records.length - 1];
   return (
@@ -153,7 +165,7 @@ export function FaultCard({ fault, module, open = false }: { fault: Fault; modul
         )}
         {fault.detailProblem && <Notice>{fault.detailProblem}</Notice>}
         <Records fault={fault} />
-        <Knowledge fault={fault} />
+        <Knowledge fault={fault} live={engine} />
         <History fault={fault} />
         {fault.rawDetail && (
           <details className="text-xs text-muted">

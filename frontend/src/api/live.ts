@@ -1,4 +1,7 @@
+import { number } from "../lib/format";
+import { record } from "../state/history";
 import { getStore, notify, update } from "../state/store";
+import { resync } from "../state/subscription";
 import { get } from "./client";
 import { sessionKey } from "./key";
 import type { AppState, ServerMessage, Session } from "./types";
@@ -54,16 +57,31 @@ export function handle(message: ServerMessage): void {
         clientId: message.data.clientId,
         controller: message.data.controller,
         app: message.data.state,
+        recording: message.data.state.recording,
+        movedAt: message.data.state.session.moving ? Date.now() : s.movedAt,
         version: s.version + 1,
       }));
+      resync();
       return;
     case "control":
       update({ controller: message.data.controller });
+      if (message.data.controller) resync();
       return;
-    case "session":
-      announce(getStore().app?.session, message.data);
-      update((s) => (s.app ? { app: { ...s.app, session: message.data } } : {}));
+    case "session": {
+      const before = getStore().app?.session;
+      announce(before, message.data);
+      update((s) => (s.app
+        ? { app: { ...s.app, session: message.data }, movedAt: message.data.moving ? Date.now() : s.movedAt }
+        : {}));
+      // Al volver la conexión o identificarse módulos, se retoma la lectura en vivo y cambia el catálogo.
+      if (before && message.data.state === "connected"
+        && (before.state !== "connected" || before.modules.length !== message.data.modules.length)) {
+        update((s) => ({ version: s.version + 1 }));
+        resync();
+      }
+
       return;
+    }
     case "profile": {
       const before = getStore().app?.profile;
       if (before?.generating && !message.data.generating) {
@@ -76,8 +94,21 @@ export function handle(message: ServerMessage): void {
     }
 
     case "telemetry":
+      record(message.data);
       update({ sample: message.data });
       return;
+    case "alert": {
+      const { label, kind, limit } = message.data;
+      notify("error", `${label}: ${kind === "min" ? "por debajo" : "por encima"} de tu límite (${number(limit)}).`);
+      return;
+    }
+
+    case "recording": {
+      const { current, reason } = message.data;
+      if (getStore().recording && !current) notify(reason ? "error" : "ok", reason ?? "Grabación guardada.");
+      update((s) => ({ recording: current, version: current ? s.version : s.version + 1 }));
+      return;
+    }
     case "scan.progress":
       update({ scan: message.data });
       return;

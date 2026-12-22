@@ -109,7 +109,7 @@ function Faults({ detail }: { detail: ModuleDetail }) {
     <>
       {detail.faultsProblem && <Notice>{detail.faultsProblem}</Notice>}
       {detail.faults.map((fault) => (
-        <FaultCard key={fault.code} fault={fault} />
+        <FaultCard key={fault.code} fault={fault} engine={summary.address === 0x12} />
       ))}
     </>
   );

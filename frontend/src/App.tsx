@@ -1,6 +1,8 @@
 import { takeControl } from "./api/live";
 import { Notice } from "./components/Badges";
+import { DrivingView } from "./components/DrivingView";
 import { Header } from "./components/Header";
+import { SimulatorBanner } from "./components/SimulatorBanner";
 import { Toasts } from "./components/Toasts";
 import { href, useRoute } from "./lib/router";
 import { Actividad } from "./pages/Actividad";
@@ -8,7 +10,11 @@ import { Ajustes } from "./pages/Ajustes";
 import { Averias } from "./pages/Averias";
 import { Centralita, Centralitas } from "./pages/Centralitas";
 import { Conexion } from "./pages/Conexion";
+import { EnVivo } from "./pages/EnVivo";
+import { Grabacion } from "./pages/Grabacion";
+import { Grabaciones } from "./pages/Grabaciones";
 import { Inicio } from "./pages/Inicio";
+import { useNow } from "./lib/useNow";
 import { useStore } from "./state/store";
 import { useTheme } from "./state/theme";
 
@@ -16,6 +22,7 @@ const PAGES = [
   ["", "Inicio"],
   ["averias", "Averías"],
   ["centralitas", "Centralitas"],
+  ["vivo", "En vivo"],
   ["actividad", "Actividad"],
   ["conexion", "Conexión"],
   ["ajustes", "Ajustes"],
@@ -24,14 +31,9 @@ const PAGES = [
 function Banners() {
   const online = useStore((s) => s.online);
   const controller = useStore((s) => s.controller);
-  const simulated = useStore((s) => s.app?.session.simulated ?? false);
   return (
     <div className="flex flex-col gap-2">
-      {simulated && (
-        <p className="rounded-lg border border-medium px-3 py-2 text-sm font-semibold text-medium">
-          MODO SIMULADOR: estos datos son inventados, no vienen de tu coche.
-        </p>
-      )}
+      <SimulatorBanner />
       {!online && <Notice>Sin conexión con el servicio. Se reintenta solo.</Notice>}
       {online && !controller && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line px-3 py-2 text-sm">
@@ -51,6 +53,10 @@ function Page({ route, theme, onTheme }: { route: string[] } & Parameters<typeof
       return <Averias />;
     case "centralitas":
       return route[1] ? <Centralita key={route[1]} address={route[1]} /> : <Centralitas />;
+    case "vivo":
+      if (route[1] === "grabaciones") return <Grabaciones />;
+      if (route[1] === "grabacion" && route[2]) return <Grabacion key={route[2]} id={route[2]} />;
+      return <EnVivo view={route[1] === "ver" && route[2] ? route[2].split(",") : null} />;
     case "actividad":
       return <Actividad />;
     case "conexion":
@@ -62,10 +68,18 @@ function Page({ route, theme, onTheme }: { route: string[] } & Parameters<typeof
   }
 }
 
+/** Tras parar, el modo de conducción aguanta unos segundos: no salta en cada semáforo. */
+const STOPPED_FOR = 10_000;
+
 export default function App() {
   const route = useRoute();
   const [theme, setTheme] = useTheme();
   const unauthorized = useStore((s) => s.unauthorized);
+  const moving = useStore((s) => s.app?.session.moving ?? false);
+  const movedAt = useStore((s) => s.movedAt);
+  const manual = useStore((s) => s.driving);
+  const now = useNow();
+  const driving = moving || manual || (movedAt !== null && now - movedAt < STOPPED_FOR);
 
   if (unauthorized) {
     return (
@@ -76,6 +90,15 @@ export default function App() {
           ventana que abre al arrancar.
         </p>
       </main>
+    );
+  }
+
+  if (driving) {
+    return (
+      <>
+        <DrivingView moving={moving} />
+        <Toasts />
+      </>
     );
   }
 

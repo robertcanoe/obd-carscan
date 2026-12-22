@@ -20,13 +20,38 @@ export type PortReport = Schema<"PortReport">;
 export type PortAdvice = Schema<"PortAdvice">;
 export type SettingsResponse = Schema<"SettingsResponse">;
 export type AuditEntry = Schema<"AuditEntry">;
+export type Catalog = Schema<"ParameterCatalog">;
+export type CatalogEntry = Schema<"CatalogEntry">;
+export type Panel = Schema<"Panel">;
+export type PanelSet = Schema<"PanelSet">;
+export type Threshold = Schema<"Threshold">;
+export type RecordingStatus = Schema<"RecordingStatus">;
+export type RecordingSummary = Schema<"RecordingSummary">;
+export type RecordingDetail = Schema<"RecordingDetail">;
+export type RecordingData = Schema<"RecordingData">;
 
 /** Muestra de telemetría que llega por el WebSocket. */
 export interface TelemetrySample {
   at: string;
   values: Record<string, number>;
-  rate: number;
+  rate: number | null;
   problem: string | null;
+}
+
+/** Aviso de un límite puesto por el usuario. */
+export interface ThresholdAlert {
+  at: string;
+  parameter: string;
+  label: string;
+  kind: "min" | "max";
+  value: number;
+  limit: number;
+}
+
+/** La grabación en marcha ha cambiado (o se ha detenido sola, con su motivo). */
+export interface RecordingEvent {
+  current: RecordingStatus | null;
+  reason: string | null;
 }
 
 export interface ScanProgress {
@@ -50,6 +75,8 @@ export type ServerMessage =
   | { type: "session"; data: Session }
   | { type: "profile"; data: ProfileStatus }
   | { type: "telemetry"; data: TelemetrySample }
+  | { type: "alert"; data: ThresholdAlert }
+  | { type: "recording"; data: RecordingEvent }
   | { type: "scan.progress"; data: ScanProgress }
   | { type: "scan.done"; data: ScanDone }
   | { type: "control"; data: { controller: boolean } };

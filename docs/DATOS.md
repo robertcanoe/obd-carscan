@@ -16,8 +16,8 @@ Ni la base de datos ni el perfil se incluyen en el repositorio (`.gitignore` y
 
 ## Traducciones propias (`data/i18n/es`)
 
-Traducciones al español de los textos de avería, síntomas y datos ambientales de las variantes más
-probables del coche. Cada entrada guarda una huella del texto original: si la base de datos cambia el
+Traducciones al español de los textos de avería, síntomas, datos ambientales y de los parámetros en
+vivo más usados de las variantes más probables del coche. Cada entrada guarda una huella del texto original: si la base de datos cambia el
 alemán, la traducción deja de aplicarse en lugar de describir otra cosa.
 
 - Están marcadas como `automatic`: **no las ha revisado una persona**. La interfaz lo dice en cada

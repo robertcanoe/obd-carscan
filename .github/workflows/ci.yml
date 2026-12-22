@@ -80,6 +80,7 @@ jobs:
       - run: pnpm build
         working-directory: frontend
       - run: dotnet build service/src/Service -c Release
+      - run: dotnet build service/tools/DemoData -c Release
       - run: pnpm exec playwright install --with-deps chromium
         working-directory: frontend
       - run: pnpm e2e --trace off

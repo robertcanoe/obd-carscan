@@ -43,6 +43,22 @@ export function age(value: string | null | undefined, now: number): number | nul
   return value ? Math.max(0, Math.round((now - new Date(value).getTime()) / 1000)) : null;
 }
 
+/** Duración «mm:ss» u «h:mm:ss». */
+export function elapsed(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(seconds / 3600);
+  const mm = String(Math.floor(seconds / 60) % 60).padStart(2, "0");
+  const ss = String(seconds % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+/** Número escrito con coma o punto decimal; null si está vacío, NaN si no es un número. */
+export function parseDecimal(text: string): number | null {
+  const clean = text.trim().replace(",", ".");
+  if (clean === "") return null;
+  return /^-?\d+(\.\d+)?$/.test(clean) ? Number(clean) : Number.NaN;
+}
+
 export function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
