@@ -1,0 +1,1350 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "obd-carscan | v1",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/session": {
+      "get": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppStateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ports": {
+      "get": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/profile": {
+      "get": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings": {
+      "get": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scans": {
+      "get": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScanSummary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scans/{id}": {
+      "get": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/audit": {
+      "get": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AuditEntry"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/audit/export": {
+      "get": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditExport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session/connect": {
+      "post": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionSnapshot"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session/disconnect": {
+      "post": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionSnapshot"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/profile/generate": {
+      "post": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scans/current": {
+      "delete": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/telemetry": {
+      "put": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelemetryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AppStateResponse": {
+        "required": [
+          "version",
+          "session",
+          "profile",
+          "telemetry"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "session": {
+            "$ref": "#/components/schemas/SessionSnapshot"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ProfileStatus"
+          },
+          "telemetry": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AuditEntry": {
+        "required": [
+          "id",
+          "at",
+          "kind",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "detail": {
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        }
+      },
+      "AuditExport": {
+        "required": [
+          "exportedAt",
+          "version",
+          "audit",
+          "telegrams"
+        ],
+        "type": "object",
+        "properties": {
+          "exportedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string"
+          },
+          "audit": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditEntry"
+            }
+          },
+          "telegrams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportedTelegram"
+            }
+          }
+        }
+      },
+      "ConnectRequest": {
+        "required": [
+          "port"
+        ],
+        "type": "object",
+        "properties": {
+          "port": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ConnectionState": {
+        "enum": [
+          "no_cable",
+          "cable_ready",
+          "car_silent",
+          "connected"
+        ]
+      },
+      "EnvironmentValue": {
+        "required": [
+          "id",
+          "sourceName",
+          "unit",
+          "raw",
+          "value",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "uint16"
+          },
+          "sourceName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "raw": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "value": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ErrorResponse": {
+        "required": [
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "ExportedTelegram": {
+        "required": [
+          "at",
+          "jobId",
+          "jobKind",
+          "address",
+          "addressing",
+          "request",
+          "response",
+          "status",
+          "nrc",
+          "durationMs",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "jobId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "jobKind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "address": {
+            "type": "string"
+          },
+          "addressing": {
+            "type": "string"
+          },
+          "request": {
+            "type": "string"
+          },
+          "response": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "nrc": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "durationMs": {
+            "type": "number",
+            "format": "double"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FaultDetail": {
+        "required": [
+          "code",
+          "status",
+          "symptom",
+          "pCode",
+          "frequency",
+          "counter",
+          "records"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "uint16"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FaultStatus"
+          },
+          "symptom": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint8"
+          },
+          "pCode": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint16"
+          },
+          "frequency": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "counter": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FaultRecord"
+            }
+          }
+        }
+      },
+      "FaultPresence": {
+        "enum": [
+          "not_occurred",
+          "stored",
+          "pending",
+          "active"
+        ]
+      },
+      "FaultRecord": {
+        "required": [
+          "mileageKm",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "mileageKm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnvironmentValue"
+            }
+          }
+        }
+      },
+      "FaultStatus": {
+        "type": "object",
+        "properties": {
+          "raw": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "presence": {
+            "$ref": "#/components/schemas/FaultPresence"
+          },
+          "testNotCompleted": {
+            "type": "boolean"
+          },
+          "warningLamp": {
+            "type": "boolean"
+          },
+          "isPresent": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FaultView": {
+        "required": [
+          "code",
+          "codeHex",
+          "status",
+          "detailStatus",
+          "detailProblem",
+          "detail",
+          "rawDetail"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "codeHex": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "detailStatus": {
+            "$ref": "#/components/schemas/ResultStatus"
+          },
+          "detailProblem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "detail": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FaultDetail"
+              }
+            ]
+          },
+          "rawDetail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "Identification": {
+        "required": [
+          "partNumber",
+          "hardwareVersion",
+          "codingIndex",
+          "variantIndex",
+          "family",
+          "productionDate",
+          "supplier",
+          "softwareVersions"
+        ],
+        "type": "object",
+        "properties": {
+          "partNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hardwareVersion": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "codingIndex": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "variantIndex": {
+            "type": "integer",
+            "format": "uint16"
+          },
+          "family": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "productionDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "supplier": {
+            "type": "integer",
+            "format": "uint8"
+          },
+          "softwareVersions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "JobStarted": {
+        "required": [
+          "jobId"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          }
+        }
+      },
+      "JsonElement": { },
+      "ModuleView": {
+        "required": [
+          "address",
+          "shortName",
+          "name",
+          "status",
+          "problem",
+          "sgbd",
+          "immature",
+          "identification",
+          "rawIdentification",
+          "faultsStatus",
+          "faultsProblem",
+          "faults",
+          "infoStatus"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "shortName": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ResultStatus"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sgbd": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "immature": {
+            "type": "boolean"
+          },
+          "identification": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Identification"
+              }
+            ]
+          },
+          "rawIdentification": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "faultsStatus": {
+            "$ref": "#/components/schemas/ResultStatus"
+          },
+          "faultsProblem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "faults": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FaultView"
+            }
+          },
+          "infoStatus": {
+            "$ref": "#/components/schemas/ResultStatus"
+          }
+        }
+      },
+      "PortAdvice": {
+        "required": [
+          "level",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "command": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PortInfo": {
+        "required": [
+          "path",
+          "stablePath",
+          "chip",
+          "usbId",
+          "product",
+          "driver",
+          "latencyMs",
+          "accessible",
+          "advice"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "stablePath": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "chip": {
+            "type": "string"
+          },
+          "usbId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "product": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "driver": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latencyMs": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "accessible": {
+            "type": "boolean"
+          },
+          "advice": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortAdvice"
+            }
+          }
+        }
+      },
+      "PortReport": {
+        "required": [
+          "ports",
+          "system"
+        ],
+        "type": "object",
+        "properties": {
+          "ports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortInfo"
+            }
+          },
+          "system": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortAdvice"
+            }
+          }
+        }
+      },
+      "ProfileStatus": {
+        "required": [
+          "available",
+          "problem",
+          "path",
+          "generatedAt",
+          "sourceSha256",
+          "generating",
+          "step",
+          "progress"
+        ],
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "generatedAt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceSha256": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "generating": {
+            "type": "boolean"
+          },
+          "step": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "progress": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "ResultStatus": {
+        "enum": [
+          "ok",
+          "rejected",
+          "no_response",
+          "comm_error",
+          "not_installed"
+        ]
+      },
+      "ScanSummary": {
+        "required": [
+          "id",
+          "startedAt",
+          "finishedAt",
+          "complete",
+          "problem",
+          "modules",
+          "faults",
+          "modulesWithoutAnswer",
+          "odometerKm"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "modules": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "faults": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "modulesWithoutAnswer": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "odometerKm": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ScanView": {
+        "required": [
+          "id",
+          "startedAt",
+          "finishedAt",
+          "complete",
+          "problem",
+          "odometerKm",
+          "modules"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "odometerKm": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "modules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModuleView"
+            }
+          }
+        }
+      },
+      "SessionSnapshot": {
+        "required": [
+          "state",
+          "busy",
+          "activity",
+          "port",
+          "wantsConnection",
+          "problem",
+          "since",
+          "voltage",
+          "voltageAt",
+          "speed",
+          "speedAt",
+          "modules",
+          "simulated",
+          "nextRetryAt"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/ConnectionState"
+          },
+          "busy": {
+            "type": "boolean"
+          },
+          "activity": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "port": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "wantsConnection": {
+            "type": "boolean"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "voltage": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "voltageAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "speed": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "speedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "modules": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "simulated": {
+            "type": "boolean"
+          },
+          "nextRetryAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "SettingsRequest": {
+        "required": [
+          "bmwFolder"
+        ],
+        "type": "object",
+        "properties": {
+          "bmwFolder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SettingsResponse": {
+        "required": [
+          "bmwFolder",
+          "missingBmwFiles"
+        ],
+        "type": "object",
+        "properties": {
+          "bmwFolder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "missingBmwFiles": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "TelemetryRequest": {
+        "required": [
+          "parameters"
+        ],
+        "type": "object",
+        "properties": {
+          "parameters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "obd-carscan"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Servicio local: un solo proceso que sirve la interfaz, la API y habla con el coche. -->
+  <PropertyGroup>
+    <AssemblyName>obd-carscan</AssemblyName>
+    <RootNamespace>ObdCarScan.Service</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Los tipos del frontend se generan desde este documento (T-106). -->
+    <OpenApiDocumentsDirectory>$(MSBuildThisFileDirectory)../../../frontend/src/api</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name openapi</OpenApiGenerateDocumentsOptions>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Diagnostics/ObdCarScan.Diagnostics.csproj" />
+    <ProjectReference Include="../Engine/ObdCarScan.Engine.csproj" />
+    <ProjectReference Include="../../tools/CableSimulator/ObdCarScan.CableSimulator.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ObdCarScan.Tests" />
+  </ItemGroup>
+</Project>

@@ -21,6 +21,12 @@ public sealed class EdiabasBus : IEcuBus
     private const int Nr78Retries = 5;
     private const int MaxFunctionalReplies = 64;
 
+    /// <summary>
+    /// EdInterfaceObd guarda el puerto y su hilo en variables estáticas: en un proceso solo puede haber
+    /// un cable abierto.
+    /// </summary>
+    private static int _openInstances;
+
     private readonly EdiabasNet _ediabas;
     private readonly EdInterfaceObd _interface;
     private int _configuredTimeout = -1;
@@ -44,6 +50,11 @@ public sealed class EdiabasBus : IEcuBus
 
     private static EdiabasBus Open(string port, IVirtualSerialPort? virtualPort)
     {
+        if (Interlocked.CompareExchange(ref _openInstances, 1, 0) != 0)
+        {
+            throw new BusOpenException("Ya hay un cable abierto en este proceso.");
+        }
+
         var ediabas = new EdiabasNet();
         var obd = new EdInterfaceObd();
         try
@@ -66,6 +77,7 @@ public sealed class EdiabasBus : IEcuBus
         catch (Exception e)
         {
             ediabas.Dispose();
+            Interlocked.Exchange(ref _openInstances, 0);
             throw e as BusOpenException ?? new BusOpenException($"No se pudo abrir {port}: {Describe(e)}", e);
         }
     }
@@ -280,5 +292,6 @@ public sealed class EdiabasBus : IEcuBus
         }
 
         _ediabas.Dispose();
+        Interlocked.Exchange(ref _openInstances, 0);
     }
 }

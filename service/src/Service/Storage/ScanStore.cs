@@ -1,0 +1,257 @@
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using ObdCarScan.Diagnostics.Protocol;
+using ObdCarScan.Diagnostics.Scanning;
+using ObdCarScan.Diagnostics.Sources;
+
+namespace ObdCarScan.Service.Storage;
+
+public sealed record VehicleRecord(long Id, string? Vin, DateTimeOffset CreatedAt);
+
+public sealed record ModuleRecord(
+    int Address, string? Sgbd, string? PartNumber, int? VariantIndex, string? Family, DateOnly? ProductionDate,
+    int? CodingIndex, int? Hardware, int? Supplier, IReadOnlyList<string> Software, DateTimeOffset FirstSeen,
+    DateTimeOffset LastSeen);
+
+public sealed record ScanSummary(
+    long Id, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt, bool Complete, string? Problem, int Modules,
+    int Faults, int ModulesWithoutAnswer, int? OdometerKm);
+
+public sealed record StoredScan(long Id, long VehicleId, ScanResult Result);
+
+public sealed class ScanStore(Database database, TimeProvider time)
+{
+    private sealed record StoredDetail(byte? Symptom, ushort? PCode, int? Frequency, int? Counter, List<FaultRecord> Records);
+
+    /// <summary>
+    /// El coche al que pertenece un bastidor. Sin bastidor se usa el último visto; uno sin bastidor
+    /// adopta el primero que aparezca.
+    /// </summary>
+    public VehicleRecord Vehicle(string? vin) => database.Write(c => Vehicle(c, vin));
+
+    public VehicleRecord? CurrentVehicle() => database.Read(Current);
+
+    private static VehicleRecord? Current(SqliteConnection c) => c.Query(
+        """
+        SELECT v.id, v.vin, v.created_at FROM vehicle v
+        LEFT JOIN scan s ON s.vehicle_id = v.id
+        GROUP BY v.id ORDER BY MAX(s.started_at) DESC, v.id DESC LIMIT 1
+        """,
+        r => new VehicleRecord(r.GetInt64(0), r.TextOrNull(1), r.Time(2))).FirstOrDefault();
+
+    public IReadOnlyList<ModuleRecord> Modules(long vehicleId) => database.Read(c => c.Query(
+        """
+        SELECT address, sgbd, part_number, variant_index, family, production_date, coding_index, hardware, supplier,
+            software, first_seen, last_seen FROM module WHERE vehicle_id = $vehicle ORDER BY address
+        """,
+        r => new ModuleRecord(r.GetInt32(0), r.TextOrNull(1), r.TextOrNull(2), (int?)r.LongOrNull(3), r.TextOrNull(4),
+            r.TextOrNull(5) is { } date ? DateOnly.Parse(date, CultureInfo.InvariantCulture) : null,
+            (int?)r.LongOrNull(6), (int?)r.LongOrNull(7), (int?)r.LongOrNull(8),
+            r.TextOrNull(9)?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [], r.Time(10), r.Time(11)),
+        ("$vehicle", vehicleId)));
+
+    public long Save(ScanResult scan) => database.Write(c =>
+    {
+        var vehicle = Vehicle(c, scan.Vin);
+        var id = c.Insert(
+            """
+            INSERT INTO scan(vehicle_id, started_at, finished_at, complete, problem, odometer_km)
+            VALUES ($vehicle, $started, $finished, $complete, $problem, $km)
+            """,
+            ("$vehicle", vehicle.Id), ("$started", scan.StartedAt.Stamp()), ("$finished", scan.FinishedAt?.Stamp()),
+            ("$complete", scan.Complete ? 1 : 0), ("$problem", scan.Problem), ("$km", scan.OdometerKm));
+        foreach (var module in scan.Modules)
+        {
+            SaveModule(c, id, module);
+            Remember(c, vehicle.Id, module);
+        }
+
+        return id;
+    });
+
+    public IReadOnlyList<ScanSummary> List(int limit = 100) => database.Read(c => c.Query(
+        """
+        SELECT s.id, s.started_at, s.finished_at, s.complete, s.problem,
+            (SELECT COUNT(*) FROM scan_module m WHERE m.scan_id = s.id AND m.status = 'Ok'),
+            (SELECT COUNT(*) FROM fault f WHERE f.scan_id = s.id),
+            (SELECT COUNT(*) FROM scan_module m WHERE m.scan_id = s.id AND (m.status <> 'Ok' OR m.faults_read = 0)),
+            s.odometer_km
+        FROM scan s ORDER BY s.id DESC LIMIT $limit
+        """,
+        r => new ScanSummary(r.GetInt64(0), r.Time(1), r.IsDBNull(2) ? null : r.Time(2), r.GetInt64(3) != 0,
+            r.TextOrNull(4), r.GetInt32(5), r.GetInt32(6), r.GetInt32(7), (int?)r.LongOrNull(8)),
+        ("$limit", limit)));
+
+    public StoredScan? Get(long id) => database.Read(c =>
+    {
+        var header = c.Query(
+            "SELECT vehicle_id, started_at, finished_at, complete, problem, odometer_km FROM scan WHERE id = $id",
+            r => (Vehicle: r.GetInt64(0), Started: r.Time(1), Finished: r.IsDBNull(2) ? (DateTimeOffset?)null : r.Time(2),
+                Complete: r.GetInt64(3) != 0, Problem: r.TextOrNull(4), Km: (int?)r.LongOrNull(5)),
+            ("$id", id)).ToList();
+        if (header.Count == 0)
+        {
+            return null;
+        }
+
+        var h = header[0];
+        return new StoredScan(id, h.Vehicle, new ScanResult
+        {
+            StartedAt = h.Started,
+            FinishedAt = h.Finished,
+            Complete = h.Complete,
+            Problem = h.Problem,
+            OdometerKm = h.Km,
+            Modules = ReadModules(c, id),
+        });
+    });
+
+    private VehicleRecord Vehicle(SqliteConnection c, string? vin)
+    {
+        var vehicles = c.Query("SELECT id, vin, created_at FROM vehicle ORDER BY id",
+            r => new VehicleRecord(r.GetInt64(0), r.TextOrNull(1), r.Time(2)));
+        if (vin is null)
+        {
+            if (Current(c) is { } current)
+            {
+                return current;
+            }
+        }
+        else
+        {
+            if (vehicles.FirstOrDefault(v => v.Vin == vin) is { } same)
+            {
+                return same;
+            }
+
+            if (vehicles.FirstOrDefault(v => v.Vin is null) is { } anonymous)
+            {
+                c.Execute("UPDATE vehicle SET vin = $vin WHERE id = $id", ("$vin", vin), ("$id", anonymous.Id));
+                return anonymous with { Vin = vin };
+            }
+        }
+
+        var now = time.GetUtcNow();
+        var id = c.Insert("INSERT INTO vehicle(vin, created_at) VALUES ($vin, $at)", ("$vin", vin), ("$at", now.Stamp()));
+        return new VehicleRecord(id, vin, now);
+    }
+
+    private static void SaveModule(SqliteConnection c, long scanId, ModuleScan module)
+    {
+        c.Execute(
+            """
+            INSERT INTO scan_module(scan_id, address, status, problem, sgbd, immature, identification_json,
+                identification_hex, faults_status, faults_problem, faults_read, info_status, info_json)
+            VALUES ($scan, $address, $status, $problem, $sgbd, $immature, $identification, $hex, $faultsStatus,
+                $faultsProblem, $faultsRead, $infoStatus, $info)
+            """,
+            ("$scan", scanId), ("$address", (int)module.Address), ("$status", module.Status.ToString()),
+            ("$problem", module.Problem), ("$sgbd", module.Sgbd), ("$immature", module.Immature ? 1 : 0),
+            ("$identification", module.Identification is null ? null : Json(module.Identification)),
+            ("$hex", Hex(module.RawIdentification)), ("$faultsStatus", module.FaultsStatus.ToString()),
+            ("$faultsProblem", module.FaultsProblem), ("$faultsRead", module.Faults is null ? 0 : 1),
+            ("$infoStatus", module.InfoStatus.ToString()),
+            ("$info", module.Info is null ? null : Json(module.Info.Select(e => new[] { e.Code, e.Status.Raw }))));
+        foreach (var fault in module.Faults ?? [])
+        {
+            var detail = fault.Detail is null
+                ? null
+                : Json(new StoredDetail(fault.Detail.Symptom, fault.Detail.PCode, fault.Detail.Frequency,
+                    fault.Detail.Counter, [.. fault.Detail.Records]));
+            c.Execute(
+                """
+                INSERT INTO fault(scan_id, address, code, status, detail_status, detail_problem, detail_json, detail_hex)
+                VALUES ($scan, $address, $code, $status, $detailStatus, $problem, $detail, $hex)
+                """,
+                ("$scan", scanId), ("$address", (int)module.Address), ("$code", (int)fault.Code),
+                ("$status", (int)fault.Status), ("$detailStatus", fault.DetailStatus.ToString()),
+                ("$problem", fault.DetailProblem), ("$detail", detail), ("$hex", Hex(fault.RawDetail)));
+        }
+    }
+
+    private void Remember(SqliteConnection c, long vehicleId, ModuleScan module)
+    {
+        if (module.Status != ResultStatus.Ok)
+        {
+            return;
+        }
+
+        var id = module.Identification;
+        c.Execute(
+            """
+            INSERT INTO module(vehicle_id, address, sgbd, part_number, variant_index, family, production_date,
+                coding_index, hardware, supplier, software, first_seen, last_seen)
+            VALUES ($vehicle, $address, $sgbd, $part, $index, $family, $date, $coding, $hardware, $supplier,
+                $software, $now, $now)
+            ON CONFLICT(vehicle_id, address) DO UPDATE SET sgbd = $sgbd, part_number = $part, variant_index = $index,
+                family = $family, production_date = $date, coding_index = $coding, hardware = $hardware,
+                supplier = $supplier, software = $software, last_seen = $now
+            """,
+            ("$vehicle", vehicleId), ("$address", (int)module.Address), ("$sgbd", module.Sgbd),
+            ("$part", id?.PartNumber), ("$index", (int?)id?.VariantIndex), ("$family", id?.Family),
+            ("$date", id?.ProductionDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+            ("$coding", (int?)id?.CodingIndex), ("$hardware", (int?)id?.HardwareVersion), ("$supplier", (int?)id?.Supplier),
+            ("$software", id is null ? null : string.Join(' ', id.SoftwareVersions)), ("$now", time.GetUtcNow().Stamp()));
+    }
+
+    private static List<ModuleScan> ReadModules(SqliteConnection c, long scanId)
+    {
+        var faults = c.Query(
+            """
+            SELECT address, code, status, detail_status, detail_problem, detail_json, detail_hex
+            FROM fault WHERE scan_id = $scan ORDER BY id
+            """,
+            r =>
+            {
+                var code = (ushort)r.GetInt64(1);
+                var status = (byte)r.GetInt64(2);
+                var detail = r.TextOrNull(5) is { } json
+                    ? JsonSerializer.Deserialize<StoredDetail>(json, LogStore.JsonOptions)
+                    : null;
+                return (Address: (byte)r.GetInt64(0), Fault: new ScannedFault(code, status)
+                {
+                    DetailStatus = Enum.Parse<ResultStatus>(r.GetString(3)),
+                    DetailProblem = r.TextOrNull(4),
+                    Detail = detail is null ? null : new FaultDetail(code, new FaultStatus(status), detail.Symptom,
+                        detail.PCode, detail.Frequency, detail.Counter, detail.Records),
+                    RawDetail = r.TextOrNull(6) is { } hex ? Convert.FromHexString(hex) : null,
+                });
+            },
+            ("$scan", scanId)).ToLookup(f => f.Address, f => f.Fault);
+
+        return c.Query(
+            """
+            SELECT address, status, problem, sgbd, immature, identification_json, identification_hex, faults_status,
+                faults_problem, faults_read, info_status, info_json FROM scan_module WHERE scan_id = $scan ORDER BY address
+            """,
+            r =>
+            {
+                var address = (byte)r.GetInt64(0);
+                return new ModuleScan(address)
+                {
+                    Status = Enum.Parse<ResultStatus>(r.GetString(1)),
+                    Problem = r.TextOrNull(2),
+                    Sgbd = r.TextOrNull(3),
+                    Immature = r.GetInt64(4) != 0,
+                    Identification = r.TextOrNull(5) is { } id
+                        ? JsonSerializer.Deserialize<Identification>(id, LogStore.JsonOptions)
+                        : null,
+                    RawIdentification = r.TextOrNull(6) is { } hex ? Convert.FromHexString(hex) : null,
+                    FaultsStatus = Enum.Parse<ResultStatus>(r.GetString(7)),
+                    FaultsProblem = r.TextOrNull(8),
+                    Faults = r.GetInt64(9) != 0 ? [.. faults[address]] : null,
+                    InfoStatus = Enum.Parse<ResultStatus>(r.GetString(10)),
+                    Info = r.TextOrNull(11) is { } info
+                        ? [.. JsonSerializer.Deserialize<int[][]>(info, LogStore.JsonOptions)!
+                            .Select(e => new FaultEntry((ushort)e[0], new FaultStatus((byte)e[1])))]
+                        : null,
+                };
+            },
+            ("$scan", scanId));
+    }
+
+    private static string Json<T>(T value) => JsonSerializer.Serialize(value, LogStore.JsonOptions);
+
+    private static string? Hex(byte[]? data) => data is null ? null : Convert.ToHexString(data);
+}

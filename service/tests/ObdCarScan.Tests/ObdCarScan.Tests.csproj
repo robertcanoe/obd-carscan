@@ -13,6 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Diagnostics/ObdCarScan.Diagnostics.csproj" />
     <ProjectReference Include="../../src/Engine/ObdCarScan.Engine.csproj" />
+    <ProjectReference Include="../../src/Service/ObdCarScan.Service.csproj" />
     <ProjectReference Include="../../tools/CableSimulator/ObdCarScan.CableSimulator.csproj" />
   </ItemGroup>
   <ItemGroup>

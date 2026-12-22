@@ -1,0 +1,195 @@
+using System.Diagnostics;
+using System.Net;
+using Microsoft.Extensions.FileProviders;
+using ObdCarScan.CableSimulator;
+using ObdCarScan.Diagnostics.Policy;
+using ObdCarScan.Service.Api;
+using ObdCarScan.Service.Ports;
+using ObdCarScan.Service.Profiles;
+using ObdCarScan.Service.Realtime;
+using ObdCarScan.Service.Scans;
+using ObdCarScan.Service.Security;
+using ObdCarScan.Service.Session;
+using ObdCarScan.Service.Storage;
+using ObdCarScan.Service.Telemetry;
+using ObdCarScan.Service.Worker;
+
+namespace ObdCarScan.Service;
+
+/// <summary>Monta el servicio. Las pruebas lo arrancan igual que el programa, con un cable simulado.</summary>
+public static class ServiceHost
+{
+    /// <param name="documentGeneration">
+    /// Al generar OpenAPI al compilar no se toca el disco ni el cable.
+    /// </param>
+    public static WebApplication Create(
+        ServiceOptions options, ICableFactory? cable = null, string[]? args = null, bool documentGeneration = false)
+    {
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = args ?? [] });
+        builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
+        // Solo en el propio equipo (127.0.0.1); las variables de entorno de URL no lo cambian.
+        builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, options.Port));
+        builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(2));
+        builder.Services.ConfigureHttpJsonOptions(o => ApiJson.Configure(o.SerializerOptions));
+        builder.Services.AddOpenApi();
+
+        var services = builder.Services;
+        services.AddSingleton(options);
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(new SessionKey(options.FixedKey));
+        services.AddSingleton(new Database(options.Database));
+        services.AddSingleton<LogStore>();
+        services.AddSingleton<SettingsStore>();
+        services.AddSingleton<ScanStore>();
+        services.AddSingleton<ProfileManager>();
+        services.AddSingleton(OperationPolicy.Default());
+        services.AddSingleton(sp => cable ?? CreateCableFactory(sp));
+        services.AddSingleton<IPortScanner>(_ => OperatingSystem.IsWindows() ? new WindowsPortScanner() : new LinuxPortScanner());
+        services.AddSingleton<DiagnosisWorker>();
+        services.AddSingleton<DiagnosisSession>();
+        services.AddSingleton<ClientHub>();
+        services.AddSingleton<ScanService>();
+        services.AddSingleton<TelemetryService>();
+        services.AddSingleton<AppState>();
+
+        var app = builder.Build();
+        // Primero: la comprobación de seguridad necesita saber si la petición es un WebSocket.
+        app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(10) });
+        app.UseLocalSecurity(app.Services.GetRequiredService<SessionKey>(), options);
+        app.MapApi();
+        MapSocket(app);
+        MapInterface(app);
+        if (!documentGeneration)
+        {
+            Wire(app);
+        }
+
+        return app;
+    }
+
+    /// <summary>La dirección con la que abrir la interfaz: la clave va en el fragmento, que no se envía.</summary>
+    public static string InterfaceUrl(WebApplication app) =>
+        $"{app.Urls.First().TrimEnd('/')}/#k={app.Services.GetRequiredService<SessionKey>().Value}";
+
+    private static ICableFactory CreateCableFactory(IServiceProvider services)
+    {
+        if (!services.GetRequiredService<ServiceOptions>().Simulate)
+        {
+            return new SerialCableFactory();
+        }
+
+        var profile = services.GetRequiredService<ProfileManager>();
+        return new SimulatorCableFactory(new SimulatedCable(
+            SimulatedCar.CreateDemo(sgbd => profile.Store?.Variant(sgbd))));
+    }
+
+    /// <summary>Base de datos, perfil, avisos entre piezas, y arranque y parada ordenados.</summary>
+    private static void Wire(WebApplication app)
+    {
+        var services = app.Services;
+        services.GetRequiredService<Database>().Initialize();
+        var profile = services.GetRequiredService<ProfileManager>();
+        var session = services.GetRequiredService<DiagnosisSession>();
+        var worker = services.GetRequiredService<DiagnosisWorker>();
+        var hub = services.GetRequiredService<ClientHub>();
+        var scans = services.GetRequiredService<ScanService>();
+        var telemetry = services.GetRequiredService<TelemetryService>();
+        var log = services.GetRequiredService<LogStore>();
+        var options = services.GetRequiredService<ServiceOptions>();
+
+        profile.Load();
+        session.HasClients = () => hub.HasClients;
+        session.Changed += snapshot => hub.Publish("session", snapshot);
+        var hadProfile = profile.Store is not null;
+        profile.Changed += status =>
+        {
+            hub.Publish("profile", status);
+            // Con un perfil nuevo se vuelven a identificar los módulos para reconocer sus variantes.
+            if (status.Available && !hadProfile)
+            {
+                _ = worker.Run("rediscover", JobPriority.Read, () =>
+                {
+                    session.Rediscover();
+                    return true;
+                });
+            }
+
+            hadProfile = status.Available;
+        };
+        hub.LastClientLeft += () =>
+        {
+            scans.Cancel();
+            telemetry.ClientsGone();
+        };
+
+        var lifetime = app.Lifetime;
+        lifetime.ApplicationStarted.Register(() =>
+        {
+            worker.Start();
+            log.Audit("servicio iniciado", new { version = AppInfo.Version, simulador = options.Simulate });
+            if (options.Simulate)
+            {
+                _ = worker.Run("connect", JobPriority.Read, () =>
+                {
+                    session.Connect(null);
+                    return true;
+                });
+            }
+        });
+        lifetime.ApplicationStopping.Register(() =>
+        {
+            hub.Dispose();
+            worker.Stop(TimeSpan.FromSeconds(3));
+            session.Dispose();
+            log.Audit("servicio detenido", new { });
+        });
+    }
+
+    private static void MapSocket(WebApplication app) =>
+        app.Map("/ws", async (HttpContext context, ClientHub hub, AppState state, IHostApplicationLifetime lifetime) =>
+        {
+            if (!context.WebSockets.IsWebSocketRequest)
+            {
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
+
+            using var socket = await context.WebSockets.AcceptWebSocketAsync(LocalSecurity.Protocol);
+            using var stopping = CancellationTokenSource.CreateLinkedTokenSource(
+                context.RequestAborted, lifetime.ApplicationStopping);
+            await hub.Serve(socket, (clientId, controller) => new { clientId, controller, state = state.Current() },
+                stopping.Token);
+        }).ExcludeFromDescription();
+
+    /// <summary>La interfaz compilada, desde <c>wwwroot</c> junto al programa.</summary>
+    private static void MapInterface(WebApplication app)
+    {
+        var root = Path.Combine(AppContext.BaseDirectory, "wwwroot");
+        if (!Directory.Exists(root))
+        {
+            app.MapGet("/", () => Results.Text(
+                    "La interfaz no está compilada. Ejecuta «npm run build» en frontend/ y vuelve a compilar el servicio.",
+                    "text/plain; charset=utf-8"))
+                .ExcludeFromDescription();
+            return;
+        }
+
+        var files = new PhysicalFileProvider(root);
+        app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
+        app.UseStaticFiles(new StaticFileOptions { FileProvider = files });
+    }
+
+    /// <summary>Abre el navegador; si no se puede, la dirección ya está impresa.</summary>
+    public static void OpenBrowser(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException
+                                  or PlatformNotSupportedException or FileNotFoundException)
+        {
+            Console.WriteLine($"No se pudo abrir el navegador ({e.Message}). Abre la dirección a mano.");
+        }
+    }
+}
