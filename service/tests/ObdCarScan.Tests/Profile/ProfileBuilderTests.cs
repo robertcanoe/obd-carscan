@@ -47,6 +47,36 @@ public sealed class ProfileBuilderTests
     }
 
     [Fact]
+    public void KnowsWhichServicesEachVariantDocuments()
+    {
+        var dde = DemoProfile.Variant("d71n47c0");
+        Assert.True(dde.Documents(DocumentedServices.FaultDetail | DocumentedServices.InfoMemory
+            | DocumentedServices.ServiceIntervals | DocumentedServices.ClearAllFaults));
+
+        // La DSC no describe memoria de información; el FRM y la ayuda al aparcamiento no describen «borrar todas».
+        Assert.False(DemoProfile.Variant("dsc_87").Documents(DocumentedServices.InfoMemory));
+        Assert.False(DemoProfile.Variant("frm_87").Documents(DocumentedServices.ClearAllFaults));
+        Assert.Equal(DocumentedServices.FaultDetail, DemoProfile.Variant("pdc_87").Services);
+    }
+
+    [Fact]
+    public void CopiesTheSpecificCauseOfEachFault()
+    {
+        var dde = DemoProfile.Variant("d71n47c0");
+
+        Assert.Equal(0x1006, dde.FaultTypes[(0x4165, 1)]);
+        Assert.Equal("Prueba: filtro obstruido", dde.TypeTexts[0x1006]);
+        // La base de origen escribe algunos signos como entidades HTML.
+        Assert.Equal("Prueba: presión > consigna", dde.TypeTexts[0x1004]);
+        Assert.DoesNotContain(dde.FaultTypes, t => t.Value == 0);
+        Assert.Equal("00021111", dde.ExtendedGroups);
+        Assert.Equal(4, dde.ExtendedTypes.Count);
+        // «ja» dice que el byte llega, pero no cómo se reparte: no se interpreta.
+        Assert.True(DemoProfile.Variant("jbbf87").Layout!.Extended);
+        Assert.Null(DemoProfile.Variant("jbbf87").ExtendedGroups);
+    }
+
+    [Fact]
     public void FingerprintChangesWithTheTables()
     {
         var directory = Directory.CreateTempSubdirectory("obd-carscan-test-").FullName;
@@ -65,6 +95,22 @@ public sealed class ProfileBuilderTests
         Assert.Equal(1, result.ImmatureVariants);
         Assert.Equal(DemoProfile.Variant("d71n47c0").Fingerprint, store.Variant("d71n47c0")!.Fingerprint);
         Assert.NotEqual(DemoProfile.Variant("d71n47c0").Fingerprint, store.Variant("nueva")!.Fingerprint);
+    }
+
+    [Fact]
+    public void FingerprintChangesWithTheDocumentedServices()
+    {
+        var directory = Directory.CreateTempSubdirectory("obd-carscan-test-").FullName;
+        var target = Path.Combine(directory, "perfil.sqlite");
+        var source = Path.Combine(directory, "origen.sqlite");
+        var modified = DemoProfile.Source();
+        modified.Services("pdc_87", clear: true);
+        modified.Write(source);
+        ProfileBuilder.Build(source, target, "abc");
+        var store = ProfileStore.TryOpen(target, out _)!;
+
+        Assert.NotEqual(DemoProfile.Variant("pdc_87").Fingerprint, store.Variant("pdc_87")!.Fingerprint);
+        Assert.Equal(DemoProfile.Variant("rad2").Fingerprint, store.Variant("rad2")!.Fingerprint);
     }
 
     [Fact]

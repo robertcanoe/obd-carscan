@@ -25,7 +25,6 @@ public sealed class FaultInterpreterTests
         var before = _interpreter.Describe(module, fault, engineCodesValidated: false);
         Assert.True(before.Withheld);
         Assert.Null(before.PCode);
-        Assert.Null(before.Symptom);
 
         var after = _interpreter.Describe(module, fault, engineCodesValidated: true);
         Assert.False(after.Withheld);
@@ -40,6 +39,8 @@ public sealed class FaultInterpreterTests
         var description = _interpreter.Describe(module, fault, engineCodesValidated: false);
 
         Assert.Equal("Prueba: sistema del filtro de partículas", description.Original);
+        Assert.Equal("Prueba: sistema del filtro de partículas: Prueba: regeneración de protección activada", description.Title);
+        Assert.True(description.TitleUntranslated);
         Assert.Equal(3, description.Frequency);
         Assert.Equal(SeverityLevel.High, description.Severity.Level);
         var record = Assert.Single(description.Records);
@@ -73,6 +74,8 @@ public sealed class FaultInterpreterTests
 
         Assert.Null(description.Original);
         Assert.Null(description.Translation);
+        Assert.Null(description.Symptom);
+        Assert.Empty(description.PossibleCauses);
         Assert.Null(description.Knowledge);
         Assert.Null(description.PCode);
         Assert.Empty(description.Records);

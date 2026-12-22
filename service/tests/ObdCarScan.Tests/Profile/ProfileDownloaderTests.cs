@@ -7,17 +7,42 @@ namespace ObdCarScan.Tests.Profile;
 
 public sealed class ProfileDownloaderTests
 {
-    private const string Base = "https://ejemplo.invalid/";
+    private const string Base = "https://ejemplo.invalid/fijada/";
+    private const string Latest = "https://ejemplo.invalid/ultima/";
     private static readonly byte[] Database = "base de datos de prueba"u8.ToArray();
 
     [Fact]
     public async Task VerifiesBothChecksums()
     {
         var archive = Gzip(Database);
-        var (path, sha) = await Download(archive, Sums(archive, Database));
+        var (path, sha) = await Download(archive, Release(archive, Database));
 
         Assert.Equal(Database, await File.ReadAllBytesAsync(path));
         Assert.Equal(Hash(Database), sha);
+    }
+
+    [Fact]
+    public async Task UsesTheLatestOnlyIfTheFixedVersionIsGoneAndItIsTheSame()
+    {
+        var archive = Gzip(Database);
+
+        var (path, _) = await Download(archive, Release(archive, Database), Latest);
+        Assert.Equal(Database, await File.ReadAllBytesAsync(path));
+
+        // Una versión nueva en «la última» no entra sin comprobarla: sus tablas podrían haber cambiado.
+        var newer = Gzip("otra versión"u8.ToArray());
+        var error = await Assert.ThrowsAsync<InvalidDataException>(
+            () => Download(newer, Release(archive, Database), Latest));
+        Assert.Contains("no coincide", error.Message);
+    }
+
+    [Fact]
+    public void TheProgramCarriesTheChecksumsOfTheVersionItUses()
+    {
+        Assert.Equal(64, ProfileDownloader.Release.ArchiveSha256.Length);
+        Assert.Equal(64, ProfileDownloader.Release.DatabaseSha256.Length);
+        Assert.Contains($"/download/{ProfileDownloader.Release.Version}/", ProfileDownloader.Locations[0],
+            StringComparison.Ordinal);
     }
 
     [Theory]
@@ -26,26 +51,26 @@ public sealed class ProfileDownloaderTests
     public async Task RejectsAnAlteredDownload(bool alterArchive)
     {
         var archive = Gzip(Database);
-        var sums = alterArchive ? Sums([1, 2, 3], Database) : Sums(archive, [1, 2, 3]);
+        var release = alterArchive ? Release([1, 2, 3], Database) : Release(archive, [1, 2, 3]);
 
-        var error = await Assert.ThrowsAsync<InvalidDataException>(() => Download(archive, sums));
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => Download(archive, release));
 
         Assert.Contains("no coincide", error.Message);
     }
 
-    private static async Task<(string Path, string Sha256)> Download(byte[] archive, string sums)
+    private static async Task<(string Path, string Sha256)> Download(
+        byte[] archive, SourceRelease release, string from = Base)
     {
         using var http = new HttpClient(new Handler(new Dictionary<string, byte[]>
         {
-            [Base + "SHA256SUMS"] = System.Text.Encoding.UTF8.GetBytes(sums),
-            [Base + "bmw.sqlite.gz"] = archive,
+            [from + "bmw.sqlite.gz"] = archive,
         }));
         var directory = Directory.CreateTempSubdirectory("obd-carscan-test-").FullName;
-        return await ProfileDownloader.DownloadAsync(http, directory, baseUrl: Base);
+        return await ProfileDownloader.DownloadAsync(http, directory, locations: [Base, Latest], release: release);
     }
 
-    private static string Sums(byte[] archive, byte[] database) =>
-        $"{Hash(database)}  bmw.sqlite\n{Hash(archive)}  bmw.sqlite.gz\n";
+    private static SourceRelease Release(byte[] archive, byte[] database) =>
+        new("prueba", Hash(archive), Hash(database));
 
     private static string Hash(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
 

@@ -113,8 +113,11 @@ public sealed class ProfileStore
         string? comment;
         bool immature;
         string fingerprint;
+        DocumentedServices services;
+        string? extendedGroups;
         using (var reader = Query(connection,
-            "SELECT ecu_name, revision, comment, immature, fingerprint FROM variant WHERE sgbd = $p0", sgbd))
+            "SELECT ecu_name, revision, comment, immature, fingerprint, services, extended_groups FROM variant " +
+            "WHERE sgbd = $p0", sgbd))
         {
             if (!reader.Read())
             {
@@ -126,11 +129,14 @@ public sealed class ProfileStore
             comment = reader.IsDBNull(2) ? null : reader.GetString(2);
             immature = reader.GetInt64(3) != 0;
             fingerprint = reader.GetString(4);
+            services = (DocumentedServices)reader.GetInt32(5);
+            extendedGroups = reader.IsDBNull(6) ? null : reader.GetString(6);
         }
 
         var faultTexts = new Dictionary<ushort, string>();
         var infoTexts = new Dictionary<ushort, string>();
         var symptomTexts = new Dictionary<ushort, string>();
+        var typeTexts = new Dictionary<ushort, string>();
         using (var reader = Query(connection, "SELECT kind, code, text FROM text WHERE sgbd = $p0", sgbd))
         {
             while (reader.Read())
@@ -140,9 +146,29 @@ public sealed class ProfileStore
                     "fault" => faultTexts,
                     "info" => infoTexts,
                     "symptom" => symptomTexts,
+                    "type" => typeTexts,
                     _ => null,
                 };
                 target?.TryAdd((ushort)reader.GetInt64(1), reader.GetString(2));
+            }
+        }
+
+        var faultTypes = new Dictionary<(ushort Code, byte Bit), ushort>();
+        using (var reader = Query(connection, "SELECT code, bit, type FROM fault_type WHERE sgbd = $p0", sgbd))
+        {
+            while (reader.Read())
+            {
+                faultTypes.TryAdd(((ushort)reader.GetInt64(0), (byte)reader.GetInt64(1)), (ushort)reader.GetInt64(2));
+            }
+        }
+
+        var extended = new List<ExtendedType>();
+        using (var reader = Query(connection,
+            "SELECT mask, text FROM extended_type WHERE sgbd = $p0 ORDER BY position", sgbd))
+        {
+            while (reader.Read())
+            {
+                extended.Add(new ExtendedType(reader.GetString(0), reader.GetString(1)));
             }
         }
 
@@ -234,8 +260,13 @@ public sealed class ProfileStore
             FaultTexts = faultTexts,
             InfoTexts = infoTexts,
             SymptomTexts = symptomTexts,
+            TypeTexts = typeTexts,
+            FaultTypes = faultTypes,
+            ExtendedGroups = extendedGroups,
+            ExtendedTypes = extended,
+            Services = services,
             Layout = layout.Count == 0 ? null : new DetailLayout(
-                Symptom: layout.GetValueOrDefault("F_ART_ERW"),
+                Extended: layout.GetValueOrDefault("F_ART_ERW"),
                 PCode: layout.GetValueOrDefault("F_PCODE"),
                 PCode7: layout.GetValueOrDefault("F_PCODE7"),
                 Frequency: layout.GetValueOrDefault("F_HFK"),

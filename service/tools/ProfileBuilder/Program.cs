@@ -49,6 +49,11 @@ try
     {
         Console.WriteLine($"Usando {from}");
         sha = await ProfileDownloader.HashFileAsync(from);
+        if (sha != ProfileDownloader.Release.DatabaseSha256)
+        {
+            Console.WriteLine($"  Aviso: no es la versión {ProfileDownloader.Release.Version} con la que se comprobó el " +
+                "programa. Las traducciones que no cuadren no se usarán y no se podrá borrar averías.");
+        }
     }
 
     var result = ProfileBuilder.Build(from, output, sha, new SynchronousProgress<string>(s => Console.WriteLine($"  {s}")));

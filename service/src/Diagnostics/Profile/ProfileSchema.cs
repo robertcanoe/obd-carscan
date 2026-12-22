@@ -4,17 +4,22 @@ namespace ObdCarScan.Diagnostics.Profile;
 public static class ProfileSchema
 {
     /// <summary>Se incrementa cuando cambia el formato: un perfil antiguo se vuelve a generar.</summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     public const string Sql = """
         CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE variant(
             sgbd TEXT PRIMARY KEY, ecu_name TEXT NOT NULL, revision TEXT, comment TEXT,
-            immature INTEGER NOT NULL, fingerprint TEXT NOT NULL);
+            immature INTEGER NOT NULL, fingerprint TEXT NOT NULL, services INTEGER NOT NULL, extended_groups TEXT);
         CREATE TABLE routing(
             address INTEGER NOT NULL, variant_index INTEGER NOT NULL, family TEXT, sgbd TEXT NOT NULL,
             chassis TEXT NOT NULL, ecu_group TEXT);
+        -- kind: fault, info, symptom (genérico, por los 4 bits bajos del estado) o type (propio de la variante).
         CREATE TABLE text(sgbd TEXT NOT NULL, kind TEXT NOT NULL, code INTEGER NOT NULL, text TEXT NOT NULL);
+        -- Qué texto «type» corresponde a cada bit de síntoma (1, 2, 4 u 8) de cada avería.
+        CREATE TABLE fault_type(sgbd TEXT NOT NULL, code INTEGER NOT NULL, bit INTEGER NOT NULL, type INTEGER NOT NULL);
+        -- Significado del byte de tipo ampliado, por máscara de bits y en el orden de BMW.
+        CREATE TABLE extended_type(sgbd TEXT NOT NULL, position INTEGER NOT NULL, mask TEXT NOT NULL, text TEXT NOT NULL);
         -- uws: identificadores separados por comas; -1 marca una referencia que no se puede decodificar.
         CREATE TABLE env_list(sgbd TEXT NOT NULL, code INTEGER, uws TEXT NOT NULL);
         CREATE TABLE env_def(
@@ -30,6 +35,8 @@ public static class ProfileSchema
         CREATE TABLE pcode(code INTEGER PRIMARY KEY, string TEXT NOT NULL, text TEXT NOT NULL);
         CREATE INDEX ix_routing ON routing(address, variant_index);
         CREATE INDEX ix_text ON text(sgbd);
+        CREATE INDEX ix_fault_type ON fault_type(sgbd);
+        CREATE INDEX ix_extended ON extended_type(sgbd);
         CREATE INDEX ix_env_list ON env_list(sgbd);
         CREATE INDEX ix_env_def ON env_def(sgbd);
         CREATE INDEX ix_detail ON detail_layout(sgbd);

@@ -18,7 +18,11 @@ public sealed class Translations
         Dictionary<string, string[]> Faults,
         Dictionary<string, string[]> Symptoms,
         Dictionary<string, string[]> Environment,
-        Dictionary<string, string[]>? Parameters = null);
+        Dictionary<string, string[]>? Parameters = null,
+        Dictionary<string, string[]>? Types = null,
+        Dictionary<string, string[]>? Extended = null,
+        Dictionary<string, string[]>? Values = null,
+        Dictionary<string, string[]>? Info = null);
 
     private static readonly Lazy<Translations> EmbeddedInstance =
         new(() => new Translations(EmbeddedData.Load<File>("i18n/")));
@@ -41,6 +45,20 @@ public sealed class Translations
     public Translation? Environment(string sgbd, ushort id, string? german) =>
         Find(sgbd, f => f.Environment, id.ToString("X4", CultureInfo.InvariantCulture), german);
 
+    /// <summary>Causa concreta de una avería (número de <c>FARTTEXTEINDIVIDUELL</c>).</summary>
+    public Translation? Type(string sgbd, ushort type, string? german) =>
+        Find(sgbd, f => f.Types, type.ToString("X4", CultureInfo.InvariantCulture), german);
+
+    /// <summary>Significado del byte de tipo ampliado, por su máscara de bits.</summary>
+    public Translation? Extended(string sgbd, string mask, string? german) => Find(sgbd, f => f.Extended, mask, german);
+
+    /// <summary>Valor de una lista de un dato ambiental.</summary>
+    public Translation? Value(string sgbd, string list, long value, string? german) =>
+        Find(sgbd, f => f.Values, $"{list.ToUpperInvariant()}:{value.ToString("X2", CultureInfo.InvariantCulture)}", german);
+
+    public Translation? Info(string sgbd, ushort code, string? german) =>
+        Find(sgbd, f => f.Info, code.ToString("X4", CultureInfo.InvariantCulture), german);
+
     /// <summary>Nombre en español de un parámetro en vivo.</summary>
     public Translation? Parameter(string sgbd, string name, string? german) => Find(sgbd, f => f.Parameters, name, german);
 
@@ -61,3 +79,10 @@ public sealed class Translations
 
 /// <param name="Review">Quién la ha revisado: <c>automatic</c> si nadie.</param>
 public sealed record Translation(string Text, string Review);
+
+/// <summary>Un texto de BMW con su traducción propia, si la hay.</summary>
+public sealed record BmwText(string Original, Translation? Translation)
+{
+    /// <summary>Lo que se enseña: en español si hay traducción.</summary>
+    public string Text => Translation?.Text ?? Original;
+}

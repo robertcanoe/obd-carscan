@@ -31,7 +31,11 @@ public sealed record FaultHistoryEntry(long ScanId, DateTimeOffset At, bool Read
 
 public sealed class ScanStore(Database database, TimeProvider time)
 {
-    private sealed record StoredDetail(byte? Symptom, ushort? PCode, int? Frequency, int? Counter, List<FaultRecord> Records);
+    /// <param name="Symptom">
+    /// Cómo se llamaba <paramref name="Extended"/> hasta el esquema 3: solo se lee de escaneos antiguos.
+    /// </param>
+    private sealed record StoredDetail(
+        byte? Extended, ushort? PCode, int? Frequency, int? Counter, List<FaultRecord> Records, byte? Symptom = null);
 
     /// <summary>
     /// El coche al que pertenece un bastidor. Sin bastidor se usa el último visto; uno sin bastidor
@@ -86,7 +90,8 @@ public sealed class ScanStore(Database database, TimeProvider time)
         SELECT s.id, s.started_at, s.finished_at, s.complete, s.problem,
             (SELECT COUNT(*) FROM scan_module m WHERE m.scan_id = s.id AND m.status = 'Ok'),
             (SELECT COUNT(*) FROM fault f WHERE f.scan_id = s.id),
-            (SELECT COUNT(*) FROM scan_module m WHERE m.scan_id = s.id AND (m.status <> 'Ok' OR m.faults_read = 0)),
+            (SELECT COUNT(*) FROM scan_module m WHERE m.scan_id = s.id AND m.status <> 'NotInstalled'
+                AND (m.status <> 'Ok' OR m.faults_read = 0)),
             s.odometer_km, s.scope
         FROM scan s ORDER BY s.id DESC LIMIT $limit
         """,
@@ -240,7 +245,7 @@ public sealed class ScanStore(Database database, TimeProvider time)
         {
             var detail = fault.Detail is null
                 ? null
-                : Json(new StoredDetail(fault.Detail.Symptom, fault.Detail.PCode, fault.Detail.Frequency,
+                : Json(new StoredDetail(fault.Detail.Extended, fault.Detail.PCode, fault.Detail.Frequency,
                     fault.Detail.Counter, [.. fault.Detail.Records]));
             c.Execute(
                 """
@@ -296,7 +301,8 @@ public sealed class ScanStore(Database database, TimeProvider time)
                 {
                     DetailStatus = Enum.Parse<ResultStatus>(r.GetString(3)),
                     DetailProblem = r.TextOrNull(4),
-                    Detail = detail is null ? null : new FaultDetail(code, new FaultStatus(status), detail.Symptom,
+                    Detail = detail is null ? null : new FaultDetail(code, new FaultStatus(status),
+                        detail.Extended ?? detail.Symptom,
                         detail.PCode, detail.Frequency, detail.Counter, detail.Records),
                     RawDetail = r.TextOrNull(6) is { } hex ? Convert.FromHexString(hex) : null,
                 });

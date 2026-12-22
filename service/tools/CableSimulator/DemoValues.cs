@@ -83,7 +83,7 @@ internal static class DemoValues
         }
 
         var answer = new List<byte> { 0x57, 0x01, (byte)(fault.Code >> 8), (byte)fault.Code, fault.Status };
-        if (layout.Symptom)
+        if (layout.Extended)
         {
             answer.Add(0x00);
         }

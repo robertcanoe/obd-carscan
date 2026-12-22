@@ -2458,6 +2458,11 @@ export interface components {
             audit: components["schemas"]["AuditEntry"][];
             telegrams: components["schemas"]["ExportedTelegram"][];
         };
+        BmwText: {
+            original: string;
+            translation: null | components["schemas"]["Translation"];
+            text?: null | string;
+        };
         CatalogEntry: {
             name: string;
             /** Format: int32 */
@@ -2514,10 +2519,11 @@ export interface components {
         EnvironmentReading: {
             name: string;
             original: string;
+            translated: boolean;
             unit: null | string;
             /** Format: double */
             value: null | number;
-            text: null | string;
+            text: null | components["schemas"]["BmwText"];
             /** Format: int64 */
             raw: number;
         };
@@ -2589,9 +2595,13 @@ export interface components {
             codeHex: string;
             status: components["schemas"]["FaultStatusView"];
             severity: components["schemas"]["Severity"];
+            title: string;
+            titleUntranslated: boolean;
             original: null | string;
             translation: null | components["schemas"]["Translation"];
-            symptom: null | components["schemas"]["Translation"];
+            symptom: null | components["schemas"]["SymptomReading"];
+            possibleCauses: components["schemas"]["SymptomReading"][];
+            extended: components["schemas"]["BmwText"][];
             pCode: null | components["schemas"]["PCodeInfo"];
             withheld: boolean;
             /** Format: int32 */
@@ -2662,7 +2672,7 @@ export interface components {
             code: number;
             codeHex: string;
             status: components["schemas"]["FaultStatusView"];
-            original: null | string;
+            text: null | components["schemas"]["BmwText"];
         };
         /** @enum {unknown} */
         IntervalUnit: "unknown" | "distance" | "time";
@@ -3031,7 +3041,7 @@ export interface components {
             previousCopy: string;
         };
         /** @enum {unknown} */
-        ResultStatus: "ok" | "rejected" | "no_response" | "comm_error" | "not_installed";
+        ResultStatus: "ok" | "rejected" | "no_response" | "comm_error" | "not_installed" | "not_requested";
         ScanRequest: {
             modules: null | string[];
         };
@@ -3146,6 +3156,12 @@ export interface components {
         };
         SimulatorState: {
             engineRunning: boolean;
+        };
+        SymptomReading: {
+            original: string;
+            translation: null | components["schemas"]["Translation"];
+            specific: boolean;
+            text?: null | string;
         };
         TelemetryRequest: {
             parameters: string[];

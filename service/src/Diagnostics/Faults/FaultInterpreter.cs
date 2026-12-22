@@ -7,70 +7,124 @@ namespace ObdCarScan.Diagnostics.Faults;
 public sealed record PCodeInfo(string Code, string? Text);
 
 /// <param name="Name">En español si hay traducción; si no, el original.</param>
+/// <param name="Translated">False si el nombre se queda en alemán.</param>
 /// <param name="Text">Valor enumerado, cuando lo es.</param>
-public sealed record EnvironmentReading(string Name, string Original, string? Unit, double? Value, string? Text, long Raw);
+public sealed record EnvironmentReading(
+    string Name, string Original, bool Translated, string? Unit, double? Value, BmwText? Text, long Raw);
 
 public sealed record FaultReading(int MileageKm, IReadOnlyList<EnvironmentReading> Values);
 
+/// <summary>Qué detecta la centralita, según las tablas de BMW.</summary>
+/// <param name="Specific">Causa concreta de esta avería; si no, síntoma genérico.</param>
+public sealed record SymptomReading(string Original, Translation? Translation, bool Specific)
+{
+    public string Text => Translation?.Text ?? Original;
+}
+
 /// <summary>Todo lo que se puede decir de una avería. Lo que no se sabe queda en null: la interfaz dice «no disponible».</summary>
+/// <param name="Symptom">Lo que señala el estado, o null si no señala nada descrito.</param>
+/// <param name="PossibleCauses">Las causas que BMW asocia al código cuando el estado no señala una.</param>
+/// <param name="Extended">Lo que añade el byte de tipo ampliado.</param>
+/// <param name="Withheld">Hay código P de la DDE, pero no se muestra hasta contrastarlo en el coche.</param>
 public sealed record FaultDescription(
     string? Original,
     Translation? Translation,
     Severity Severity,
     int? Frequency,
     int? Counter,
-    Translation? Symptom,
+    SymptomReading? Symptom,
+    IReadOnlyList<SymptomReading> PossibleCauses,
+    IReadOnlyList<BmwText> Extended,
     PCodeInfo? PCode,
     bool Withheld,
     IReadOnlyList<FaultReading> Records,
-    KnowledgeCard? Knowledge);
+    KnowledgeCard? Knowledge)
+{
+    /// <summary>
+    /// La avería en una línea: el sitio y, si se conoce, la causa concreta. Sin ella, códigos distintos se llamarían
+    /// igual (17 de la DDE son «Sistema del filtro de partículas»).
+    /// </summary>
+    public string Title
+    {
+        get
+        {
+            var place = Translation?.Text ?? Original ?? "Código sin texto";
+            return Symptom is { Specific: true } cause ? $"{place}: {Inline(cause)}" : place;
+        }
+    }
+
+    /// <summary>Alguna parte de <see cref="Title"/> se queda en alemán.</summary>
+    public bool TitleUntranslated => Original is not null
+        && (Translation is null || Symptom is { Specific: true, Translation: null });
+
+    /// <summary>En minúscula tras los dos puntos, salvo siglas y textos en alemán.</summary>
+    private static string Inline(SymptomReading cause)
+    {
+        var text = cause.Text;
+        return cause.Translation is null || text.Length < 2 || !char.IsLower(text[1])
+            ? text
+            : char.ToLowerInvariant(text[0]) + text[1..];
+    }
+}
 
 /// <summary>Une el detalle leído con el perfil, las traducciones y las fichas.</summary>
 public sealed class FaultInterpreter(ProfileStore? profile, Translations translations, KnowledgeBase knowledge)
 {
     /// <param name="module">Módulo del que salió la avería; fija la variante con la que se interpreta.</param>
-    /// <param name="engineCodesValidated">Si el hito 2 confirmó los códigos P y los síntomas de la DDE.</param>
+    /// <param name="engineCodesValidated">Si en el coche se contrastaron los códigos P de la DDE.</param>
     public FaultDescription Describe(ModuleScan module, ScannedFault fault, bool engineCodesValidated)
     {
         var status = new FaultStatus(fault.Status);
         // Una variante inmadura o desconocida se muestra en bruto (T-111).
-        var sgbd = module.Immature ? null : module.Sgbd;
-        var variant = sgbd is null ? null : profile?.Variant(sgbd);
-        var detail = variant is null ? null : fault.Detail;
-
-        var original = variant?.FaultTexts.GetValueOrDefault(fault.Code);
-        var withheld = module.Address == KwpRequests.EngineAddress && !engineCodesValidated;
-
-        Translation? symptom = null;
-        PCodeInfo? pcode = null;
-        if (!withheld && variant is not null)
+        var variant = module.Immature || module.Sgbd is null ? null : profile?.Variant(module.Sgbd);
+        if (variant is null)
         {
-            if (detail?.Symptom is { } code && variant.SymptomTexts.GetValueOrDefault(code) is { } german)
-            {
-                symptom = translations.Symptom(variant.Sgbd, code, german) ?? new Translation(german, "original");
-            }
-
-            if (detail?.PCode is { } number and not 0 && profile!.Pcode(number) is { } text)
-            {
-                pcode = new PCodeInfo(text.Code, text.Text);
-            }
+            return new FaultDescription(null, null, SeverityRule.Evaluate(status, null), null, null, null, [], [], null,
+                false, [], null);
         }
 
-        var records = detail?.Records.Select(r => new FaultReading(r.MileageKm,
-            r.Values.Select(v => new EnvironmentReading(
-                translations.Environment(variant!.Sgbd, v.Id, v.SourceName)?.Text ?? v.SourceName,
-                v.SourceName, Units.Display(v.Unit), v.Value, v.Text, v.Raw)).ToList())).ToList() ?? [];
-
+        var detail = fault.Detail;
+        var original = variant.FaultTexts.GetValueOrDefault(fault.Code);
+        var hasPCode = detail?.PCode is > 0;
+        var withheld = hasPCode && module.Address == KwpRequests.EngineAddress && !engineCodesValidated;
+        var symptom = FaultSymptoms.Read(variant, fault.Code, status);
         return new FaultDescription(
             original,
-            sgbd is null ? null : translations.Fault(sgbd, fault.Code, original),
+            translations.Fault(variant.Sgbd, fault.Code, original),
             SeverityRule.Evaluate(status, detail?.Frequency),
             detail?.Frequency,
             detail?.Counter,
-            symptom,
-            pcode,
-            withheld && (fault.Detail?.PCode is > 0 || fault.Detail?.Symptom is not null),
-            records,
-            sgbd is null ? null : knowledge.Find(sgbd, fault.Code));
+            symptom is null ? null : Localize(variant, symptom),
+            symptom is null ? [.. FaultSymptoms.Possible(variant, fault.Code).Select(s => Localize(variant, s))] : [],
+            detail?.Extended is { } extended
+                ? [.. FaultSymptoms.Extended(variant, extended)
+                    .Select(t => new BmwText(t.Text, translations.Extended(variant.Sgbd, t.Mask, t.Text)))]
+                : [],
+            hasPCode && !withheld && profile!.Pcode(detail!.PCode!.Value) is { } pcode
+                ? new PCodeInfo(pcode.Code, pcode.Text)
+                : null,
+            withheld,
+            detail?.Records.Select(r => new FaultReading(r.MileageKm, [.. r.Values.Select(v => Localize(variant, v))]))
+                .ToList() ?? [],
+            knowledge.Find(variant.Sgbd, fault.Code));
+    }
+
+    private SymptomReading Localize(VariantData variant, SymptomEntry entry) => new(
+        entry.Text,
+        entry.Specific
+            ? translations.Type(variant.Sgbd, entry.Key, entry.Text)
+            : translations.Symptom(variant.Sgbd, entry.Key, entry.Text),
+        entry.Specific);
+
+    private EnvironmentReading Localize(VariantData variant, EnvironmentValue value)
+    {
+        var name = translations.Environment(variant.Sgbd, value.Id, value.SourceName)?.Text;
+        var list = variant.Environment.GetValueOrDefault(value.Id)?.ListTable;
+        return new EnvironmentReading(name ?? value.SourceName, value.SourceName, name is not null,
+            Units.Display(value.Unit), value.Value,
+            value.Text is null || list is null
+                ? null
+                : new BmwText(value.Text, translations.Value(variant.Sgbd, list, (long)(value.Value ?? 0), value.Text)),
+            value.Raw);
     }
 }

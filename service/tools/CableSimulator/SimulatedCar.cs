@@ -63,14 +63,14 @@ public sealed class SimulatedCar
         var unknown = new SimulatedEcu(0x92, [0x5A, 0x80]);
 
         cas.Vin = DemoVin;
-        jbe.Faults.Add(new SimulatedFault(0xA6D1, 0x20) { MileageKm = 180_000 });
+        jbe.Faults.Add(new SimulatedFault(0xA6D1, 0x24) { MileageKm = 180_000 });
         dde.Faults.Add(new SimulatedFault(0x4CE0, 0xE1) { MileageKm = 186_400, ReturnsAfterClear = true });
-        dde.Faults.Add(new SimulatedFault(0x4A5E, 0x20) { MileageKm = 171_200 });
-        dde.Faults.Add(new SimulatedFault(0x480A, 0x40) { MileageKm = 186_000 });
-        cas.Faults.Add(new SimulatedFault(0xD904, 0x20) { MileageKm = 150_000 });
+        dde.Faults.Add(new SimulatedFault(0x4A5E, 0x21) { MileageKm = 171_200 });
+        dde.Faults.Add(new SimulatedFault(0x480A, 0x41) { MileageKm = 186_000 });
+        cas.Faults.Add(new SimulatedFault(0xD904, 0x28) { MileageKm = 150_000 });
         cas.InfoMemory.Add((0x9400, 0x20));
-        lights.Faults.Add(new SimulatedFault(0x9CB2, 0x20) { MileageKm = 176_000 });
-        lights.Faults.Add(new SimulatedFault(0x9CCE, 0x20) { MileageKm = 182_400 });
+        lights.Faults.Add(new SimulatedFault(0x9CB2, 0x24) { MileageKm = 176_000 });
+        lights.Faults.Add(new SimulatedFault(0x9CCE, 0x22) { MileageKm = 182_400 });
 
         // Qué es, cuánto queda (×10 km o días), unidad (1 distancia, 2 tiempo), reinicios, %, total en miles de km.
         dde.ServiceIntervals = Intervals((0x01, 1_200, 1, 5, 40, 30), (0x07, 8_976, 1, 0, 49, 180));

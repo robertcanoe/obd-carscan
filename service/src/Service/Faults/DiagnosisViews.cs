@@ -62,16 +62,16 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
             module?.Faults?.Select(f => Fault(interpreter, module, f, History(vehicle!.Id, address, f.Code))).ToList(),
             module?.InfoStatus ?? ResultStatus.Ok,
             module?.Info?.Select(e => new InfoEntryView(e.Code, e.Code.ToString("X4"), FaultStatusView.From(e.Status.Raw),
-                variant?.InfoTexts.GetValueOrDefault(e.Code))).ToList());
+                variant?.InfoTexts.GetValueOrDefault(e.Code) is { } text
+                    ? new BmwText(text, Translations.Embedded.Info(variant.Sgbd, e.Code, text))
+                    : null)).ToList());
     }
 
     /// <summary>Cómo se llama una avería: en español si hay traducción; si no, como la describe la base de datos.</summary>
     public (string Text, bool Original) FaultName(ModuleScan module, ScannedFault fault)
     {
         var description = Interpreter().Describe(module, fault, milestones.EngineCodesValidated);
-        return description.Translation is { } translation
-            ? (translation.Text, false)
-            : description.Original is { } original ? (original, true) : ("Código sin texto", false);
+        return (description.Title, description.TitleUntranslated);
     }
 
     /// <summary>Las averías de la última lectura de cada módulo, las más graves primero.</summary>
@@ -127,7 +127,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
                 var scanned = module.Faults!.First(f => f.Code == fault.Code);
                 var description = interpreter.Describe(module, scanned, milestones.EngineCodesValidated);
                 return new DiffFaultView(fault.Code, fault.Code.ToString("X4"),
-                    description.Translation?.Text ?? description.Original,
+                    description.Title,
                     fault.Before is { } b ? FaultStatusView.From(b) : null,
                     fault.After is { } a ? FaultStatusView.From(a) : null);
             }
@@ -185,9 +185,13 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
             fault.Code.ToString("X4"),
             FaultStatusView.From(fault.Status),
             description.Severity,
+            description.Title,
+            description.TitleUntranslated,
             description.Original,
             description.Translation,
             description.Symptom,
+            description.PossibleCauses,
+            description.Extended,
             description.PCode,
             description.Withheld,
             description.Frequency,

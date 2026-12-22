@@ -121,16 +121,33 @@ public static class HtmlReport
     private static void Fault(StringBuilder html, FaultView fault)
     {
         html.Append("<div class=\"fault\"><table><tr><th style=\"width:110px\">").Append(fault.CodeHex)
-            .Append("</th><td><b>").Append(Encode(fault.Translation?.Text ?? fault.Original ?? "Código sin texto"))
-            .Append("</b>");
+            .Append("</th><td><b>").Append(Encode(fault.Title)).Append("</b>");
         if (fault.Translation is not null && fault.Original is not null)
         {
-            html.Append("<br><span class=\"original\">").Append(Encode(fault.Original)).Append("</span>");
+            var original = fault.Symptom is { Specific: true } specific
+                ? $"{fault.Original}: {specific.Original}"
+                : fault.Original;
+            html.Append("<br><span class=\"original\">").Append(Encode(original)).Append("</span>");
         }
 
         html.Append("</td></tr><tr><th>Estado</th><td>").Append(Presence(fault.Status))
-            .Append(fault.Status.WarningLamp ? " · con testigo" : "").Append(" · gravedad ")
+            .Append(fault.Status.WarningLamp ? " · puede encender un testigo" : "").Append(" · gravedad ")
             .Append(Name(fault.Severity.Level).ToLowerInvariant()).Append("</td></tr>");
+        if (fault.Symptom is { Specific: false } symptom)
+        {
+            Row(html, "Síntoma", symptom.Text);
+        }
+
+        if (fault.PossibleCauses.Count > 0)
+        {
+            Row(html, "Causas que BMW asocia", string.Join("; ", fault.PossibleCauses.Select(c => c.Text)));
+        }
+
+        if (fault.Extended.Count > 0)
+        {
+            Row(html, "Tipo ampliado", string.Join("; ", fault.Extended.Select(e => e.Text)));
+        }
+
         if (fault.PCode is { } pcode)
         {
             html.Append("<tr><th>Código P</th><td>").Append(Encode(pcode.Code)).Append(' ')
@@ -160,8 +177,11 @@ public static class HtmlReport
         html.Append("</table></div>");
     }
 
+    private static void Row(StringBuilder html, string name, string text) =>
+        html.Append("<tr><th>").Append(name).Append("</th><td>").Append(Encode(text)).Append("</td></tr>");
+
     private static string Value(EnvironmentReading reading) =>
-        reading.Text ?? (reading.Value is { } value
+        reading.Text?.Text ?? (reading.Value is { } value
             ? $"{value.ToString("0.###", Spanish)} {reading.Unit}".Trim()
             : $"0x{reading.Raw:X}");
 

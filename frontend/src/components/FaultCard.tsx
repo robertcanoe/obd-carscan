@@ -4,6 +4,7 @@ import { day, km, number, when } from "../lib/format";
 import { Notice, SeverityBadge, Tag } from "./Badges";
 import { Icon } from "./Icon";
 import { presence } from "./status";
+import { Described, UntranslatedTag, Words } from "./Words";
 
 function History({ fault }: { fault: Fault }) {
   if (!fault.history?.length) return null;
@@ -44,10 +45,18 @@ function Records({ fault }: { fault: Fault }) {
             {record.values.map((value, i) => (
               <tr key={i} className="border-t border-line">
                 <th scope="row" className="py-1 pr-3 text-left font-normal" title={value.original}>
-                  {value.name}
+                  {value.translated ? value.name : (
+                    <Described of={{ original: value.original, translation: null }} />
+                  )}
                 </th>
                 <td className="py-1 text-right font-medium">
-                  {value.text ?? (value.value === null ? `0x${value.raw.toString(16).toUpperCase()}` : number(value.value))}{" "}
+                  {value.text ? (
+                    <Described of={value.text} />
+                  ) : value.value === null ? (
+                    `0x${value.raw.toString(16).toUpperCase()}`
+                  ) : (
+                    number(value.value)
+                  )}{" "}
                   <span className="text-muted">{value.unit}</span>
                 </td>
               </tr>
@@ -90,13 +99,55 @@ function Knowledge({ fault, live }: { fault: Fault; live: boolean }) {
   );
 }
 
-/** La traducción propia o, si no la hay, el texto original en alemán, marcado como tal. */
+const cause = (fault: Fault) => (fault.symptom?.specific ? fault.symptom : null);
+
+/** El sitio y, si se conoce, la causa concreta; lo que no está traducido se dice. */
 function Title({ fault }: { fault: Fault }) {
-  if (fault.translation) return fault.translation.text;
-  if (!fault.original) return "Código sin texto";
+  if (!fault.titleUntranslated || !fault.original) return fault.title;
+  const specific = cause(fault);
   return (
     <>
-      <span lang="de">{fault.original}</span> <Tag>en alemán, sin traducir</Tag>
+      <Words of={{ original: fault.original, translation: fault.translation }} />
+      {specific && (
+        <>
+          : <Words of={specific} />
+        </>
+      )}{" "}
+      <UntranslatedTag />
+    </>
+  );
+}
+
+/** Lo que las tablas de BMW dicen de este código y de su estado. */
+function Meaning({ fault }: { fault: Fault }) {
+  return (
+    <>
+      {fault.symptom && !fault.symptom.specific && (
+        <p className="text-sm">
+          Síntoma: <Described of={fault.symptom} />
+        </p>
+      )}
+      {fault.possibleCauses.length > 0 && (
+        <div className="text-sm">
+          <p>El estado no dice cuál de estas causas es; BMW asocia al código:</p>
+          <ul className="list-disc pl-5">
+            {fault.possibleCauses.map((possible) => (
+              <li key={possible.original}>
+                <Described of={possible} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {fault.extended.length > 0 && (
+        <ul className="text-sm" aria-label="Tipo ampliado">
+          {fault.extended.map((extra) => (
+            <li key={extra.original}>
+              <Described of={extra} />
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }
@@ -111,6 +162,7 @@ export function FaultCard({ fault, module, engine = false, open = false }: {
 }) {
   const first = fault.records[0];
   const last = fault.records[fault.records.length - 1];
+  const specific = cause(fault);
   return (
     <details className="card group" open={open}>
       <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1">
@@ -122,18 +174,23 @@ export function FaultCard({ fault, module, engine = false, open = false }: {
           <Title fault={fault} />
         </span>
         <SeverityBadge level={fault.severity.level} reason={fault.severity.reason} />
-        <span className="text-sm font-medium uppercase">
-          {presence(fault.status)}
-          {fault.status.warningLamp ? " · con testigo" : ""}
-        </span>
+        <span className="text-sm font-medium uppercase">{presence(fault.status)}</span>
       </summary>
       <div className="mt-3 flex flex-col gap-3 border-t border-line pt-3">
         {fault.original && fault.translation && (
           <p className="text-sm text-muted">
-            Original: <span lang="de">{fault.original}</span>{" "}
+            Original:{" "}
+            <span lang="de">
+              {fault.original}
+              {specific && `: ${specific.original}`}
+            </span>{" "}
             <Tag>{fault.translation.review === "automatic" ? "traducción propia automática" : "traducción revisada"}</Tag>
           </p>
         )}
+        {fault.status.warningLamp && (
+          <p className="text-sm">Es de las averías que pueden encender un testigo del cuadro.</p>
+        )}
+        <Meaning fault={fault} />
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
           <div>
             <dt className="label">Apariciones</dt>
@@ -157,10 +214,9 @@ export function FaultCard({ fault, module, engine = false, open = false }: {
             Equivale a {fault.pCode.code}: <span lang="de">{fault.pCode.text}</span>
           </p>
         )}
-        {fault.symptom && <p className="text-sm">Síntoma: {fault.symptom.text}</p>}
         {fault.withheld && (
           <Notice tone="text-muted">
-            El código P y el síntoma de la DDE no se muestran hasta contrastarlos en el coche (hito 2).
+            El código P de la DDE no se muestra hasta contrastarlo en el coche (hito 2).
           </Notice>
         )}
         {fault.detailProblem && <Notice>{fault.detailProblem}</Notice>}

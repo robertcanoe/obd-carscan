@@ -14,12 +14,12 @@ public sealed record EnvironmentValue(
 /// <summary>Un bloque del detalle: kilometraje y, si la variante los envía, datos ambientales.</summary>
 public sealed record FaultRecord(int MileageKm, IReadOnlyList<EnvironmentValue> Values);
 
-/// <param name="Symptom">Byte de síntoma, sin interpretar.</param>
+/// <param name="Extended">Byte de tipo ampliado (<c>F_ART_ERW</c>), sin interpretar. No es el síntoma.</param>
 /// <param name="PCode">Bytes del código P, sin validar (no se muestran hasta T-210).</param>
 public sealed record FaultDetail(
     ushort Code,
     FaultStatus Status,
-    byte? Symptom,
+    byte? Extended,
     ushort? PCode,
     int? Frequency,
     int? Counter,
@@ -58,13 +58,13 @@ public sealed record FaultDetail(
         var status = new FaultStatus(data[4]);
         var position = 5;
 
-        byte? symptom = null;
+        byte? extended = null;
         ushort? pcode = null;
         int? frequency = null;
         int? counter = null;
-        if (layout.Symptom)
+        if (layout.Extended)
         {
-            symptom = Take(data, ref position, 1)[0];
+            extended = Take(data, ref position, 1)[0];
         }
 
         if (layout.PCode)
@@ -88,7 +88,7 @@ public sealed record FaultDetail(
             ? DecodeBlocks(rest, variant, code)
             : DecodeMileages(rest);
 
-        return new FaultDetail(code, status, symptom, pcode, frequency, counter, records);
+        return new FaultDetail(code, status, extended, pcode, frequency, counter, records);
     }
 
     private static ReadOnlySpan<byte> Take(ReadOnlySpan<byte> data, ref int position, int count)

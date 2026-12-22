@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 
 namespace ObdCarScan.Diagnostics.Profile;
 
@@ -19,6 +20,9 @@ internal static class SourceValues
     public static string? Optional(string? text) =>
         string.IsNullOrWhiteSpace(text) || text is "-" or "--" ? null : text.Trim();
 
+    /// <summary>Un texto para leer: la base de origen trae algunos con entidades HTML (<c>&amp;gt;</c>).</summary>
+    public static string? Text(string? text) => Optional(WebUtility.HtmlDecode(text));
+
     public static double Number(string? text, double fallback)
     {
         var value = Optional(text);
@@ -37,6 +41,7 @@ internal static class SourceValues
     /// <summary>Quita el código que algunos textos repiten al principio (<c>2E3B EWS…</c>).</summary>
     public static string FaultText(string text, long code)
     {
+        text = WebUtility.HtmlDecode(text);
         var prefix = code.ToString("X4", CultureInfo.InvariantCulture) + " ";
         return text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? text[prefix.Length..].Trim() : text.Trim();
     }

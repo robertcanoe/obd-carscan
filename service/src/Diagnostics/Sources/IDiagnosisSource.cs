@@ -13,6 +13,8 @@ public enum ResultStatus
     NoResponse,
     CommError,
     NotInstalled,
+    /// <summary>No se ha pedido: BMW no lo documenta para esa variante, o la variante no se reconoce.</summary>
+    NotRequested,
 }
 
 public sealed record SourceResult<T>(ResultStatus Status, T? Value)

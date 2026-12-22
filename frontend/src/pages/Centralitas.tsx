@@ -6,6 +6,7 @@ import { ModuleTile } from "../components/ModuleTile";
 import { ClearFaults } from "../components/operations/ClearFaults";
 import { ScanControls } from "../components/ScanControls";
 import { moduleAppearance, presence } from "../components/status";
+import { Described } from "../components/Words";
 import { hex, when } from "../lib/format";
 import { href } from "../lib/router";
 import { useResource } from "../state/useResource";
@@ -152,6 +153,11 @@ export function Centralita({ address }: { address: string }) {
         <Faults detail={data} />
         <ClearFaults address={address} hasFaults={(data.faults?.length ?? 0) > 0} />
       </section>
+      {data.infoStatus === "not_requested" && summary.state !== "not_scanned" && (
+        <p className="text-sm text-muted">
+          Sin memoria de información: las tablas de BMW no la describen para esta variante, y no se le ha pedido.
+        </p>
+      )}
       {data.info && data.info.length > 0 && (
         <details className="card">
           <summary className="cursor-pointer font-medium">Memoria de información ({data.info.length})</summary>
@@ -160,7 +166,7 @@ export function Centralita({ address }: { address: string }) {
             {data.info.map((entry) => (
               <li key={entry.code} className="border-t border-line py-1">
                 <span className="font-mono">{entry.codeHex}</span>{" "}
-                {entry.original ? <span lang="de">{entry.original}</span> : "Código sin texto"}
+                {entry.text ? <Described of={entry.text} /> : "Código sin texto"}
                 <span className="text-muted"> · {presence(entry.status)}</span>
               </li>
             ))}

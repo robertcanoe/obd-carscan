@@ -17,16 +17,25 @@ public sealed record FaultStatusView(int Raw, FaultPresence Presence, bool TestN
 /// <param name="Read">False si ese día no se pudo leer la lista: no significa que la avería no estuviera.</param>
 public sealed record FaultHistoryView(long ScanId, DateTimeOffset At, bool Read, FaultStatusView? Status);
 
+/// <param name="Title">El sitio y la causa concreta en una línea.</param>
+/// <param name="TitleUntranslated">Alguna parte del título se queda en alemán.</param>
 /// <param name="Original">Texto de BMW en alemán, o null si la variante no se reconoce.</param>
-/// <param name="Withheld">Hay código P o síntoma de la DDE sin validar y no se muestran.</param>
+/// <param name="Symptom">Qué detecta la centralita según el estado y las tablas de BMW, o null.</param>
+/// <param name="PossibleCauses">Si el estado no señala una causa, las que BMW asocia al código.</param>
+/// <param name="Extended">Lo que añade el byte de tipo ampliado.</param>
+/// <param name="Withheld">Hay código P de la DDE sin contrastar en el coche y no se muestra.</param>
 public sealed record FaultView(
     int Code,
     string CodeHex,
     FaultStatusView Status,
     Severity Severity,
+    string Title,
+    bool TitleUntranslated,
     string? Original,
     Translation? Translation,
-    Translation? Symptom,
+    SymptomReading? Symptom,
+    IReadOnlyList<SymptomReading> PossibleCauses,
+    IReadOnlyList<BmwText> Extended,
     PCodeInfo? PCode,
     bool Withheld,
     int? Frequency,
@@ -71,7 +80,7 @@ public sealed record ModuleSummary(
 /// <param name="LastScan">El último escaneo completo, o null si no se ha hecho ninguno.</param>
 public sealed record InventoryView(ScanSummary? LastScan, IReadOnlyList<ModuleSummary> Modules);
 
-public sealed record InfoEntryView(int Code, string CodeHex, FaultStatusView Status, string? Original);
+public sealed record InfoEntryView(int Code, string CodeHex, FaultStatusView Status, BmwText? Text);
 
 public sealed record ModuleDetailView(
     ModuleSummary Summary,

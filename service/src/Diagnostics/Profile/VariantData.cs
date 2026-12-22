@@ -72,8 +72,11 @@ public sealed record ParameterDefinition(
 }
 
 /// <summary>Campos que envía una variante en el detalle de una avería (<c>FDETAILSTRUKTUR</c>).</summary>
+/// <param name="Extended">
+/// Byte de tipo ampliado (<c>F_ART_ERW</c>). No es el síntoma: el síntoma son los cuatro bits bajos del estado.
+/// </param>
 public sealed record DetailLayout(
-    bool Symptom,
+    bool Extended,
     bool PCode,
     bool PCode7,
     bool Frequency,
@@ -81,6 +84,27 @@ public sealed record DetailLayout(
     bool ExtendedEnvironment);
 
 public sealed record CbsKind(byte Number, string ShortName, string Name);
+
+/// <summary>
+/// Lo que las tablas de BMW documentan para una variante. A una centralita no se le pide lo que no documenta.
+/// </summary>
+[Flags]
+public enum DocumentedServices
+{
+    None = 0,
+    /// <summary>Detalle de una avería (<c>FS_LESEN_DETAIL</c>, servicio 17).</summary>
+    FaultDetail = 1,
+    /// <summary>Memoria de información (<c>IS_LESEN</c>, servicio 22, identificador 2000).</summary>
+    InfoMemory = 2,
+    /// <summary>Intervalos de servicio (<c>CBS_DATEN_LESEN</c>, servicio 22).</summary>
+    ServiceIntervals = 4,
+    /// <summary>Borrar toda la memoria de averías (<c>FS_LOESCHEN</c>, servicio 14 con <c>0xFFFF</c>).</summary>
+    ClearAllFaults = 8,
+}
+
+/// <summary>Un significado del byte de tipo ampliado.</summary>
+/// <param name="Mask">Ocho posiciones, del bit 7 al 0: <c>0</c>, <c>1</c> o <c>x</c> (da igual).</param>
+public sealed record ExtendedType(string Mask, string Text);
 
 /// <summary>Todo lo que el perfil sabe de una variante de centralita.</summary>
 public sealed class VariantData
@@ -103,8 +127,28 @@ public sealed class VariantData
 
     public required IReadOnlyDictionary<ushort, string> InfoTexts { get; init; }
 
-    /// <summary>Textos de síntoma, por código.</summary>
+    /// <summary>Textos de síntoma genéricos, por el valor de los cuatro bits bajos del estado.</summary>
     public IReadOnlyDictionary<ushort, string> SymptomTexts { get; init; } = new Dictionary<ushort, string>();
+
+    /// <summary>
+    /// Causa concreta que BMW da a cada avería según el bit de síntoma (tabla <c>FARTTYP</c>), como número de
+    /// <see cref="TypeTexts"/>. Vacío en las variantes que solo usan los síntomas genéricos.
+    /// </summary>
+    public IReadOnlyDictionary<(ushort Code, byte Bit), ushort> FaultTypes { get; init; } =
+        new Dictionary<(ushort, byte), ushort>();
+
+    /// <summary>Textos de las causas concretas (tabla <c>FARTTEXTEINDIVIDUELL</c>).</summary>
+    public IReadOnlyDictionary<ushort, string> TypeTexts { get; init; } = new Dictionary<ushort, string>();
+
+    /// <summary>Grupos de bits del tipo ampliado (<c>F_ART_ERW</c>): un dígito por bit; 0 es un bit sin uso.</summary>
+    public string? ExtendedGroups { get; init; }
+
+    public IReadOnlyList<ExtendedType> ExtendedTypes { get; init; } = [];
+
+    /// <summary>Servicios documentados por BMW para esta variante.</summary>
+    public required DocumentedServices Services { get; init; }
+
+    public bool Documents(DocumentedServices service) => (Services & service) == service;
 
     public DetailLayout? Layout { get; init; }
 

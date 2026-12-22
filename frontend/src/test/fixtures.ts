@@ -1,5 +1,5 @@
 import type {
-  AppState, Catalog, CatalogEntry, FilterView, Inventory, MaintenanceView, ModuleSummary, PanelSet, ServiceView,
+  AppState, Catalog, CatalogEntry, Fault, FilterView, Inventory, MaintenanceView, ModuleSummary, PanelSet, ServiceView,
   Session, TelemetrySample, VehicleCard,
 } from "../api/types";
 
@@ -63,6 +63,34 @@ export function module(change: Partial<ModuleSummary> = {}): ModuleSummary {
     scanId: 1,
     problem: null,
     lastAnswered: null,
+    ...change,
+  };
+}
+
+/** Una avería del filtro con su causa, como las describe la base de datos. */
+export function fault(change: Partial<Fault> = {}): Fault {
+  return {
+    code: 0x4ce0,
+    codeHex: "4CE0",
+    status: { raw: 0xe1, presence: "active", testNotCompleted: false, warningLamp: true, present: true },
+    severity: { level: "high", reason: "Activa, de las que encienden un testigo" },
+    title: "Filtro de partículas: obstruido",
+    titleUntranslated: false,
+    original: "Ort",
+    translation: { text: "Filtro de partículas", review: "automatic" },
+    symptom: { original: "Art", translation: { text: "Obstruido", review: "automatic" }, specific: true, text: "Obstruido" },
+    possibleCauses: [],
+    extended: [],
+    pCode: null,
+    withheld: false,
+    frequency: null,
+    counter: null,
+    records: [],
+    knowledge: null,
+    detailStatus: "ok",
+    detailProblem: null,
+    rawDetail: null,
+    history: [],
     ...change,
   };
 }

@@ -1877,6 +1877,34 @@
           }
         }
       },
+      "BmwText": {
+        "required": [
+          "original",
+          "translation"
+        ],
+        "type": "object",
+        "properties": {
+          "original": {
+            "type": "string"
+          },
+          "translation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Translation"
+              }
+            ]
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CatalogEntry": {
         "required": [
           "name",
@@ -2104,6 +2132,7 @@
         "required": [
           "name",
           "original",
+          "translated",
           "unit",
           "value",
           "text",
@@ -2116,6 +2145,9 @@
           },
           "original": {
             "type": "string"
+          },
+          "translated": {
+            "type": "boolean"
           },
           "unit": {
             "type": [
@@ -2131,9 +2163,13 @@
             "format": "double"
           },
           "text": {
-            "type": [
-              "null",
-              "string"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BmwText"
+              }
             ]
           },
           "raw": {
@@ -2396,9 +2432,13 @@
           "codeHex",
           "status",
           "severity",
+          "title",
+          "titleUntranslated",
           "original",
           "translation",
           "symptom",
+          "possibleCauses",
+          "extended",
           "pCode",
           "withheld",
           "frequency",
@@ -2425,6 +2465,12 @@
           "severity": {
             "$ref": "#/components/schemas/Severity"
           },
+          "title": {
+            "type": "string"
+          },
+          "titleUntranslated": {
+            "type": "boolean"
+          },
           "original": {
             "type": [
               "null",
@@ -2447,9 +2493,21 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/Translation"
+                "$ref": "#/components/schemas/SymptomReading"
               }
             ]
+          },
+          "possibleCauses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SymptomReading"
+            }
+          },
+          "extended": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BmwText"
+            }
           },
           "pCode": {
             "oneOf": [
@@ -2729,7 +2787,7 @@
           "code",
           "codeHex",
           "status",
-          "original"
+          "text"
         ],
         "type": "object",
         "properties": {
@@ -2743,10 +2801,14 @@
           "status": {
             "$ref": "#/components/schemas/FaultStatusView"
           },
-          "original": {
-            "type": [
-              "null",
-              "string"
+          "text": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BmwText"
+              }
             ]
           }
         }
@@ -4304,7 +4366,8 @@
           "rejected",
           "no_response",
           "comm_error",
-          "not_installed"
+          "not_installed",
+          "not_requested"
         ]
       },
       "ScanRequest": {
@@ -4770,6 +4833,38 @@
         "properties": {
           "engineRunning": {
             "type": "boolean"
+          }
+        }
+      },
+      "SymptomReading": {
+        "required": [
+          "original",
+          "translation",
+          "specific"
+        ],
+        "type": "object",
+        "properties": {
+          "original": {
+            "type": "string"
+          },
+          "translation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Translation"
+              }
+            ]
+          },
+          "specific": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

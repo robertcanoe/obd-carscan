@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import App from "../App";
 import { handle } from "../api/live";
 import type { ModuleDetail, OperationResult, PreparedOperation } from "../api/types";
-import { appState, module, session } from "./fixtures";
+import { appState, fault, module, session } from "./fixtures";
 import { fakeService, type Call } from "./server";
 
 const detail: ModuleDetail = {
@@ -22,12 +22,7 @@ const detail: ModuleDetail = {
 /** La página del módulo con una avería (la tarjeta completa no interesa aquí). */
 const withFault: ModuleDetail = {
   ...detail,
-  faults: [{
-    code: 0x4ce0, codeHex: "4CE0", status: { raw: 0xe1, presence: "active", testNotCompleted: false, warningLamp: true, present: true },
-    severity: { level: "high", reason: "Activa con testigo" }, original: "Filtro", translation: null, symptom: null,
-    pCode: null, withheld: false, frequency: null, counter: null, records: [], knowledge: null, detailStatus: "ok",
-    detailProblem: null, rawDetail: null, history: [],
-  }],
+  faults: [fault()],
 };
 
 const prepared: PreparedOperation = {

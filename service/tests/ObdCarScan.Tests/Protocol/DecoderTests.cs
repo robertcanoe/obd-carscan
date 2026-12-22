@@ -79,6 +79,9 @@ public sealed class DecoderTests
 
         Assert.Equal(255, detail.Frequency);
         Assert.Equal(40, detail.Counter);
+        // El byte que sigue al estado es el tipo ampliado; el síntoma va en el propio estado (61: bit 0).
+        Assert.Equal((byte)0x00, detail.Extended);
+        Assert.Equal((byte)0x01, detail.Status.Symptom);
         var record = Assert.Single(detail.Records);
         Assert.Equal(184_600, record.MileageKm);
         Assert.Equal(38.4, record.Values[0].Value!.Value, 2);

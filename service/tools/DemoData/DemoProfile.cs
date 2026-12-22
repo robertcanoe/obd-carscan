@@ -48,6 +48,8 @@ public static class DemoProfile
         Body(s);
         Chassis(s);
         AnnexExamples(s);
+        Symptoms(s);
+        Services(s);
         s.Table("t_pcod", "PCODETEXTE", ["PCODE", "STRING", "TEXT"],
             ["0x0299", "P0299", "Prueba: presión de sobrealimentación baja"],
             ["0x2002", "P2002", "Prueba: eficiencia del filtro de partículas"]);
@@ -88,18 +90,36 @@ public static class DemoProfile
         s.Fault(dde, 0x4CE0, "Prueba: sistema del filtro de partículas")
             .Fault(dde, 0x4A5E, "4A5E Prueba: bujía de precalentamiento del cilindro 2")
             .Fault(dde, 0x480A, "Prueba: filtro de partículas saturado")
-            .Fault(dde, 0x4521, "Prueba: regulación de la presión de carga");
+            .Fault(dde, 0x4521, "Prueba: regulación de la presión de carga")
+            // Mismo sitio y causas opuestas, como los códigos del filtro en la DDE de verdad.
+            .Fault(dde, 0x4165, "Prueba: filtro de partículas")
+            .Fault(dde, 0x4166, "Prueba: filtro de partículas");
+        s.Table(dde, "FARTTYP", ["ORT", "MAX", "MIN", "SIG", "PLAUS"],
+            ["0x4CE0", "0x1001", "0x0000", "0x0000", "0x0000"], ["0x4A5E", "0x1002", "0x0000", "0x0000", "0x0000"],
+            ["0x480A", "0x1003", "0x0000", "0x0000", "0x0000"], ["0x4521", "0x1004", "0x1005", "0x0000", "0x0000"],
+            ["0x4165", "0x1006", "0x0000", "0x0000", "0x0000"], ["0x4166", "0x1007", "0x0000", "0x0000", "0x0000"],
+            ["0xXYXY", "0x0000", "0x0000", "0x0000", "0x0000"]);
+        s.Table(dde, "FARTTEXTEINDIVIDUELL", ["ARTNR", "ARTTEXT"],
+            ["0x1001", "Prueba: regeneración de protección activada"], ["0x1002", "Prueba: circuito abierto"],
+            ["0x1003", "Prueba: contrapresión alta"], ["0x1004", "Prueba: presión &gt; consigna"],
+            ["0x1005", "Prueba: presión &lt; consigna"], ["0x1006", "Prueba: filtro obstruido"],
+            ["0x1007", "Prueba: filtro ausente"]);
+        s.Table(dde, "FARTTEXTEERWEITERT", ["ARTMASKE", "ARTNR", "ARTTEXT"],
+            ["xxxx0000", "10000", "Prueba: sin entrada en la memoria paralela"],
+            ["xxxx0001", "10001", "Prueba: con entrada en la memoria paralela"],
+            ["xxx0xxxx", "20", "Prueba: no borrada antes"], ["xxx1xxxx", "21", "Prueba: borrada antes con un equipo"]);
         s.Table(dde, "FORTTEXTE", ["ORT", "ORTTEXT", "UW_1", "UW_2", "UW_3"],
             ["0x4CE0", "x", "0x0005", "0x0006", "0x0007"],
             ["0x4A5E", "x", "0x0005", "0x0006", "-"],
             ["0x480A", "x", "-", "-", "-"],
-            ["0x4521", "x", "0x0005", "ZEIT", "-"]);
+            ["0x4521", "x", "0x0005", "ZEIT", "-"],
+            ["0x4165", "x", "-", "-", "-"], ["0x4166", "x", "-", "-", "-"]);
         s.Table(dde, "FUMWELTTEXTE", UwColumns,
             ["0x0005", "Prueba régimen", "rpm", "-", "unsigned int", "-", "1", "2", "0"],
             ["0x0006", "Prueba temperatura", "degC", "-", "unsigned char", "-", "1", "1", "-40"],
             ["0x0007", "Prueba presión de combustible", "bar", "-", "unsigned int", "-", "0.5", "1", "0"]);
         s.Table(dde, "FDETAILSTRUKTUR", ["NAME", "TYP"],
-            ["F_ART_IND", "ja"], ["F_ART_ERW", "ja"], ["F_PCODE", "ja"], ["F_PCODE7", "nein"],
+            ["F_ART_IND", "ja"], ["F_ART_ERW", "00021111"], ["F_PCODE", "ja"], ["F_PCODE7", "nein"],
             ["F_HFK", "ja"], ["F_LZ", "ja"], ["F_UWB_ERW", "ja"]);
         s.Table(dde, "MESSWERTETAB",
             ["ARG", "ID", "DATENTYP", "L/H", "EINHEIT", "MUL", "DIV", "ADD", "INFO"],
@@ -113,6 +133,51 @@ public static class DemoProfile
             ["IUBAT2", "0x012C", "unsigned int", "-", "mV", "0.389105", "1", "0", "Prueba IUBAT2"],
             ["OBD_PID0D_VehV_vSens", "0x000D", "unsigned char", "-", "km/h", "1", "1", "0", "Prueba velocidad"],
             ["IPDIP", "0x0424", "unsigned int", "-", "hPa", "1", "1", "0", "Prueba IPDIP"]);
+    }
+
+    /// <summary>Textos de síntoma inventados, uno por cada valor de los cuatro bits bajos del estado.</summary>
+    private static void Symptoms(MiniSource s)
+    {
+        foreach (var sgbd in s.Variants)
+        {
+            s.Table(sgbd, "FARTTEXTE", ["ARTNR", "ARTTEXT"],
+                ["0x00", "Prueba: sin síntoma"], ["0x01", "Prueba: señal alta"], ["0x02", "Prueba: señal baja"],
+                ["0x04", "Prueba: sin señal"], ["0x08", "Prueba: señal no plausible"]);
+        }
+
+        // Otra variante con causas propias y las columnas en otro orden, como la IHKA de verdad.
+        s.Fault("ihka87", 0x9C48, "Prueba: motor de una trampilla");
+        s.Table("ihka87", "FARTTYP", ["ORT", "PLAUS", "SIG", "MIN", "MAX"],
+            ["0x9C48", "0x001C", "0x000B", "0x000A", "0x0009"]);
+        s.Table("ihka87", "FARTTEXTEINDIVIDUELL", ["ARTNR", "ARTTEXT"],
+            ["0x0009", "Prueba: fallo interno"], ["0x000A", "Prueba: bloqueo"], ["0x000B", "Prueba: no contesta"],
+            ["0x001C", "Prueba: paso erróneo"]);
+    }
+
+    /// <summary>Qué servicios documenta cada variante, según la base de datos de verdad.</summary>
+    private static void Services(MiniSource s)
+    {
+        foreach (var sgbd in new[] { "jbbf87", "jbbf70", "ekpm60_3", "eps_90", "cas", "ulf2_hi", "fzd_87", "frm_70" })
+        {
+            s.Services(sgbd, info: true, clear: true);
+        }
+
+        foreach (var sgbd in new[] { "mrs5", "rad2_gw", "rad2", "frm_87" })
+        {
+            s.Services(sgbd, info: true);
+        }
+
+        foreach (var sgbd in new[] { "dsc_87", "komb87", "ihka87" })
+        {
+            s.Services(sgbd, intervals: true, clear: true);
+        }
+
+        foreach (var sgbd in new[] { "d71n47c0", "d70n47b0", "d71n47a0" })
+        {
+            s.Services(sgbd, info: true, intervals: true, clear: true);
+        }
+
+        s.Services("pdc_87");
     }
 
     /// <summary>Los parámetros del anexo A (nombre, identificador, tipo, unidad y escala).</summary>

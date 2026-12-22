@@ -59,7 +59,7 @@ public sealed class FaultViewTests
 
         var detail = await service.Get("/api/modules/40");
         Assert.Equal("Prueba: entrada informativa",
-            detail.GetProperty("info")[0].GetProperty("original").GetString());
+            detail.GetProperty("info")[0].GetProperty("text").GetProperty("original").GetString());
         Assert.Equal(4, (await service.Get("/api/rules/severity")).GetArrayLength());
     }
 

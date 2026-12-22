@@ -12,6 +12,10 @@ public sealed class MiniSource
     private readonly List<(string Sgbd, string Name, string[] Columns, List<string?[]> Rows)> _tables = [];
     private readonly List<(string Sgbd, string Code, string Text, string Table)> _dtc = [];
     private readonly List<(string Chassis, string Sgbd)> _vehicle = [];
+    private readonly List<(string Sgbd, string Name, string Service, string Description)> _jobs = [];
+    private readonly List<(string Sgbd, string Job, string Comment)> _arguments = [];
+
+    public IReadOnlyList<string> Variants => [.. _variants.Select(v => v.Sgbd)];
 
     public MiniSource Variant(string sgbd, string revision = "1.000", string? name = null)
     {
@@ -47,6 +51,32 @@ public sealed class MiniSource
         return this;
     }
 
+    /// <summary>Los servicios que «documenta» una variante, como los describen los trabajos de la base de origen.</summary>
+    /// <param name="info">Memoria de información.</param>
+    /// <param name="intervals">Intervalos de servicio.</param>
+    /// <param name="clear">Borrado de todas las averías.</param>
+    public MiniSource Services(string sgbd, bool info = false, bool intervals = false, bool clear = false)
+    {
+        _jobs.Add((sgbd, "FS_LESEN_DETAIL", "KWP2000:$17", "prueba"));
+        _jobs.Add((sgbd, "FS_LOESCHEN", "KWP2000:$14", "prueba"));
+        if (info)
+        {
+            _jobs.Add((sgbd, "IS_LESEN", "KWP2000:$22", "prueba $2000"));
+        }
+
+        if (intervals)
+        {
+            _jobs.Add((sgbd, "CBS_DATEN_LESEN", "KWP2000:$22", "prueba"));
+        }
+
+        if (clear)
+        {
+            _arguments.Add((sgbd, "FS_LOESCHEN", "0xFFFF: alle Fehler"));
+        }
+
+        return this;
+    }
+
     private MiniSource Dtc(string sgbd, ushort code, string text, string table)
     {
         _dtc.Add((sgbd, string.Create(CultureInfo.InvariantCulture, $"0x{code:X4}"), text, table));
@@ -65,6 +95,8 @@ public sealed class MiniSource
             CREATE TABLE ecu_variant(sgbd TEXT, ecu_name TEXT, revision TEXT, comment TEXT);
             CREATE TABLE routing(sgbd TEXT, diag_address TEXT, sgbd_index TEXT, chassis TEXT, addr_raw TEXT, ecu_group TEXT);
             CREATE TABLE vehicle_ecu(chassis TEXT, sgbd TEXT);
+            CREATE TABLE job(sgbd TEXT, name TEXT, raw_services TEXT, description TEXT);
+            CREATE TABLE job_arg(sgbd TEXT, job TEXT, comment TEXT);
             """);
         using var transaction = connection.BeginTransaction();
         foreach (var (sgbd, name, revision) in _variants)
@@ -94,6 +126,16 @@ public sealed class MiniSource
         foreach (var (chassis, sgbd) in _vehicle)
         {
             Insert(connection, "vehicle_ecu", chassis, sgbd);
+        }
+
+        foreach (var (sgbd, name, service, description) in _jobs)
+        {
+            Insert(connection, "job", sgbd, name, service, description);
+        }
+
+        foreach (var (sgbd, job, comment) in _arguments)
+        {
+            Insert(connection, "job_arg", sgbd, job, comment);
         }
 
         transaction.Commit();

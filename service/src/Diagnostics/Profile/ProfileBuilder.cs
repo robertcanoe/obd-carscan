@@ -19,7 +19,13 @@ public static partial class ProfileBuilder
 
     /// <summary>Tablas cuyo contenido forma parte de la huella de una variante.</summary>
     private static readonly string[] FingerprintTables =
-        ["FDETAILSTRUKTUR", "FORTTEXTE", "FUMWELTMATRIX", "FUMWELTTEXTE", "MESSWERTETAB"];
+    [
+        "FARTTEXTE", "FARTTEXTEERWEITERT", "FARTTEXTEINDIVIDUELL", "FARTTYP", "FDETAILSTRUKTUR", "FORTTEXTE",
+        "FUMWELTMATRIX", "FUMWELTTEXTE", "MESSWERTETAB",
+    ];
+
+    /// <summary>Columnas de <c>FARTTYP</c> y el bit de síntoma al que corresponden.</summary>
+    private static readonly (string Column, byte Bit)[] SymptomColumns = [("MAX", 1), ("MIN", 2), ("SIG", 4), ("PLAUS", 8)];
 
     [GeneratedRegex("\"E[89][0-9]\"")]
     private static partial Regex E8xE9xChassis();
@@ -61,12 +67,16 @@ public static partial class ProfileBuilder
                 var tables = ReadTables(source, sgbd);
                 faults += CopyTexts(source, target, sgbd);
                 CopySymptoms(target, sgbd, tables);
+                CopyFaultTypes(target, sgbd, tables);
+                CopyExtendedTypes(target, sgbd, tables);
                 CopyEnvironment(source, target, sgbd, tables);
                 CopyDetailLayout(target, sgbd, tables);
                 parameters += CopyParameters(target, sgbd, tables);
                 CopyCbsKinds(target, sgbd, tables);
+                var services = Documented(source, sgbd);
                 Insert(target, "variant", sgbd, variant.Value.EcuName, variant.Value.Revision, variant.Value.Comment,
-                    SourceValues.IsImmatureRevision(variant.Value.Revision) ? 1 : 0, Fingerprint(tables));
+                    SourceValues.IsImmatureRevision(variant.Value.Revision) ? 1 : 0, Fingerprint(tables, services),
+                    (int)services, ExtendedGroups(tables));
                 variants++;
                 if (SourceValues.IsImmatureRevision(variant.Value.Revision))
                 {
@@ -240,11 +250,121 @@ public static partial class ProfileBuilder
         foreach (var row in table.Rows)
         {
             if (SourceValues.TryHex(table.Cell(row, "ARTNR"), out var code) && seen.Add(code)
-                && SourceValues.Optional(table.Cell(row, "ARTTEXT")) is { } text)
+                && SourceValues.Text(table.Cell(row, "ARTTEXT")) is { } text)
             {
                 Insert(target, "text", sgbd, "symptom", code, text);
             }
         }
+    }
+
+    /// <summary>
+    /// La causa concreta de cada avería: <c>FARTTYP</c> da, para cada bit de síntoma, un texto de
+    /// <c>FARTTEXTEINDIVIDUELL</c>. El orden de las columnas cambia de una variante a otra: se buscan por nombre.
+    /// </summary>
+    private static void CopyFaultTypes(SqliteConnection target, string sgbd, Dictionary<string, Table> tables)
+    {
+        if (!tables.TryGetValue("FARTTYP", out var types) || !tables.TryGetValue("FARTTEXTEINDIVIDUELL", out var texts))
+        {
+            return;
+        }
+
+        var known = new HashSet<long>();
+        foreach (var row in texts.Rows)
+        {
+            if (SourceValues.TryHex(texts.Cell(row, "ARTNR") ?? row.ElementAtOrDefault(0), out var type) && known.Add(type)
+                && SourceValues.Text(texts.Cell(row, "ARTTEXT") ?? row.ElementAtOrDefault(1)) is { } text)
+            {
+                Insert(target, "text", sgbd, "type", type, text);
+            }
+        }
+
+        var seen = new HashSet<long>();
+        foreach (var row in types.Rows)
+        {
+            if (!SourceValues.TryHex(types.Cell(row, "ORT"), out var code) || !seen.Add(code))
+            {
+                continue;
+            }
+
+            foreach (var (column, bit) in SymptomColumns)
+            {
+                // El 0 es «sin texto».
+                if (SourceValues.TryHex(types.Cell(row, column), out var type) && type != 0 && known.Contains(type))
+                {
+                    Insert(target, "fault_type", sgbd, code, (int)bit, type);
+                }
+            }
+        }
+    }
+
+    private static void CopyExtendedTypes(SqliteConnection target, string sgbd, Dictionary<string, Table> tables)
+    {
+        if (!tables.TryGetValue("FARTTEXTEERWEITERT", out var table))
+        {
+            return;
+        }
+
+        var position = 0;
+        foreach (var row in table.Rows)
+        {
+            if (table.Cell(row, "ARTMASKE")?.Trim() is { Length: 8 } mask && mask.All(c => c is '0' or '1' or 'x')
+                && SourceValues.Text(table.Cell(row, "ARTTEXT")) is { } text)
+            {
+                Insert(target, "extended_type", sgbd, position++, mask, text);
+            }
+        }
+    }
+
+    /// <summary>El valor de <c>F_ART_ERW</c> cuando reparte los bits en grupos (<c>00021111</c>), o null.</summary>
+    private static string? ExtendedGroups(Dictionary<string, Table> tables)
+    {
+        if (!tables.TryGetValue("FDETAILSTRUKTUR", out var table))
+        {
+            return null;
+        }
+
+        var value = table.Rows.FirstOrDefault(r => r.Length >= 2 && r[0]?.Trim() == "F_ART_ERW")?[1]?.Trim();
+        return value is { Length: 8 } && value.All(char.IsAsciiDigit) ? value : null;
+    }
+
+    /// <summary>Qué servicios describen los trabajos de BMW de esta variante.</summary>
+    private static DocumentedServices Documented(SqliteConnection source, string sgbd)
+    {
+        var services = DocumentedServices.None;
+        using (var reader = Query(source,
+            "SELECT name, raw_services, description FROM job WHERE sgbd = $p0 " +
+            "AND name IN ('FS_LESEN_DETAIL', 'IS_LESEN', 'CBS_DATEN_LESEN', 'FS_LOESCHEN')", sgbd))
+        {
+            while (reader.Read())
+            {
+                services |= (reader.GetString(0), Text(reader, 1)) switch
+                {
+                    ("FS_LESEN_DETAIL", "KWP2000:$17") => DocumentedServices.FaultDetail,
+                    ("IS_LESEN", "KWP2000:$22") when Text(reader, 2)?.Contains("$2000", StringComparison.Ordinal) == true
+                        => DocumentedServices.InfoMemory,
+                    ("CBS_DATEN_LESEN", "KWP2000:$22") => DocumentedServices.ServiceIntervals,
+                    ("FS_LOESCHEN", "KWP2000:$14") when ClearsEverything(source, sgbd) => DocumentedServices.ClearAllFaults,
+                    _ => DocumentedServices.None,
+                };
+            }
+        }
+
+        return services;
+    }
+
+    /// <summary>Si BMW dice que el argumento <c>0xFFFF</c> de <c>FS_LOESCHEN</c> son todas las averías.</summary>
+    private static bool ClearsEverything(SqliteConnection source, string sgbd)
+    {
+        using var reader = Query(source, "SELECT comment FROM job_arg WHERE sgbd = $p0 AND job = 'FS_LOESCHEN'", sgbd);
+        while (reader.Read())
+        {
+            if (Text(reader, 0)?.Contains("0xFFFF: alle Fehler", StringComparison.Ordinal) == true)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static void CopyEnvironment(
@@ -273,7 +393,7 @@ public static partial class ProfileBuilder
 
             var endian = definitions.Cell(row, "L/H")?.Trim();
             Insert(target, "env_def", sgbd, uw,
-                definitions.Cell(row, "UWTEXT")?.Trim() ?? "",
+                SourceValues.Text(definitions.Cell(row, "UWTEXT")) ?? "",
                 SourceValues.Optional(definitions.Cell(row, "UW_EINH")),
                 definitions.Cell(row, "UWTYP")?.Trim() ?? "",
                 string.Equals(endian, "low", StringComparison.OrdinalIgnoreCase) ? 1 : 0,
@@ -296,7 +416,7 @@ public static partial class ProfileBuilder
             foreach (var row in table.Rows)
             {
                 if (row.Length >= 2 && SourceValues.TryHex(row[0], out var value) && values.Add(value)
-                    && SourceValues.Optional(row[1]) is { } text)
+                    && SourceValues.Text(row[1]) is { } text)
                 {
                     Insert(target, "list_entry", sgbd, name, value, text);
                 }
@@ -450,10 +570,11 @@ public static partial class ProfileBuilder
         }
     }
 
-    /// <summary>Huella de las tablas de las que sale la interpretación de una variante.</summary>
-    private static string Fingerprint(Dictionary<string, Table> tables)
+    /// <summary>Huella de las tablas de las que sale la interpretación de una variante y de sus servicios.</summary>
+    private static string Fingerprint(Dictionary<string, Table> tables, DocumentedServices services)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData(Encoding.UTF8.GetBytes($"{(int)services}\n"));
         foreach (var name in FingerprintTables)
         {
             var key = tables.Keys.FirstOrDefault(k => string.Equals(k, name, StringComparison.OrdinalIgnoreCase));

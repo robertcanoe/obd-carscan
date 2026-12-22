@@ -15,8 +15,8 @@ public sealed record Severity(SeverityLevel Level, string Reason);
 public sealed record SeverityRuleLine(SeverityLevel Level, string Description);
 
 /// <summary>
-/// Gravedad de una avería (F-06). Es orientativa y propia: se calcula solo con el estado, el testigo y la
-/// frecuencia que envía la centralita, y la regla se muestra al usuario tal cual.
+/// Gravedad de una avería (F-06). Es orientativa y propia: se calcula solo con el estado, si puede encender un testigo y
+/// la frecuencia que envía la centralita, y la regla se muestra al usuario tal cual.
 /// </summary>
 public static class SeverityRule
 {
@@ -24,11 +24,11 @@ public static class SeverityRule
 
     public static IReadOnlyList<SeverityRuleLine> Explanation { get; } =
     [
-        new(SeverityLevel.High, "Presente y confirmada, con un testigo encendido."),
+        new(SeverityLevel.High, "Presente y confirmada, de las que encienden un testigo."),
         new(SeverityLevel.Medium,
-            $"Con testigo; o presente y confirmada sin testigo; o guardada o pendiente con {FrequentFrom} apariciones o más."),
-        new(SeverityLevel.Low, $"Guardada o pendiente, sin testigo y con menos de {FrequentFrom} apariciones (o sin dato)."),
-        new(SeverityLevel.Info, "Registrada sin haberse producido y sin testigo."),
+            $"De las que encienden un testigo; o presente y confirmada; o guardada o pendiente con {FrequentFrom} apariciones o más."),
+        new(SeverityLevel.Low, $"Guardada o pendiente, de las que no encienden testigo y con menos de {FrequentFrom} apariciones (o sin dato)."),
+        new(SeverityLevel.Info, "Registrada sin haberse producido, de las que no encienden testigo."),
     ];
 
     public static Severity Evaluate(FaultStatus status, int? frequency)
@@ -36,12 +36,12 @@ public static class SeverityRule
         var presence = status.Presence;
         if (presence == FaultPresence.Active && status.WarningLamp)
         {
-            return new Severity(SeverityLevel.High, "Presente y con testigo");
+            return new Severity(SeverityLevel.High, "Presente, y es de las que encienden un testigo");
         }
 
         if (status.WarningLamp)
         {
-            return new Severity(SeverityLevel.Medium, "Con testigo");
+            return new Severity(SeverityLevel.Medium, "Es de las que encienden un testigo");
         }
 
         if (presence == FaultPresence.Active)
