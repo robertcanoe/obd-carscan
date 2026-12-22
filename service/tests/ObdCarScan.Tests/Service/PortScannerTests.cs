@@ -65,6 +65,24 @@ public sealed class PortScannerTests : IDisposable
         Assert.Contains(report.System, a => a.Text.Contains("No hay ningún puerto", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void El_paquete_instala_la_misma_regla_que_se_aconseja()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "packaging/linux/99-kdcan.rules")))
+        {
+            folder = folder.Parent;
+        }
+
+        Assert.NotNull(folder);
+        var linux = Path.Combine(folder.FullName, "packaging/linux");
+        var rules = File.ReadLines(Path.Combine(linux, "99-kdcan.rules"))
+            .Where(line => line.Length > 0 && !line.StartsWith('#'));
+        Assert.Equal(LinuxPortScanner.UdevRule.Trim(), Assert.Single(rules));
+        Assert.Contains("regla=/" + LinuxPortScanner.UdevRulePath, File.ReadAllText(Path.Combine(linux, "instalar.sh")),
+            StringComparison.Ordinal);
+    }
+
     private void Serial(string name, string vendor, string product, string driver, string? latency)
     {
         var usb = Path.Combine(_root, "sys/devices/usb1", name);

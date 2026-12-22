@@ -1,0 +1,3 @@
+# Estos ficheros se usan en Linux: siempre con saltos de línea LF, también en Windows.
+*.sh text eol=lf
+*.rules text eol=lf

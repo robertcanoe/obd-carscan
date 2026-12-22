@@ -6,6 +6,8 @@
     <!-- Los tipos del frontend se generan desde este documento (T-106). -->
     <OpenApiDocumentsDirectory>$(MSBuildThisFileDirectory)../../../frontend/src/api</OpenApiDocumentsDirectory>
     <OpenApiGenerateDocumentsOptions>--file-name openapi</OpenApiGenerateDocumentsOptions>
+    <!-- Un programa de escritorio para una sola persona: no hace falta el recolector de servidor. -->
+    <ServerGarbageCollector>false</ServerGarbageCollector>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />

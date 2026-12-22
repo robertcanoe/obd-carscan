@@ -33,10 +33,22 @@ de lectura se mide y se muestra; con el cable real todavía no se ha medido.
 
 - Un cable K+DCAN **con chip FTDI** (USB `0403:6001`). Un ELM327 **no sirve**: solo ofrece los códigos
   genéricos del motor.
-- Ubuntu (u otro Linux), [.NET SDK 10](https://dotnet.microsoft.com/download) y Node.js 22 con pnpm
-  para compilar.
+- Ubuntu (u otro Linux). Con el paquete no hace falta instalar .NET ni Node.
 
-## Arranque
+## Instalación
+
+Cada ejecución del CI deja un paquete listo en la pestaña
+[Actions](https://github.com/robertcanoe/obd-carscan/actions) (artefacto `obd-carscan-linux-x64`, durante
+30 días; GitHub lo entrega dentro de un `.zip`). Descomprímelo dos veces y ejecuta `./instalar.sh`: copia
+el programa a tu carpeta, crea el acceso en el menú y prepara el cable (regla de udev y grupo `dialout`).
+
+Para generarlo tú, con [.NET SDK 10](https://dotnet.microsoft.com/download), Node.js 22 y pnpm:
+
+```bash
+python3 scripts/package.py linux-x64 --smoke   # deja el .tar.gz en artifacts/
+```
+
+## Desde el código
 
 ```bash
 cd frontend && corepack enable && pnpm install && pnpm build && cd ..

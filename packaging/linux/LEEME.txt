@@ -1,0 +1,20 @@
+OBD CarScan para Linux (x86-64)
+================================
+
+No hace falta instalar .NET ni Node.
+
+Instalar (desde la carpeta descomprimida):
+
+    ./instalar.sh
+
+Copia el programa a ~/.local/lib/obd-carscan, crea el acceso «OBD CarScan», pone la latencia del cable a
+1 ms y te añade al grupo dialout (si te añade, cierra la sesión y vuelve a entrar). Desinstalar:
+./instalar.sh --quitar
+
+Probarlo sin instalar:     ./app/obd-carscan
+Conocerlo sin cable:       ./app/obd-carscan --simulate
+
+Al abrirlo se abre el navegador. En «Conexión», sigue los tres pasos: datos del E90, cable y coche.
+Para cerrarlo, Ctrl+C en su terminal.
+
+Manual de uso: MANUAL.md. Lo único que escribe en el coche: ESCRITURAS.md.

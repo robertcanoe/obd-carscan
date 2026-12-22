@@ -85,3 +85,38 @@ jobs:
         working-directory: frontend
       - run: pnpm e2e --trace off
         working-directory: frontend
+
+  package:
+    name: Installable package (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x64
+          - os: windows-latest
+            target: win-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: corepack enable
+      # Publica con su propio .NET, arranca el paquete y comprueba que sirve la interfaz y la API.
+      - run: python scripts/package.py ${{ matrix.target }} --smoke
+      - uses: actions/upload-artifact@v7
+        with:
+          name: obd-carscan-${{ matrix.target }}
+          path: |
+            artifacts/*.tar.gz
+            artifacts/*.zip
+            artifacts/SHA256SUMS
+          retention-days: 30
+          if-no-files-found: error
