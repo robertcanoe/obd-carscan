@@ -17,7 +17,8 @@ public sealed class Translations
         string Review,
         Dictionary<string, string[]> Faults,
         Dictionary<string, string[]> Symptoms,
-        Dictionary<string, string[]> Environment);
+        Dictionary<string, string[]> Environment,
+        Dictionary<string, string[]>? Parameters = null);
 
     private static readonly Lazy<Translations> EmbeddedInstance =
         new(() => new Translations(EmbeddedData.Load<File>("i18n/")));
@@ -40,13 +41,16 @@ public sealed class Translations
     public Translation? Environment(string sgbd, ushort id, string? german) =>
         Find(sgbd, f => f.Environment, id.ToString("X4", CultureInfo.InvariantCulture), german);
 
+    /// <summary>Nombre en español de un parámetro en vivo.</summary>
+    public Translation? Parameter(string sgbd, string name, string? german) => Find(sgbd, f => f.Parameters, name, german);
+
     public static string Digest(string german) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(german)))[..8];
 
-    private Translation? Find(string sgbd, Func<File, Dictionary<string, string[]>> table, string key, string? german)
+    private Translation? Find(string sgbd, Func<File, Dictionary<string, string[]>?> table, string key, string? german)
     {
-        if (german is null || !_files.TryGetValue(sgbd, out var file) || !table(file).TryGetValue(key, out var entry)
-            || entry.Length != 2 || entry[0] != Digest(german))
+        if (german is null || !_files.TryGetValue(sgbd, out var file)
+            || table(file)?.TryGetValue(key, out var entry) != true || entry!.Length != 2 || entry[0] != Digest(german))
         {
             return null;
         }
