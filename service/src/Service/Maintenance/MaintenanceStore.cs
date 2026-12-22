@@ -34,8 +34,9 @@ public sealed record MaintenanceView(
 public sealed record ExportedReminder(
     string Title, int? DueKm, DateOnly? DueDate, int? IntervalKm, int? IntervalMonths, DateOnly? DoneAt);
 
+/// <param name="Origin">Si el libro es el de un coche o el del simulador: solo se importa donde se exportó igual.</param>
 public sealed record MaintenanceExport(
-    int Version, DateTimeOffset ExportedAt, IReadOnlyList<EntryInput> Entries,
+    int Version, DateTimeOffset ExportedAt, DataOrigin? Origin, IReadOnlyList<EntryInput> Entries,
     IReadOnlyList<ExportedReminder> Reminders);
 
 public sealed record ImportResult(int Entries, int Reminders, int Skipped);
@@ -45,6 +46,9 @@ public sealed class MaintenanceStore(Database database, ScanStore scans, TimePro
 {
     public const int SoonKm = 1000;
     public const int SoonDays = 30;
+
+    /// <summary>La 1 no decía de dónde salía el libro.</summary>
+    private const int ExportVersion = 2;
     private const int MaximumEntries = 5000;
     private const int MaximumReminders = 500;
 
@@ -196,7 +200,7 @@ public sealed class MaintenanceStore(Database database, ScanStore scans, TimePro
         var vehicle = scans.CurrentVehicle();
         var entries = vehicle is null ? [] : Entries(vehicle.Id);
         var reminders = vehicle is null ? [] : Reminders(vehicle.Id);
-        return new(1, time.GetUtcNow(),
+        return new(ExportVersion, time.GetUtcNow(), database.Origin,
             entries.OrderBy(e => e.Date)
                 .Select(e => new EntryInput(e.Date, e.Km, e.Title, e.Parts, e.Cost, e.Notes, e.ServiceKind)).ToList(),
             reminders.Select(r => new ExportedReminder(
@@ -206,9 +210,19 @@ public sealed class MaintenanceStore(Database database, ScanStore scans, TimePro
     /// <summary>Añade lo que no esté ya; nunca borra ni cambia nada de lo que hay.</summary>
     public (ImportResult? Result, string? Problem) Import(MaintenanceExport data)
     {
-        if (data.Version != 1 || data.Entries is null || data.Reminders is null)
+        if (data.Version != ExportVersion || data.Entries is null || data.Reminders is null)
         {
             return (null, "No es una copia del libro que esta versión sepa leer.");
+        }
+
+        if (data.Origin != database.Origin)
+        {
+            return (null, data.Origin switch
+            {
+                DataOrigin.Simulated => "Es una copia del libro del simulador: no se mezcla con el de tu coche.",
+                DataOrigin.Real => "Es una copia del libro de un coche: en el simulador no se importa.",
+                _ => "La copia no dice si es del simulador o de un coche: no se importa.",
+            });
         }
 
         if (data.Entries.Count > MaximumEntries || data.Reminders.Count > MaximumReminders)
@@ -259,7 +273,7 @@ public sealed class MaintenanceStore(Database database, ScanStore scans, TimePro
         }), null);
     }
 
-    private long VehicleId() => (scans.CurrentVehicle() ?? scans.Vehicle(null)).Id;
+    private long VehicleId() => scans.CurrentOrNew().Id;
 
     private DateOnly Today() => DateOnly.FromDateTime(time.GetLocalNow().DateTime);
 

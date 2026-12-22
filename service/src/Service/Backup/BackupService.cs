@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using ObdCarScan.Service.Live;
 using ObdCarScan.Service.Settings;
 using ObdCarScan.Service.Storage;
 
@@ -29,6 +30,11 @@ public sealed class BackupService(Database database, TimeProvider time)
         "sample", "marker", "panel", "threshold", "setting", "operation_event", "telegram", "audit",
     ];
 
+    /// <summary>
+    /// Lo comprobado en el coche no viaja en una copia: de ello dependen las escrituras y no se da por bueno en otro equipo.
+    /// </summary>
+    private static readonly string[] OnlyHere = [.. Milestones.SettingKeys, CatalogService.SettingKey];
+
     private static readonly string[] Required = ["vehicle", "scan", "scan_module", "fault", "setting", "audit"];
 
     private string Folder => Path.GetDirectoryName(Path.GetFullPath(database.Path))!;
@@ -37,10 +43,7 @@ public sealed class BackupService(Database database, TimeProvider time)
     public Stream Export()
     {
         var path = TemporaryPath("copia");
-        using (var connection = database.Open())
-        {
-            connection.Execute("VACUUM INTO $path", ("$path", path));
-        }
+        Copy(path);
 
         return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920,
             FileOptions.DeleteOnClose | FileOptions.Asynchronous);
@@ -54,14 +57,10 @@ public sealed class BackupService(Database database, TimeProvider time)
         try
         {
             await Save(upload, uploaded, cancel);
-            Check(uploaded);
+            Check(uploaded, database.Origin);
             var summary = Rebuild(uploaded, rebuilt);
             var previous = Path.Combine(Folder, $"antes-de-restaurar-{time.GetLocalNow():yyyyMMdd-HHmmss-fff}.sqlite");
-            using (var connection = database.Open())
-            {
-                connection.Execute("VACUUM INTO $path", ("$path", previous));
-            }
-
+            Copy(previous);
             using (var source = OpenAlone(rebuilt, SqliteOpenMode.ReadWrite))
             using (var destination = database.Open())
             {
@@ -77,8 +76,17 @@ public sealed class BackupService(Database database, TimeProvider time)
         }
     }
 
+    /// <summary>SQLite respeta los permisos de un fichero vacío que ya exista.</summary>
+    private void Copy(string path)
+    {
+        PrivateFiles.Create(path);
+        using var connection = database.Open();
+        connection.Execute("VACUUM INTO $path", ("$path", path));
+    }
+
     private static async Task Save(Stream upload, string path, CancellationToken cancel)
     {
+        PrivateFiles.Create(path);
         await using var file = File.Create(path);
         var buffer = new byte[81920];
         long total = 0;
@@ -94,7 +102,8 @@ public sealed class BackupService(Database database, TimeProvider time)
         }
     }
 
-    private static void Check(string path)
+    /// <param name="expected">Solo se restaura en el mismo modo en el que se hizo la copia.</param>
+    private static void Check(string path, DataOrigin expected)
     {
         var header = new byte[16];
         using (var file = File.OpenRead(path))
@@ -126,10 +135,26 @@ public sealed class BackupService(Database database, TimeProvider time)
             {
                 throw new BackupException(NotABackup);
             }
+
+            CheckOrigin(DataOrigins.Of(connection), expected);
         }
         catch (SqliteException)
         {
             throw new BackupException(NotABackup);
+        }
+    }
+
+    private static void CheckOrigin(DataOrigin? found, DataOrigin expected)
+    {
+        if (found != expected)
+        {
+            throw new BackupException(found switch
+            {
+                DataOrigin.Simulated =>
+                    "Es una copia del simulador: sus datos son inventados y no se mezclan con los de tu coche.",
+                DataOrigin.Real => "Es una copia de datos de un coche: en el simulador no se restaura.",
+                _ => "La copia no dice si sus datos son de un coche o del simulador, o los mezcla: no se restaura.",
+            });
         }
     }
 
@@ -139,9 +164,9 @@ public sealed class BackupService(Database database, TimeProvider time)
 
     private RestoreSummary Rebuild(string uploaded, string rebuilt)
     {
-        new Database(rebuilt, pooled: false).Initialize();
-        // Lo que declara esta instalación sobre su coche.
-        var declared = Milestones.SettingKeys
+        new Database(rebuilt, database.Origin, pooled: false).Initialize();
+        // Lo que se ha comprobado en el coche con esta instalación.
+        var declared = OnlyHere
             .SelectMany(key => database.Read(c => c.Query(
                 "SELECT key, value FROM setting WHERE key = $key", r => (Key: r.GetString(0), Value: r.GetString(1)),
                 ("$key", key))))
@@ -163,7 +188,7 @@ public sealed class BackupService(Database database, TimeProvider time)
                 connection.Execute($"INSERT INTO main.{table}({columns}) SELECT {columns} FROM copia.{table}");
             }
 
-            foreach (var key in Milestones.SettingKeys)
+            foreach (var key in OnlyHere)
             {
                 connection.Execute("DELETE FROM main.setting WHERE key = $key", ("$key", key));
             }

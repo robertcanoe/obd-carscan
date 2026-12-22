@@ -22,7 +22,7 @@ internal sealed class SessionHarness : ICableFactory, IEcuBus
     public SessionHarness()
     {
         var options = new ServiceOptions { DataDirectory = _directory, ProfilePath = DemoProfile.Path };
-        var database = new Database(options.Database);
+        var database = new Database(options.Database, options.Origin);
         database.Initialize();
         Log = new LogStore(database, Time);
         var profile = new ProfileManager(options, Log, NullLogger<ProfileManager>.Instance);

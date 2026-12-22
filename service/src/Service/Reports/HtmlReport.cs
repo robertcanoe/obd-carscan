@@ -6,6 +6,8 @@ using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Diagnostics.Sources;
 using ObdCarScan.Service.Api;
 using ObdCarScan.Service.Faults;
+using ObdCarScan.Service.Session;
+using ObdCarScan.Service.Storage;
 
 namespace ObdCarScan.Service.Reports;
 
@@ -23,16 +25,25 @@ public static class HtmlReport
         table{border-collapse:collapse;width:100%;margin:6px 0}
         th,td{border:1px solid #ccc;padding:4px 8px;text-align:left;vertical-align:top}
         th{background:#f3f3f3}.muted{color:#666}.original{color:#555;font-style:italic}
+        .simulated{border:3px solid #b00020;color:#b00020;font-weight:bold;font-size:16px;padding:10px;margin:0 0 14px}
         .fault{break-inside:avoid;margin:10px 0}footer{margin-top:28px;font-size:12px;color:#555}
         @media print{body{margin:0}}
         """;
 
-    public static string Write(ScanView scan, string? vin, DateTimeOffset generatedAt)
+    /// <param name="origin">Un informe del simulador lo dice en el título, arriba y abajo: no se puede confundir.</param>
+    public static string Write(ScanView scan, string? vin, DateTimeOffset generatedAt, DataOrigin origin)
     {
+        var simulated = origin == DataOrigin.Simulated;
         var html = new StringBuilder();
-        html.Append("<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\">")
-            .Append("<title>Informe de diagnóstico E90</title><style>").Append(Style).Append("</style></head><body>");
-        html.Append("<h1>Informe de diagnóstico · BMW E90</h1>");
+        html.Append("<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>")
+            .Append(simulated ? "SIMULADO · " : "").Append("Informe de diagnóstico E90</title><style>").Append(Style)
+            .Append("</style></head><body>");
+        if (simulated)
+        {
+            Simulated(html);
+        }
+
+        html.Append("<h1>").Append(simulated ? "SIMULADO · " : "").Append("Informe de diagnóstico · BMW E90</h1>");
         html.Append("<p class=\"muted\">Escaneo del ").Append(Date(scan.StartedAt)).Append(" · informe del ")
             .Append(Date(generatedAt)).Append(" · OBD CarScan ").Append(Encode(AppInfo.Version)).Append("</p>");
         html.Append("<table><tr><th>Kilometraje</th><td>")
@@ -41,6 +52,15 @@ public static class HtmlReport
         if (vin is not null)
         {
             html.Append("<tr><th>Bastidor</th><td>").Append(Encode(vin)).Append("</td></tr>");
+        }
+
+        if (scan.Voltage is { } volts)
+        {
+            html.Append("<tr><th>Batería</th><td>").Append(volts.ToString("0.0", Spanish)).Append(" V")
+                .Append(volts < DiagnosisSession.LowVoltage
+                    ? " · <b>baja</b>: con poca tensión las centralitas pueden apuntar averías que no son reales"
+                    : "")
+                .Append("</td></tr>");
         }
 
         html.Append("<tr><th>Alcance</th><td>")
@@ -53,24 +73,43 @@ public static class HtmlReport
 
         html.Append("</table>");
         Summary(html, scan);
-        foreach (var module in scan.Modules)
+        foreach (var module in Installed(scan))
         {
             Module(html, module);
+        }
+
+        if (scan.Modules.Where(m => m.Status == ResultStatus.NotInstalled).Select(m => m.ShortName).ToList()
+            is { Count: > 0 } absent)
+        {
+            html.Append("<p class=\"muted\">No contestan, y puede que este coche no los lleve: ")
+                .Append(Encode(string.Join(", ", absent))).Append(".</p>");
         }
 
         html.Append("<footer><p>Gravedad (orientativa): ");
         html.AppendJoin(" ", SeverityRule.Explanation.Select(l => $"<b>{Name(l.Level)}</b>: {Encode(l.Description)}"));
         html.Append("</p><p>Traducciones propias automáticas, sin revisión humana; el texto original de BMW " +
             "aparece debajo. Lecturas pendientes de contrastar con el coche y con una herramienta " +
-            "independiente.</p></footer></body></html>");
-        return html.ToString();
+            "independiente.</p></footer>");
+        if (simulated)
+        {
+            Simulated(html);
+        }
+
+        return html.Append("</body></html>").ToString();
     }
+
+    private static void Simulated(StringBuilder html) =>
+        html.Append("<p class=\"simulated\">").Append(Encode(DataOrigins.Notice)).Append("</p>");
+
+    private static List<ModuleView> Installed(ScanView scan) =>
+        scan.Modules.Where(m => m.Status != ResultStatus.NotInstalled).ToList();
 
     private static void Summary(StringBuilder html, ScanView scan)
     {
-        var read = scan.Modules.Count(m => m.Status == ResultStatus.Ok && m.Faults is not null);
-        var missing = scan.Modules.Count - read;
-        var faults = scan.Modules.SelectMany(m => m.Faults ?? []).ToList();
+        var modules = Installed(scan);
+        var read = modules.Count(m => m.Status == ResultStatus.Ok && m.Faults is not null);
+        var missing = modules.Count - read;
+        var faults = modules.SelectMany(m => m.Faults ?? []).ToList();
         html.Append("<p>").Append(read).Append(" módulos leídos, ").Append(missing)
             .Append(" sin leer. ").Append(faults.Count).Append(" averías guardadas, ")
             .Append(faults.Count(f => f.Status.Present)).Append(" presentes ahora.</p>");

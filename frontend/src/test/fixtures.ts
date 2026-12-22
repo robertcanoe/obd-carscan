@@ -111,6 +111,9 @@ export function inventory(modules: ModuleSummary[], scanned = true): Inventory {
           modulesWithoutAnswer: modules.filter((m) => m.state === "no_response").length,
           odometerKm: 100000,
           scope: null,
+          vehicleId: 1,
+          vinMasked: "··········1234",
+          voltage: 12.4,
         }
       : null,
     modules,

@@ -25,6 +25,7 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
     private DateTimeOffset _started;
     private string? _problem;
     private string? _vin;
+    private bool _vinAsked;
     private int? _odometer;
     private FilterReading? _filter;
     private IReadOnlyList<byte>? _scope;
@@ -85,6 +86,19 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
             yield return new ScanProgress(0, addresses.Count, null, "Reintentando");
         }
 
+        // Lo primero es saber de qué coche son los datos: así consta aunque el escaneo se corte.
+        if (replies.GetValueOrDefault(KwpRequests.CasAddress)?.Identification.Status == ResultStatus.Ok
+            || (only is not null && knownAddresses.Contains(KwpRequests.CasAddress)))
+        {
+            var vin = ReadVin();
+            yield return new ScanProgress(0, addresses.Count, KwpRequests.CasAddress, "Bastidor");
+            if (vin.CableFailure)
+            {
+                Finish(complete: false, vin.Problem);
+                yield break;
+            }
+        }
+
         for (var index = 0; index < addresses.Count; index++)
         {
             var address = addresses[index];
@@ -129,6 +143,17 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
                 }
 
                 continue;
+            }
+
+            if (address == KwpRequests.CasAddress && !_vinAsked)
+            {
+                var vin = ReadVin();
+                yield return Progress("bastidor");
+                if (vin.CableFailure)
+                {
+                    Finish(complete: false, vin.Problem);
+                    yield break;
+                }
             }
 
             var variant = module.Sgbd is null ? null : profile?.Variant(module.Sgbd);
@@ -227,13 +252,6 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
             }
         }
 
-        if (_modules.Any(m => m.Address == KwpRequests.CasAddress && m.Status == ResultStatus.Ok))
-        {
-            var vin = source.ReadVin();
-            _vin = vin.IsOk ? vin.Value : null;
-            yield return new ScanProgress(addresses.Count, addresses.Count, KwpRequests.CasAddress, "Bastidor");
-        }
-
         if (OdometerFor(_modules) is { } odometer)
         {
             var values = source.ReadEngineValues([odometer], define: true);
@@ -272,6 +290,14 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
             Filter = _filter,
         };
         return Result;
+    }
+
+    private SourceResult<string> ReadVin()
+    {
+        _vinAsked = true;
+        var vin = source.ReadVin();
+        _vin = vin.IsOk ? vin.Value : null;
+        return vin;
     }
 
     private ModuleScan Identify(byte address, SourceResult<Identification> identification)

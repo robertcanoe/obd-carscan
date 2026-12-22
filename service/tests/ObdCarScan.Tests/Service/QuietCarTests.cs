@@ -169,6 +169,28 @@ public sealed class QuietCarTests : IDisposable
         Assert.Equal(volts < 12.0, _car.Session.Snapshot.LowVoltage);
     }
 
+    /// <summary>Con las ventanas cerradas no se nota que el cable ha cambiado de coche: al volver se pregunta cuál es.</summary>
+    [Fact]
+    public void Tras_un_rato_sin_hablar_podria_ser_otro_coche()
+    {
+        _car.Session.Connect(null);
+        _car.Pass(TimeSpan.FromSeconds(5));
+        _car.Session.Remember(0x72, null, "frm_87");
+        _car.Session.Recognize(new ObdCarScan.Service.Storage.VehicleRecord(1, null, _car.Time.GetUtcNow()));
+
+        _car.Watching = false;
+        _car.Pass(TimeSpan.FromMinutes(2));
+        _car.Watching = true;
+        _car.Pass(TimeSpan.FromSeconds(1));
+
+        Assert.Null(_car.Session.Vehicle);
+        Assert.Null(_car.Session.SgbdAt(0x72));
+        Assert.Equal("d71n47c0", _car.Session.SgbdAt(0x12));
+        Assert.Equal([0x1A, 0x80], _car.Asked[^1].Request);
+        _car.Pass(TimeSpan.FromSeconds(3));
+        Assert.Equal(Motion.Stationary, _car.Session.Motion);
+    }
+
     [Fact]
     public void Otro_coche_no_hereda_las_variantes_del_anterior()
     {

@@ -2455,6 +2455,7 @@ export interface components {
             /** Format: date-time */
             exportedAt: string;
             version: string;
+            origin: components["schemas"]["DataOrigin"];
             audit: components["schemas"]["AuditEntry"][];
             telegrams: components["schemas"]["ExportedTelegram"][];
         };
@@ -2484,6 +2485,8 @@ export interface components {
         };
         /** @enum {unknown} */
         ConnectionState: "no_cable" | "cable_ready" | "car_silent" | "connected";
+        /** @enum {unknown} */
+        DataOrigin: "real" | "simulated" | null;
         DiffFaultView: {
             /** Format: int32 */
             code: number;
@@ -2501,6 +2504,7 @@ export interface components {
             fromAt: string;
             /** Format: date-time */
             toAt: string;
+            problem: null | string;
             modules: components["schemas"]["ModuleDiffView"][];
         };
         EntryInput: {
@@ -2715,6 +2719,7 @@ export interface components {
             version: number;
             /** Format: date-time */
             exportedAt: string;
+            origin: null | components["schemas"]["DataOrigin"];
             entries: components["schemas"]["EntryInput"][];
             reminders: components["schemas"]["ExportedReminder"][];
         };
@@ -3065,10 +3070,17 @@ export interface components {
             /** Format: int32 */
             odometerKm: null | number;
             scope: null | number[];
+            /** Format: int64 */
+            vehicleId: number;
+            vinMasked: null | string;
+            /** Format: double */
+            voltage: null | number;
         };
         ScanView: {
             /** Format: int64 */
             id: number;
+            /** Format: int64 */
+            vehicleId: number;
             /** Format: date-time */
             startedAt: string;
             /** Format: date-time */
@@ -3077,6 +3089,8 @@ export interface components {
             problem: null | string;
             /** Format: int32 */
             odometerKm: null | number;
+            /** Format: double */
+            voltage: null | number;
             scope: null | number[];
             modules: components["schemas"]["ModuleView"][];
         };

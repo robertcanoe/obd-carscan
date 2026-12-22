@@ -14,12 +14,12 @@ internal static class BackupEndpoints
 {
     public static void MapBackupApi(RouteGroupBuilder api, RouteGroupBuilder control)
     {
-        api.MapGet("/backup", (BackupService backup, LogStore log, TimeProvider time) =>
+        api.MapGet("/backup", (BackupService backup, LogStore log, Database database, TimeProvider time) =>
         {
             var copy = backup.Export();
             log.Audit("copia exportada", new { });
             return TypedResults.File(copy, "application/vnd.sqlite3",
-                $"obd-carscan-copia-{time.GetLocalNow():yyyy-MM-dd}.sqlite");
+                database.Origin.FileName($"obd-carscan-copia-{time.GetLocalNow():yyyy-MM-dd}.sqlite"));
         });
 
         control.MapPost("/backup/restore",

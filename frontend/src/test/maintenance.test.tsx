@@ -85,7 +85,7 @@ describe("mantenimiento", () => {
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Borrar" }));
     await waitFor(() => expect(calls.some((c) => c.path === "/api/maintenance/entries/4")).toBe(true));
 
-    const copy = { version: 1, exportedAt: "2026-12-20T18:00:00Z", entries: [], reminders: [] };
+    const copy = { version: 2, origin: "real", exportedAt: "2026-12-20T18:00:00Z", entries: [], reminders: [] };
     const file = new File([JSON.stringify(copy)], "libro.json", { type: "application/json" });
     await userEvent.upload(screen.getByLabelText("Importar copia"), file);
     expect(await screen.findByText("Importadas 1 entrada y 0 recordatorios; 2 ya estaban.")).toBeInTheDocument();

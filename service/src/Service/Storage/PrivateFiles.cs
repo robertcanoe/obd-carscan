@@ -1,0 +1,57 @@
+using ObdCarScan.Diagnostics;
+
+namespace ObdCarScan.Service.Storage;
+
+/// <summary>
+/// Los datos llevan el bastidor y el historial del coche: solo los puede leer quien usa la aplicación. En Windows la
+/// carpeta de datos ya es privada del usuario.
+/// </summary>
+internal static class PrivateFiles
+{
+    private const UnixFileMode FolderMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+    private const UnixFileMode FileMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
+    /// <summary>
+    /// Crea la carpeta si falta. A una que ya existía solo se le cambian los permisos si es la de la aplicación: otra podría
+    /// tener más cosas dentro.
+    /// </summary>
+    public static void CreateFolder(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(path);
+            return;
+        }
+
+        if (!Directory.Exists(path))
+        {
+            Directory.CreateDirectory(path, FolderMode);
+        }
+        else if (Path.GetFullPath(path) == Path.GetFullPath(DataPaths.DefaultDirectory()))
+        {
+            File.SetUnixFileMode(path, FolderMode);
+        }
+    }
+
+    /// <summary>Crea el fichero vacío si falta; SQLite lo rellena y da a los que lo acompañan los mismos permisos.</summary>
+    public static void Create(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        if (File.Exists(path))
+        {
+            File.SetUnixFileMode(path, FileMode);
+            return;
+        }
+
+        using var created = new FileStream(path, new FileStreamOptions
+        {
+            Mode = System.IO.FileMode.CreateNew,
+            Access = FileAccess.Write,
+            UnixCreateMode = FileMode,
+        });
+    }
+}

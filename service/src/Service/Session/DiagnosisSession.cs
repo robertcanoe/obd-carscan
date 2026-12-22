@@ -47,6 +47,9 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     private static readonly TimeSpan PresenceInterval = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan ProbeInterval = TimeSpan.FromSeconds(2);
 
+    /// <summary>Tras este tiempo sin hablar con el coche podría ser otro: se vuelve a preguntar cuál es.</summary>
+    private static readonly TimeSpan SameCarFor = TimeSpan.FromSeconds(30);
+
     /// <summary>Con una DDE que no permite leer valores, solo se comprueba que sigue ahí.</summary>
     private static readonly TimeSpan AliveInterval = TimeSpan.FromSeconds(10);
 
@@ -63,7 +66,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     private readonly ILogger<DiagnosisSession> _logger;
     // Los escribe el hilo de diagnosis y los leen las peticiones HTTP.
     private readonly ConcurrentDictionary<byte, string?> _inventory = [];
-    private readonly Dictionary<byte, Identification> _identified = [];
+    private readonly ConcurrentDictionary<byte, Identification> _identified = [];
     private readonly bool _simulated;
 
     private IEcuBus? _bus;
@@ -87,6 +90,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     private (double Speed, DateTimeOffset At)? _lastSpeed;
     private WorkerJob? _stoppedConfirmedFor;
     private volatile SessionSnapshot _snapshot;
+    private volatile VehicleRecord? _vehicle;
 
     public DiagnosisSession(
         ICableFactory factory, ProfileManager profile, OperationPolicy policy, LogStore log, DiagnosisWorker worker,
@@ -143,6 +147,13 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         _ when _stoppedConfirmedFor is { } job && _worker.Current == job => null,
         _ => "No consta que el coche esté parado: la DDE no ha dado la velocidad.",
     };
+
+    /// <summary>El coche guardado al que se está conectado, si ya se ha reconocido en esta conexión.</summary>
+    public VehicleRecord? Vehicle => _vehicle;
+
+    public void Recognize(VehicleRecord? vehicle) => _vehicle = vehicle;
+
+    public Identification? IdentificationAt(byte address) => _identified.GetValueOrDefault(address);
 
     public string? SgbdAt(byte address) => _inventory.GetValueOrDefault(address);
 
@@ -345,9 +356,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     private void TryOpen()
     {
         var reopening = _state == ConnectionState.CableReady;
-        // Podría ser otro coche: lo que se sabía de los módulos ya no vale.
-        _inventory.Clear();
-        _identified.Clear();
+        Forget();
         try
         {
             _bus = _factory.Open(_port!);
@@ -394,6 +403,14 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         _bus = null;
     }
 
+    /// <summary>Podría ser otro coche: lo que se sabía de este y de sus módulos ya no vale.</summary>
+    private void Forget()
+    {
+        _inventory.Clear();
+        _identified.Clear();
+        _vehicle = null;
+    }
+
     /// <summary>
     /// Una sola pregunta, y solo a la DDE: hace falta para leer la velocidad, y hasta conocerla no se pregunta a nadie más.
     /// </summary>
@@ -416,6 +433,11 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     private void Probe()
     {
         _probing = true;
+        if (_time.GetUtcNow() - _lastExchange >= SameCarFor)
+        {
+            Forget();
+        }
+
         if (_state != ConnectionState.Connected || Essentials().Count == 0)
         {
             IdentifyEngine();
@@ -462,6 +484,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
                 if (_state != ConnectionState.Connected || _unanswered >= UnansweredBeforeSilent)
                 {
                     _problem = null;
+                    Forget();
                     AskLater();
                     SetState(ConnectionState.CarSilent);
                 }

@@ -1,4 +1,5 @@
 using ObdCarScan.Diagnostics;
+using ObdCarScan.Service.Storage;
 
 namespace ObdCarScan.Service;
 
@@ -38,6 +39,8 @@ public sealed record ServiceOptions
     public TimeSpan SettleDelay { get; init; } = TimeSpan.FromSeconds(1);
 
     public string Profile => ProfilePath ?? Path.Combine(DataDirectory, "perfil-e90.sqlite");
+
+    public DataOrigin Origin => Simulate ? DataOrigin.Simulated : DataOrigin.Real;
 
     public string Database => Path.Combine(DataDirectory, Simulate ? "simulador.sqlite" : "obd-carscan.sqlite");
 

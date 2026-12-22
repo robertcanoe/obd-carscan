@@ -36,7 +36,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
             modules.Add(Summarize(address, read, answered.GetValueOrDefault(address), interpreter));
         }
 
-        return new InventoryView(store.LatestFullScan(), modules);
+        return new InventoryView(vehicle is null ? null : store.LatestFullScan(vehicle.Id), modules);
     }
 
     public ModuleDetailView? Module(byte address)
@@ -115,6 +115,12 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
             return null;
         }
 
+        if (first.VehicleId != second.VehicleId)
+        {
+            return new DiffView(from, to, first.Result.StartedAt, second.Result.StartedAt,
+                "Son lecturas de dos coches distintos: no se comparan.", []);
+        }
+
         var interpreter = Interpreter();
         var modules = ScanComparison.Compare(first.Result, second.Result).Select(comparison =>
         {
@@ -137,7 +143,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
                 comparison.Gone.Select(View).ToList(), comparison.Persistent.Select(View).ToList());
         }).ToList();
 
-        return new DiffView(from, to, first.Result.StartedAt, second.Result.StartedAt, modules);
+        return new DiffView(from, to, first.Result.StartedAt, second.Result.StartedAt, null, modules);
     }
 
     private ModuleSummary Summarize(byte address, ModuleRead? read, ModuleRecord? remembered, FaultInterpreter interpreter)

@@ -57,11 +57,16 @@ export async function act(action: () => Promise<unknown>): Promise<boolean> {
   }
 }
 
+/** Lo que se descarga del simulador se distingue por el nombre, también si lo pone la interfaz. */
+const INVENTED = "SIMULADO-";
+
 /** Descarga un fichero que requiere la clave de sesión. */
 export async function download(path: string, fallbackName: string): Promise<void> {
   const response = await send("GET", path);
   const disposition = response.headers.get("Content-Disposition") ?? "";
-  const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? fallbackName;
+  const given = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? fallbackName;
+  const invented = (getStore().app?.session.simulated ?? false) && !given.startsWith(INVENTED);
+  const name = invented ? INVENTED + given : given;
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement("a");
   link.href = url;

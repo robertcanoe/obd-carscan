@@ -105,7 +105,13 @@ public sealed class RecordingService(
             var label = string.IsNullOrWhiteSpace(name)
                 ? $"Grabación {started.ToLocalTime():dd/MM/yyyy HH:mm}"
                 : name.Trim()[..Math.Min(name.Trim().Length, 80)];
-            var vehicle = scans.CurrentVehicle() ?? scans.Vehicle(null);
+            if (session.IdentificationAt(KwpRequests.EngineAddress) is not { } identification)
+            {
+                return (null, "Todavía no se ha identificado la DDE.");
+            }
+
+            var vehicle = scans.WithEngine(identification, session.Vehicle?.Id);
+            session.Recognize(vehicle);
             var id = recordings.Create(vehicle.Id, label, started, engine.Sgbd, channels);
             _active = new Active(id, label, started, channels);
             status = Status()!;

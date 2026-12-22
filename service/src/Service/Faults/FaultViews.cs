@@ -105,5 +105,6 @@ public sealed record ModuleDiffView(
     IReadOnlyList<DiffFaultView> Gone,
     IReadOnlyList<DiffFaultView> Persistent);
 
+/// <param name="Problem">Por qué no se pueden comparar, o null.</param>
 public sealed record DiffView(
-    long From, long To, DateTimeOffset FromAt, DateTimeOffset ToAt, IReadOnlyList<ModuleDiffView> Modules);
+    long From, long To, DateTimeOffset FromAt, DateTimeOffset ToAt, string? Problem, IReadOnlyList<ModuleDiffView> Modules);

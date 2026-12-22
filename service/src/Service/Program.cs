@@ -1,5 +1,6 @@
 using System.Reflection;
 using ObdCarScan.Service;
+using ObdCarScan.Service.Storage;
 
 // El generador de OpenAPI ejecuta este programa al compilar; no debe tocar el disco ni el cable.
 var documentGeneration = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
@@ -21,7 +22,17 @@ catch (Exception e) when (e is ArgumentException or FormatException or OverflowE
     return 2;
 }
 
-var app = ServiceHost.Create(options, args: documentGeneration ? args : [], documentGeneration: documentGeneration);
+WebApplication app;
+try
+{
+    app = ServiceHost.Create(options, args: documentGeneration ? args : [], documentGeneration: documentGeneration);
+}
+catch (Exception e) when (e is WrongDatabaseException or DataInUseException)
+{
+    Console.Error.WriteLine(e.Message);
+    return 1;
+}
+
 if (!documentGeneration)
 {
     app.Lifetime.ApplicationStarted.Register(() =>

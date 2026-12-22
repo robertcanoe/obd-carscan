@@ -208,9 +208,9 @@ public sealed class VehicleTests
         Assert.Equal(150_000, book.GetProperty("odometerKm").GetInt32());
 
         Assert.Contains("versión", await Error(await service.Send(HttpMethod.Post, "/api/maintenance/import", target,
-            new { version = 2, exportedAt = DateTimeOffset.Now, entries = Array.Empty<object>(), reminders = Array.Empty<object>() })));
+            new { version = 99, exportedAt = DateTimeOffset.Now, entries = Array.Empty<object>(), reminders = Array.Empty<object>() })));
         Assert.Contains("copia", await Error(await service.Send(HttpMethod.Post, "/api/maintenance/import", target,
-            new { version = 1 })));
+            new { version = 2 })));
 
         static (int, int, int) Counts(JsonElement r) =>
             (r.GetProperty("entries").GetInt32(), r.GetProperty("reminders").GetInt32(), r.GetProperty("skipped").GetInt32());

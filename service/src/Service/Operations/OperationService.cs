@@ -342,7 +342,7 @@ public sealed class OperationService
             }
 
             var result = _scanner.Result!;
-            ScanId = service._scans.Save(result);
+            ScanId = service._scans.Save(result)?.Id;
             Module = result.Modules.FirstOrDefault(m => m.Address == address);
             return true;
         }

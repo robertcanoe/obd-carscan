@@ -2,24 +2,31 @@ using Microsoft.Data.Sqlite;
 
 namespace ObdCarScan.Service.Storage;
 
+/// <summary>La base de datos no es de este programa o de este modo; el mensaje es para el usuario.</summary>
+public sealed class WrongDatabaseException(string message) : Exception(message);
+
 /// <summary>
 /// La base de datos de la aplicación (sección 6.6). Los registros de operaciones, telegramas y
 /// auditoría son de solo inserción: no hay forma de editarlos ni borrarlos desde el servicio.
 /// </summary>
 public sealed class Database
 {
-    public const int SchemaVersion = 3;
+    public const int SchemaVersion = 4;
 
     private readonly string _connectionString;
 
+    /// <param name="origin">Qué datos se van a guardar: una base ya creada con los otros no se abre.</param>
     /// <param name="pooled">Sin reserva de conexiones, el fichero queda libre al cerrarlas.</param>
-    public Database(string path, bool pooled = true)
+    public Database(string path, DataOrigin origin, bool pooled = true)
     {
         Path = path;
+        Origin = origin;
         _connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = pooled }.ToString();
     }
 
     public string Path { get; }
+
+    public DataOrigin Origin { get; }
 
     public SqliteConnection Open()
     {
@@ -52,14 +59,20 @@ public sealed class Database
 
     public void Initialize()
     {
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!);
+        PrivateFiles.CreateFolder(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!);
+        PrivateFiles.Create(Path);
         using var connection = Open();
         connection.Execute("PRAGMA journal_mode=WAL;");
         var version = connection.Query("PRAGMA user_version", r => r.GetInt64(0)).Single();
         if (version > SchemaVersion)
         {
-            throw new InvalidDataException(
+            throw new WrongDatabaseException(
                 $"La base de datos {Path} es de una versión posterior de la aplicación.");
+        }
+
+        if (version > 0)
+        {
+            CheckOrigin(connection);
         }
 
         using var transaction = connection.BeginTransaction();
@@ -73,24 +86,59 @@ public sealed class Database
             AddColumn(connection, "scan_module", "intervals_status");
             AddColumn(connection, "scan_module", "intervals_problem");
             AddColumn(connection, "scan_module", "intervals_json");
+            AddColumn(connection, "scan", "voltage", "REAL");
         }
 
+        connection.Execute(
+            "INSERT INTO origin(id, kind) SELECT 1, $kind WHERE NOT EXISTS (SELECT 1 FROM origin)",
+            ("$kind", DataOrigins.Name(Origin)));
         connection.Execute($"PRAGMA user_version={SchemaVersion}");
         transaction.Commit();
     }
 
-    private static void AddColumn(SqliteConnection connection, string table, string column)
+    /// <summary>
+    /// Una base con datos del simulador no se abre como si fueran del coche, ni al revés; y si no consta de dónde son,
+    /// tampoco.
+    /// </summary>
+    private void CheckOrigin(SqliteConnection connection)
+    {
+        var found = DataOrigins.Of(connection);
+        if (found == Origin
+            || (found is null && connection.Query("SELECT COUNT(*) FROM vehicle", r => r.GetInt64(0)).Single() == 0))
+        {
+            return;
+        }
+
+        throw new WrongDatabaseException(found switch
+        {
+            DataOrigin.Simulated =>
+                $"{Path} tiene datos inventados por el simulador. Quítala de la carpeta de datos y vuelve a arrancar.",
+            DataOrigin.Real => $"{Path} tiene datos de un coche: el simulador no la abre.",
+            _ => $"{Path} mezcla datos de un coche con otros del simulador, o no dice de dónde son. Apártala de la carpeta " +
+                "de datos para empezar una nueva. Si restauraste una copia del simulador, lo que había antes está en los " +
+                "ficheros «antes-de-restaurar» de esa carpeta.",
+        });
+    }
+
+    private static void AddColumn(SqliteConnection connection, string table, string column, string type = "TEXT")
     {
         var exists = connection.Query(
             "SELECT 1 FROM pragma_table_info($table) WHERE name = $column", _ => 1,
             ("$table", table), ("$column", column)).Count > 0;
         if (!exists)
         {
-            connection.Execute($"ALTER TABLE {table} ADD COLUMN {column} TEXT");
+            connection.Execute($"ALTER TABLE {table} ADD COLUMN {column} {type}");
         }
     }
 
     private const string Schema = """
+        CREATE TABLE IF NOT EXISTS origin(
+            id INTEGER PRIMARY KEY CHECK(id = 1), kind TEXT NOT NULL CHECK(kind IN ('real', 'simulated')));
+        CREATE TRIGGER IF NOT EXISTS origin_no_update BEFORE UPDATE ON origin
+            BEGIN SELECT RAISE(ABORT, 'El origen de los datos no cambia'); END;
+        CREATE TRIGGER IF NOT EXISTS origin_no_delete BEFORE DELETE ON origin
+            BEGIN SELECT RAISE(ABORT, 'El origen de los datos no cambia'); END;
+
         CREATE TABLE IF NOT EXISTS vehicle(
             id INTEGER PRIMARY KEY, vin TEXT UNIQUE, created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS module(
@@ -100,7 +148,8 @@ public sealed class Database
             first_seen TEXT NOT NULL, last_seen TEXT NOT NULL, PRIMARY KEY(vehicle_id, address));
         CREATE TABLE IF NOT EXISTS scan(
             id INTEGER PRIMARY KEY, vehicle_id INTEGER NOT NULL REFERENCES vehicle(id), started_at TEXT NOT NULL,
-            finished_at TEXT, complete INTEGER NOT NULL, problem TEXT, odometer_km INTEGER, scope TEXT, filter_json TEXT);
+            finished_at TEXT, complete INTEGER NOT NULL, problem TEXT, odometer_km INTEGER, scope TEXT, filter_json TEXT,
+            voltage REAL);
         CREATE TABLE IF NOT EXISTS scan_module(
             scan_id INTEGER NOT NULL REFERENCES scan(id), address INTEGER NOT NULL, status TEXT NOT NULL,
             problem TEXT, sgbd TEXT, immature INTEGER NOT NULL, identification_json TEXT, identification_hex TEXT,

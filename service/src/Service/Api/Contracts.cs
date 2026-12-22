@@ -41,7 +41,8 @@ public sealed record ExportedTelegram(
     string? Response, string Status, int? Nrc, double DurationMs, string? Error);
 
 public sealed record AuditExport(
-    DateTimeOffset ExportedAt, string Version, IReadOnlyList<AuditEntry> Audit, IReadOnlyList<ExportedTelegram> Telegrams);
+    DateTimeOffset ExportedAt, string Version, DataOrigin Origin, IReadOnlyList<AuditEntry> Audit,
+    IReadOnlyList<ExportedTelegram> Telegrams);
 
 public sealed record ModuleView(
     int Address, string ShortName, string Name, ResultStatus Status, string? Problem, string? Sgbd, bool Immature,
@@ -59,12 +60,12 @@ public sealed record ModuleView(
 }
 
 public sealed record ScanView(
-    long Id, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt, bool Complete, string? Problem, int? OdometerKm,
-    IReadOnlyList<int>? Scope, IReadOnlyList<ModuleView> Modules)
+    long Id, long VehicleId, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt, bool Complete, string? Problem,
+    int? OdometerKm, double? Voltage, IReadOnlyList<int>? Scope, IReadOnlyList<ModuleView> Modules)
 {
     public static ScanView From(StoredScan scan, Func<ModuleScan, ScannedFault, FaultView> describe) => new(
-        scan.Id, scan.Result.StartedAt, scan.Result.FinishedAt, scan.Result.Complete, scan.Result.Problem,
-        scan.Result.OdometerKm, scan.Result.Scope?.Select(a => (int)a).ToList(),
+        scan.Id, scan.VehicleId, scan.Result.StartedAt, scan.Result.FinishedAt, scan.Result.Complete, scan.Result.Problem,
+        scan.Result.OdometerKm, scan.Result.Voltage, scan.Result.Scope?.Select(a => (int)a).ToList(),
         scan.Result.Modules.Select(m => ModuleView.From(m, describe)).ToList());
 }
 

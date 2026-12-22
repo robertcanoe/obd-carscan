@@ -73,6 +73,9 @@ public sealed record ScanResult
 
     public string? Vin { get; init; }
 
+    /// <summary>La tensión más baja de la batería leída durante el escaneo, en voltios.</summary>
+    public double? Voltage { get; init; }
+
     /// <summary>Kilometraje que dio la DDE en el momento del escaneo.</summary>
     public int? OdometerKm { get; init; }
 

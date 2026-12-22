@@ -35,6 +35,8 @@ public static class ServiceHost
     {
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = args ?? [] });
         builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
+        // Si no arranca lo cuenta Program, en una línea y no en una traza.
+        builder.Logging.AddFilter("Microsoft.Extensions.Hosting.Internal.Host", LogLevel.None);
         // Solo en el propio equipo (127.0.0.1); las variables de entorno de URL no lo cambian.
         builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, options.Port));
         builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(2));
@@ -48,7 +50,8 @@ public static class ServiceHost
         services.AddSingleton(options);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(new SessionKey(options.FixedKey));
-        services.AddSingleton(new Database(options.Database));
+        services.AddSingleton(new Database(options.Database, options.Origin));
+        services.AddSingleton(_ => new DataLock(options.Database));
         services.AddSingleton<LogStore>();
         services.AddSingleton<SettingsStore>();
         services.AddSingleton<ScanStore>();
@@ -87,7 +90,16 @@ public static class ServiceHost
         MapInterface(app);
         if (!documentGeneration)
         {
-            Wire(app);
+            try
+            {
+                Wire(app, options);
+            }
+            catch
+            {
+                // Suelta la base de datos y el bloqueo de la carpeta.
+                ((IDisposable)app).Dispose();
+                throw;
+            }
         }
 
         return app;
@@ -110,9 +122,11 @@ public static class ServiceHost
     }
 
     /// <summary>Base de datos, perfil, avisos entre piezas, y arranque y parada ordenados.</summary>
-    private static void Wire(WebApplication app)
+    private static void Wire(WebApplication app, ServiceOptions options)
     {
         var services = app.Services;
+        PrivateFiles.CreateFolder(options.DataDirectory);
+        services.GetRequiredService<DataLock>();
         services.GetRequiredService<Database>().Initialize();
         var profile = services.GetRequiredService<ProfileManager>();
         var session = services.GetRequiredService<DiagnosisSession>();
@@ -121,7 +135,6 @@ public static class ServiceHost
         var scans = services.GetRequiredService<ScanService>();
         var telemetry = services.GetRequiredService<TelemetryService>();
         var log = services.GetRequiredService<LogStore>();
-        var options = services.GetRequiredService<ServiceOptions>();
 
         var recordings = services.GetRequiredService<RecordingService>();
         if (services.GetRequiredService<RecordingStore>().CloseDangling() is > 0 and var closed)

@@ -56,7 +56,7 @@ public sealed class VehicleViews(ScanStore store, ProfileManager profile, Catalo
         var odometer = store.LatestOdometer(vehicle.Id);
         return new(
             vehicle.Vin is null ? null : Vin.Mask(vehicle.Vin), odometer?.Km, odometer?.At, engine?.Sgbd,
-            engine?.PartNumber, engine?.ProductionDate, store.LatestFullScan()?.StartedAt, modules.Count);
+            engine?.PartNumber, engine?.ProductionDate, store.LatestFullScan(vehicle.Id)?.StartedAt, modules.Count);
     }
 
     public string? FullVin() => store.CurrentVehicle()?.Vin;
@@ -68,7 +68,7 @@ public sealed class VehicleViews(ScanStore store, ProfileManager profile, Catalo
         var latest = vehicle is null ? [] : store.LatestReads(vehicle.Id);
         var known = vehicle is null ? [] : store.Modules(vehicle.Id).ToDictionary(m => (byte)m.Address);
 
-        var scanned = vehicle is not null && store.LatestFullScan() is not null;
+        var scanned = vehicle is not null && store.LatestFullScan(vehicle.Id) is not null;
         var items = new List<ServiceItem>();
         var sources = new List<ServiceSource>();
         foreach (var address in Scanner.IntervalModules)

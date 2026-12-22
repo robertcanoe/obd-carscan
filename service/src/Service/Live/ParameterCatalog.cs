@@ -22,7 +22,8 @@ public sealed record ParameterCatalog(
 /// <summary>El catálogo de parámetros en vivo de la variante de DDE identificada.</summary>
 public sealed class CatalogService(DiagnosisSession session, SettingsStore settings, TimeProvider time, LogStore log)
 {
-    private const string Key = "parameter.validations";
+    /// <summary>La clave de ajustes con lo que se ha contrastado en el coche.</summary>
+    public const string SettingKey = "parameter.validations";
 
     /// <summary>Anexo A: en una grabación de otro E90 estos dieron valores imposibles.</summary>
     private static readonly Dictionary<string, string> Notes = new(StringComparer.Ordinal)
@@ -88,7 +89,7 @@ public sealed class CatalogService(DiagnosisSession session, SettingsStore setti
                 variant.Remove(name);
             }
 
-            settings.Set(Key, all);
+            settings.Set(SettingKey, all);
         }
 
         log.Audit("parámetro contrastado", new { variante = engine.Sgbd, parametro = name, contrastado = validated });
@@ -126,5 +127,5 @@ public sealed class CatalogService(DiagnosisSession session, SettingsStore setti
     }
 
     private Dictionary<string, Dictionary<string, DateTimeOffset>> Validations() =>
-        settings.Get<Dictionary<string, Dictionary<string, DateTimeOffset>>>(Key) ?? [];
+        settings.Get<Dictionary<string, Dictionary<string, DateTimeOffset>>>(SettingKey) ?? [];
 }

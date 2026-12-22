@@ -182,7 +182,7 @@ public sealed class LiveTests
     {
         await using var service = await RunningService.Start();
         var store = service.Service<RecordingStore>();
-        var vehicle = service.Service<ScanStore>().Vehicle(null);
+        var vehicle = service.Service<ScanStore>().CurrentOrNew();
         var channels = Enumerable.Range(0, 6).Select(c => new RecordingChannel($"P{c}", "u", $"Canal {c}")).ToList();
         var id = store.Create(vehicle.Id, "Una hora", DateTimeOffset.UtcNow, "d71n47c0", channels);
         // 10 lecturas por segundo durante una hora, con un pico y 10 s sin datos.

@@ -129,19 +129,20 @@ public static class ApiEndpoints
             views.Diff(from, to) is { } diff ? TypedResults.Ok(diff) : TypedResults.NotFound());
 
         api.MapGet("/scans/{id:long}/report", Results<FileContentHttpResult, NotFound> (
-            long id, bool? vin, DiagnosisViews views, ScanStore store, TimeProvider time, LogStore log) =>
+            long id, bool? vin, DiagnosisViews views, ScanStore store, Database database, TimeProvider time,
+            LogStore log) =>
         {
             if (views.Scan(id) is not { } scan)
             {
                 return TypedResults.NotFound();
             }
 
-            // El bastidor solo se incluye si se pide expresamente (T-209).
-            var number = vin == true ? store.CurrentVehicle()?.Vin : null;
+            // El bastidor solo se incluye si se pide expresamente (T-209), y es el del coche de ese escaneo.
+            var number = vin == true ? store.Vehicle(scan.VehicleId)?.Vin : null;
             log.Audit("informe", new { escaneo = id, conBastidor = number is not null });
-            var html = HtmlReport.Write(scan, number, time.GetLocalNow());
+            var html = HtmlReport.Write(scan, number, time.GetLocalNow(), database.Origin);
             return TypedResults.File(Encoding.UTF8.GetBytes(html), "text/html; charset=utf-8",
-                $"informe-e90-{scan.StartedAt.ToLocalTime():yyyyMMdd-HHmm}.html");
+                database.Origin.FileName($"informe-e90-{scan.StartedAt.ToLocalTime():yyyyMMdd-HHmm}.html"));
         });
 
         api.MapGet("/modules", (DiagnosisViews views) => TypedResults.Ok(views.Inventory()));
@@ -175,13 +176,13 @@ public static class ApiEndpoints
         api.MapGet("/audit", (LogStore log, int? limit) =>
             TypedResults.Ok(log.RecentAudit(Math.Clamp(limit ?? 200, 1, 1000))));
 
-        api.MapGet("/audit/export", (LogStore log, ScanStore store, TimeProvider time) =>
+        api.MapGet("/audit/export", (LogStore log, ScanStore store, Database database, TimeProvider time) =>
         {
-            var vins = store.CurrentVehicle()?.Vin is { } vin ? new[] { vin } : [];
+            var vins = store.Vins();
             var telegrams = log.Telegrams(ExportLimit).Reverse().Select(t => new ExportedTelegram(t.At, t.JobId,
                 t.JobKind, t.Address.ToString("X2"), t.Addressing, t.Request,
                 Redaction.Response(t.Request, t.Response, vins), t.Status, t.Nrc, t.DurationMs, t.Error)).ToList();
-            return TypedResults.Ok(new AuditExport(time.GetUtcNow(), AppInfo.Version,
+            return TypedResults.Ok(new AuditExport(time.GetUtcNow(), AppInfo.Version, database.Origin,
                 log.RecentAudit(ExportLimit).Reverse().ToList(), telegrams));
         });
     }

@@ -19,6 +19,8 @@ public sealed class DatabaseTests
                 CREATE TABLE scan(id INTEGER PRIMARY KEY, vehicle_id INTEGER NOT NULL REFERENCES vehicle(id),
                     started_at TEXT NOT NULL, finished_at TEXT, complete INTEGER NOT NULL, problem TEXT,
                     odometer_km INTEGER);
+                CREATE TABLE audit(id INTEGER PRIMARY KEY, at TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT NOT NULL);
+                INSERT INTO audit VALUES (1, '2026-12-01T09:00:00+00:00', 'servicio iniciado', '{"simulador":false}');
                 INSERT INTO vehicle VALUES (1, NULL, '2026-12-01T10:00:00+00:00');
                 INSERT INTO scan VALUES (1, 1, '2026-12-01T10:00:00+00:00', NULL, 1, NULL, 1234);
                 PRAGMA user_version=1;
@@ -26,7 +28,7 @@ public sealed class DatabaseTests
             command.ExecuteNonQuery();
         }
 
-        var database = new Database(path);
+        var database = new Database(path, DataOrigin.Real);
         database.Initialize();
         var scans = new ScanStore(database, TimeProvider.System).List();
 
@@ -58,6 +60,8 @@ public sealed class DatabaseTests
                     identification_hex TEXT, faults_status TEXT NOT NULL, faults_problem TEXT,
                     faults_read INTEGER NOT NULL, info_status TEXT NOT NULL, info_json TEXT,
                     PRIMARY KEY(scan_id, address));
+                CREATE TABLE audit(id INTEGER PRIMARY KEY, at TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT NOT NULL);
+                INSERT INTO audit VALUES (1, '2026-12-01T09:00:00+00:00', 'servicio iniciado', '{"simulador":false}');
                 INSERT INTO vehicle VALUES (1, NULL, '2026-12-01T10:00:00+00:00');
                 INSERT INTO scan VALUES (1, 1, '2026-12-01T10:00:00+00:00', NULL, 1, NULL, 1234, NULL);
                 INSERT INTO scan_module VALUES (1, 18, 'Ok', NULL, 'd71n47c0', 0, NULL, NULL, 'Ok', NULL, 1, 'Ok', NULL);
@@ -66,7 +70,7 @@ public sealed class DatabaseTests
             command.ExecuteNonQuery();
         }
 
-        var database = new Database(path);
+        var database = new Database(path, DataOrigin.Real);
         database.Initialize();
         var store = new ScanStore(database, TimeProvider.System);
 

@@ -6,8 +6,11 @@ import { FaultCard } from "../components/FaultCard";
 import { Icon } from "../components/Icon";
 import { ScanControls } from "../components/ScanControls";
 import { presence, SEVERITY } from "../components/status";
-import { hex, plural, when } from "../lib/format";
+import { hex, number, plural, when } from "../lib/format";
 import { useResource } from "../state/useResource";
+
+/** El mismo aviso que da el servicio mientras se escanea. */
+const LOW_VOLTAGE = 12;
 
 const LEVELS: SeverityLevel[] = ["high", "medium", "low", "info"];
 
@@ -122,6 +125,7 @@ function Comparison({ from, to }: { from: number; to: number }) {
   const { data, error } = useResource<Diff>(`/api/scans/${from}/diff/${to}`);
   if (error) return <Notice tone="text-high">{error}</Notice>;
   if (!data) return <p className="text-muted">Comparando…</p>;
+  if (data.problem) return <Notice>{data.problem}</Notice>;
   const sections = [
     ["new", "Nuevas", "triangle", "text-high"],
     ["gone", "Ya no están", "check", "text-ok"],
@@ -175,9 +179,13 @@ function Scans() {
 
   // Los más recientes primero.
   const to = chosen.to ?? data[0].id;
-  const from = chosen.from ?? data[1]?.id;
+  // Por defecto, con el anterior del mismo coche.
+  const newest = data.find((scan) => scan.id === to) ?? data[0];
+  const from = chosen.from ?? data.find((scan) => scan.id !== to && scan.vehicleId === newest.vehicleId)?.id;
+  const several = new Set(data.map((scan) => scan.vehicleId)).size > 1;
+  const car = (scan: ScanSummary) => scan.vinMasked?.slice(-4) ?? `sin bastidor, n.º ${scan.vehicleId}`;
   const label = (scan: ScanSummary) =>
-    `${when(scan.startedAt)}${scan.scope ? ` (solo ${scan.scope.map(hex).join(", ")})` : ""}`;
+    `${when(scan.startedAt)}${scan.scope ? ` (solo ${scan.scope.map(hex).join(", ")})` : ""}${several ? ` · coche ${car(scan)}` : ""}`;
 
   return (
     <div className="flex flex-col gap-3">
@@ -197,6 +205,9 @@ function Scans() {
               <th scope="col" className="label py-1 pr-3">
                 Sin respuesta
               </th>
+              <th scope="col" className="label py-1 pr-3">
+                Batería
+              </th>
               <th scope="col" className="label py-1">
                 Informe
               </th>
@@ -212,6 +223,10 @@ function Scans() {
                 <td className="py-1 pr-3">{scan.modules}</td>
                 <td className="py-1 pr-3">{scan.faults}</td>
                 <td className="py-1 pr-3">{scan.modulesWithoutAnswer}</td>
+                <td className={`py-1 pr-3 ${(scan.voltage ?? 99) < LOW_VOLTAGE ? "font-medium text-medium" : ""}`}>
+                  {scan.voltage === null ? "—" : `${number(scan.voltage, 1)} V`}
+                  {(scan.voltage ?? 99) < LOW_VOLTAGE && " · baja"}
+                </td>
                 <td className="py-1">
                   <button
                     type="button"

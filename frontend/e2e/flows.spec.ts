@@ -29,7 +29,7 @@ test("conectar, escanear, ver las averías, una centralita, el informe y el regi
     page.waitForEvent("download"),
     page.getByRole("button", { name: /Descargar el informe/ }).first().click(),
   ]);
-  expect(download.suggestedFilename()).toMatch(/^informe-e90-.*\.html$/);
+  expect(download.suggestedFilename()).toMatch(/^SIMULADO-informe-e90-.*\.html$/);
   expect(readFileSync(await download.path(), "utf8")).toContain("Informe de diagnóstico");
 
   await page.getByRole("link", { name: "Actividad", exact: true }).click();
@@ -194,7 +194,7 @@ test("copia de seguridad: descargarla, desconectar y restaurarla", async ({ page
     page.waitForEvent("download"),
     card.getByRole("button", { name: "Descargar copia" }).click(),
   ]);
-  expect(copy.suggestedFilename()).toMatch(/^obd-carscan-copia-.*\.sqlite$/);
+  expect(copy.suggestedFilename()).toMatch(/^SIMULADO-obd-carscan-copia-.*\.sqlite$/);
 
   await page.getByRole("button", { name: "Desconectar" }).click();
   await card.locator('input[type="file"]').setInputFiles(await copy.path());

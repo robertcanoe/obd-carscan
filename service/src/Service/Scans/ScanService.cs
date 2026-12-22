@@ -53,9 +53,9 @@ public sealed class ScanService(
         }
     }
 
-    /// <summary>Guarda un escaneo y apunta las variantes identificadas.</summary>
+    /// <summary>Guarda un escaneo y apunta las variantes identificadas y de qué coche son.</summary>
     /// <returns>Null si no hay nada que guardar: un escaneo sin ningún módulo no dice nada del coche.</returns>
-    public long? Save(ScanResult? result)
+    public SavedScan? Save(ScanResult? result)
     {
         if (result is not { Modules.Count: > 0 })
         {
@@ -70,7 +70,9 @@ public sealed class ScanService(
             }
         }
 
-        return store.Save(result);
+        var saved = store.Save(result, session.Vehicle?.Id);
+        session.Recognize(store.Vehicle(saved.VehicleId));
+        return saved;
     }
 
     public bool Cancel()
@@ -98,6 +100,7 @@ public sealed class ScanService(
         private DateTimeOffset _checkedAt;
         private int _speedFailures;
         private bool _byUser;
+        private double? _voltage;
 
         public bool Finished { get; private set; }
 
@@ -143,7 +146,7 @@ public sealed class ScanService(
         private bool CheckBeforeStarting()
         {
             _checkedAt = service.Time.GetUtcNow();
-            var speed = service.Session.ReadEssentials();
+            var speed = ReadEssentials();
             if (service.Session.Motion == Motion.Moving)
             {
                 return Done(null, "El coche se está moviendo: el escaneo se hace parado.");
@@ -167,7 +170,7 @@ public sealed class ScanService(
         private bool CheckWhileScanning()
         {
             _checkedAt = service.Time.GetUtcNow();
-            var speed = service.Session.ReadEssentials(once: _byUser);
+            var speed = ReadEssentials(once: _byUser);
             if (speed > 0)
             {
                 return Interrupt("El coche se ha puesto en marcha: se ha parado el escaneo.");
@@ -177,6 +180,18 @@ public sealed class ScanService(
             _speedFailures = speed is null && !_byUser ? _speedFailures + 1 : 0;
             return _speedFailures >= UnreadableSpeeds
                 && Interrupt("La DDE ha dejado de dar la velocidad: no consta que el coche siga parado.");
+        }
+
+        private double? ReadEssentials(bool once = false)
+        {
+            var speed = service.Session.ReadEssentials(once);
+            // La más baja: con poca batería, las centralitas pueden apuntar averías que no son reales.
+            if (service.Session.Snapshot.Voltage is { } volts && !(volts >= _voltage))
+            {
+                _voltage = volts;
+            }
+
+            return speed;
         }
 
         private bool Interrupt(string reason) => Done(_scanner!.Finish(complete: false, reason), reason);
@@ -199,7 +214,7 @@ public sealed class ScanService(
 
             Finished = true;
             _steps?.Dispose();
-            service.Completed(Id, result, problem, needsConfirmation);
+            service.Completed(Id, result is null ? null : result with { Voltage = _voltage }, problem, needsConfirmation);
             return true;
         }
     }
@@ -232,7 +247,7 @@ public sealed class ScanService(
     /// <param name="needsConfirmation">Se puede escanear si el usuario confirma que el coche está parado.</param>
     private void Completed(string jobId, ScanResult? result, string? problem, bool needsConfirmation)
     {
-        var scanId = Save(result);
+        var scanId = Save(result)?.Id;
         session.SetActivity(null);
         log.Audit("escaneo terminado",
             new { trabajo = jobId, escaneo = scanId, completo = result?.Complete ?? false, motivo = problem ?? result?.Problem });

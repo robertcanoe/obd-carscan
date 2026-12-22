@@ -79,18 +79,18 @@ public static class LiveEndpoints
         });
 
         api.MapGet("/recordings/{id:long}/csv", Results<FileContentHttpResult, NotFound> (
-            long id, RecordingStore recordings) =>
+            long id, RecordingStore recordings, Database database) =>
         {
             if (recordings.Get(id) is not { } recording)
             {
                 return TypedResults.NotFound();
             }
 
-            var csv = RecordingCsv.Write(recording, recordings.Samples(id, 0, long.MaxValue));
+            var csv = RecordingCsv.Write(recording, recordings.Samples(id, 0, long.MaxValue), database.Origin);
             // Con marca de orden de bytes para que las hojas de cálculo reconozcan los acentos.
             return TypedResults.File(
                 [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(csv)], "text/csv; charset=utf-8",
-                $"grabacion-e90-{recording.Summary.StartedAt.ToLocalTime():yyyyMMdd-HHmm}.csv");
+                database.Origin.FileName($"grabacion-e90-{recording.Summary.StartedAt.ToLocalTime():yyyyMMdd-HHmm}.csv"));
         });
 
         control.MapDelete("/recordings/{id:long}", Results<NoContent, NotFound, Conflict<ErrorResponse>> (

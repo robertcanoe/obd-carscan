@@ -1851,6 +1851,7 @@
         "required": [
           "exportedAt",
           "version",
+          "origin",
           "audit",
           "telegrams"
         ],
@@ -1862,6 +1863,9 @@
           },
           "version": {
             "type": "string"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/DataOrigin"
           },
           "audit": {
             "type": "array",
@@ -1995,6 +1999,13 @@
           "connected"
         ]
       },
+      "DataOrigin": {
+        "enum": [
+          "real",
+          "simulated",
+          null
+        ]
+      },
       "DiffFaultView": {
         "required": [
           "code",
@@ -2046,6 +2057,7 @@
           "to",
           "fromAt",
           "toAt",
+          "problem",
           "modules"
         ],
         "type": "object",
@@ -2065,6 +2077,12 @@
           "toAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "modules": {
             "type": "array",
@@ -2972,6 +2990,7 @@
         "required": [
           "version",
           "exportedAt",
+          "origin",
           "entries",
           "reminders"
         ],
@@ -2984,6 +3003,16 @@
           "exportedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "origin": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DataOrigin"
+              }
+            ]
           },
           "entries": {
             "type": "array",
@@ -4402,7 +4431,10 @@
           "faults",
           "modulesWithoutAnswer",
           "odometerKm",
-          "scope"
+          "scope",
+          "vehicleId",
+          "vinMasked",
+          "voltage"
         ],
         "type": "object",
         "properties": {
@@ -4458,23 +4490,46 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          "vehicleId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "vinMasked": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "voltage": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
       "ScanView": {
         "required": [
           "id",
+          "vehicleId",
           "startedAt",
           "finishedAt",
           "complete",
           "problem",
           "odometerKm",
+          "voltage",
           "scope",
           "modules"
         ],
         "type": "object",
         "properties": {
           "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "vehicleId": {
             "type": "integer",
             "format": "int64"
           },
@@ -4504,6 +4559,13 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "voltage": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           },
           "scope": {
             "type": [

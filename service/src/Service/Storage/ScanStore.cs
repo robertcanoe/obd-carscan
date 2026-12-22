@@ -16,11 +16,17 @@ public sealed record ModuleRecord(
     DateTimeOffset LastSeen);
 
 /// <param name="Scope">Direcciones de un reintento parcial; null si fue completo.</param>
+/// <param name="VehicleId">El coche escaneado: dos lecturas de coches distintos no se comparan.</param>
+/// <param name="VinMasked">Su bastidor, oculto salvo el final; null si no se pudo leer.</param>
+/// <param name="Voltage">La tensión más baja leída durante el escaneo.</param>
 public sealed record ScanSummary(
     long Id, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt, bool Complete, string? Problem, int Modules,
-    int Faults, int ModulesWithoutAnswer, int? OdometerKm, IReadOnlyList<int>? Scope);
+    int Faults, int ModulesWithoutAnswer, int? OdometerKm, IReadOnlyList<int>? Scope, long VehicleId, string? VinMasked,
+    double? Voltage);
 
 public sealed record StoredScan(long Id, long VehicleId, ScanResult Result);
+
+public sealed record SavedScan(long Id, long VehicleId);
 
 /// <summary>La última lectura de un módulo, sea cual sea el escaneo del que salió.</summary>
 public sealed record ModuleRead(long ScanId, DateTimeOffset At, ModuleScan Module);
@@ -37,23 +43,58 @@ public sealed class ScanStore(Database database, TimeProvider time)
     private sealed record StoredDetail(
         byte? Extended, ushort? PCode, int? Frequency, int? Counter, List<FaultRecord> Records, byte? Symptom = null);
 
-    /// <summary>
-    /// El coche al que pertenece un bastidor. Sin bastidor se usa el último visto; uno sin bastidor
-    /// adopta el primero que aparezca.
-    /// </summary>
-    public VehicleRecord Vehicle(string? vin) => database.Write(c => Vehicle(c, vin));
+    /// <summary>Cuántas centralitas tienen que ser las mismas para reconocer un coche sin su bastidor.</summary>
+    private const int SameModules = 3;
 
+    /// <summary>El coche escaneado más recientemente.</summary>
     public VehicleRecord? CurrentVehicle() => database.Read(Current);
 
-    private static VehicleRecord? Current(SqliteConnection c) => c.Query(
+    /// <summary>El coche del libro de mantenimiento: el último visto o, si no hay ninguno, uno todavía sin leer.</summary>
+    public VehicleRecord CurrentOrNew() => database.Write(c => Current(c) ?? Create(c, null));
+
+    /// <summary>
+    /// El coche al que se está conectado, por su electrónica del motor: para lo que se guarda sin haber escaneado.
+    /// </summary>
+    /// <param name="sameVehicle">El que ya se reconoció en esta conexión.</param>
+    public VehicleRecord WithEngine(Identification engine, long? sameVehicle) => database.Write(c =>
+    {
+        var vehicles = Vehicles(c);
+        if (vehicles.FirstOrDefault(v => v.Id == sameVehicle) is { } connected)
+        {
+            return connected;
+        }
+
+        var module = new ModuleScan(KwpRequests.EngineAddress) { Identification = engine };
+        var found = vehicles.FirstOrDefault(v => Modules(c, v.Id).Any(m => m.Address == module.Address && Same(m, module) == true))
+            ?? NeverConnected(c, vehicles);
+        if (found is null)
+        {
+            found = Create(c, null);
+            Remember(c, found.Id, module);
+        }
+
+        return found;
+    });
+
+    public VehicleRecord? Vehicle(long id) => database.Read(c => Vehicles(c).FirstOrDefault(v => v.Id == id));
+
+    /// <summary>Los bastidores conocidos: ninguno sale en lo que se exporta sin pedirlo.</summary>
+    public IReadOnlyList<string> Vins() => database.Read(c => Vehicles(c).Select(v => v.Vin).OfType<string>().ToList());
+
+    private static VehicleRecord? Current(SqliteConnection c) => Vehicles(c).FirstOrDefault();
+
+    /// <summary>Todos los coches, el escaneado más recientemente primero.</summary>
+    private static IReadOnlyList<VehicleRecord> Vehicles(SqliteConnection c) => c.Query(
         """
         SELECT v.id, v.vin, v.created_at FROM vehicle v
         LEFT JOIN scan s ON s.vehicle_id = v.id
-        GROUP BY v.id ORDER BY MAX(s.started_at) DESC, v.id DESC LIMIT 1
+        GROUP BY v.id ORDER BY MAX(s.started_at) DESC, v.id DESC
         """,
-        r => new VehicleRecord(r.GetInt64(0), r.TextOrNull(1), r.Time(2))).FirstOrDefault();
+        r => new VehicleRecord(r.GetInt64(0), r.TextOrNull(1), r.Time(2)));
 
-    public IReadOnlyList<ModuleRecord> Modules(long vehicleId) => database.Read(c => c.Query(
+    public IReadOnlyList<ModuleRecord> Modules(long vehicleId) => database.Read(c => Modules(c, vehicleId));
+
+    private static IReadOnlyList<ModuleRecord> Modules(SqliteConnection c, long vehicleId) => c.Query(
         """
         SELECT address, sgbd, part_number, variant_index, family, production_date, coding_index, hardware, supplier,
             software, first_seen, last_seen FROM module WHERE vehicle_id = $vehicle ORDER BY address
@@ -62,46 +103,116 @@ public sealed class ScanStore(Database database, TimeProvider time)
             r.TextOrNull(5) is { } date ? DateOnly.Parse(date, CultureInfo.InvariantCulture) : null,
             (int?)r.LongOrNull(6), (int?)r.LongOrNull(7), (int?)r.LongOrNull(8),
             r.TextOrNull(9)?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [], r.Time(10), r.Time(11)),
-        ("$vehicle", vehicleId)));
+        ("$vehicle", vehicleId));
 
-    public long Save(ScanResult scan) => database.Write(c =>
+    /// <param name="sameVehicle">El coche que ya se reconoció en esta misma conexión, si lo hay.</param>
+    public SavedScan Save(ScanResult scan, long? sameVehicle = null) => database.Write(c =>
     {
-        var vehicle = Vehicle(c, scan.Vin);
+        var vehicle = VehicleOf(c, scan, sameVehicle);
         var id = c.Insert(
             """
-            INSERT INTO scan(vehicle_id, started_at, finished_at, complete, problem, odometer_km, scope, filter_json)
-            VALUES ($vehicle, $started, $finished, $complete, $problem, $km, $scope, $filter)
+            INSERT INTO scan(vehicle_id, started_at, finished_at, complete, problem, odometer_km, scope, filter_json, voltage)
+            VALUES ($vehicle, $started, $finished, $complete, $problem, $km, $scope, $filter, $voltage)
             """,
             ("$vehicle", vehicle.Id), ("$started", scan.StartedAt.Stamp()), ("$finished", scan.FinishedAt?.Stamp()),
             ("$complete", scan.Complete ? 1 : 0), ("$problem", scan.Problem), ("$km", scan.OdometerKm),
             ("$scope", scan.Scope is null ? null : string.Join(',', scan.Scope.Select(a => a.ToString("X2")))),
-            ("$filter", scan.Filter is null ? null : Json(scan.Filter)));
+            ("$filter", scan.Filter is null ? null : Json(scan.Filter)), ("$voltage", scan.Voltage));
         foreach (var module in scan.Modules)
         {
             SaveModule(c, id, module);
             Remember(c, vehicle.Id, module);
         }
 
-        return id;
+        return new SavedScan(id, vehicle.Id);
     });
 
-    public IReadOnlyList<ScanSummary> List(int limit = 100) => database.Read(c => c.Query(
+    /// <summary>
+    /// A qué coche pertenece un escaneo. Lo dice el bastidor; sin él, la conexión en la que ya se reconoció o las piezas de
+    /// sus centralitas. Si nada lo dice es un coche nuevo: nunca se atribuye al último visto por no saber más.
+    /// </summary>
+    private VehicleRecord VehicleOf(SqliteConnection c, ScanResult scan, long? sameVehicle)
+    {
+        var vehicles = Vehicles(c);
+        if (scan.Vin is { } vin && vehicles.FirstOrDefault(v => v.Vin == vin) is { } known)
+        {
+            return known;
+        }
+
+        // Con un bastidor que no se conocía solo puede ser uno de los que aún no lo tienen.
+        var candidates = scan.Vin is null ? vehicles : vehicles.Where(v => v.Vin is null).ToList();
+        var found = candidates.FirstOrDefault(v => v.Id == sameVehicle)
+            ?? candidates.FirstOrDefault(v => IsSameCar(Modules(c, v.Id), scan.Modules))
+            ?? NeverConnected(c, vehicles);
+        if (found is null)
+        {
+            return Create(c, scan.Vin);
+        }
+
+        if (scan.Vin is not null)
+        {
+            c.Execute("UPDATE vehicle SET vin = $vin WHERE id = $id", ("$vin", scan.Vin), ("$id", found.Id));
+        }
+
+        return found with { Vin = scan.Vin ?? found.Vin };
+    }
+
+    /// <summary>El libro se pudo empezar antes de conectar ningún coche: ese es el primero que se conecta.</summary>
+    private static VehicleRecord? NeverConnected(SqliteConnection c, IReadOnlyList<VehicleRecord> vehicles) =>
+        vehicles is [{ Vin: null } only] && c.Query(
+            "SELECT 1 FROM scan WHERE vehicle_id = $id UNION SELECT 1 FROM module WHERE vehicle_id = $id", _ => 1,
+            ("$id", only.Id)).Count == 0
+            ? only
+            : null;
+
+    /// <summary>
+    /// Mismas piezas, fabricadas el mismo día, en casi todas las centralitas que se pueden comparar: alguna se ha podido
+    /// sustituir.
+    /// </summary>
+    private static bool IsSameCar(IReadOnlyList<ModuleRecord> known, IReadOnlyList<ModuleScan> read)
+    {
+        var compared = read
+            .Select(m => known.FirstOrDefault(k => k.Address == m.Address) is { } record ? Same(record, m) : null)
+            .Where(same => same is not null)
+            .ToList();
+        var equal = compared.Count(same => same == true);
+        return equal >= SameModules && equal * 4 >= compared.Count * 3;
+    }
+
+    /// <summary>Null si alguna de las dos no dice su pieza o su fecha.</summary>
+    private static bool? Same(ModuleRecord known, ModuleScan read) =>
+        read.Identification is { PartNumber: { } part, ProductionDate: { } date }
+        && known is { PartNumber: { } knownPart, ProductionDate: { } knownDate }
+            ? part == knownPart && date == knownDate
+            : null;
+
+    private VehicleRecord Create(SqliteConnection c, string? vin)
+    {
+        var now = time.GetUtcNow();
+        var id = c.Insert("INSERT INTO vehicle(vin, created_at) VALUES ($vin, $at)", ("$vin", vin), ("$at", now.Stamp()));
+        return new VehicleRecord(id, vin, now);
+    }
+
+    /// <param name="vehicleId">Solo los de un coche.</param>
+    public IReadOnlyList<ScanSummary> List(int limit = 100, long? vehicleId = null) => database.Read(c => c.Query(
         """
         SELECT s.id, s.started_at, s.finished_at, s.complete, s.problem,
             (SELECT COUNT(*) FROM scan_module m WHERE m.scan_id = s.id AND m.status = 'Ok'),
             (SELECT COUNT(*) FROM fault f WHERE f.scan_id = s.id),
             (SELECT COUNT(*) FROM scan_module m WHERE m.scan_id = s.id AND m.status <> 'NotInstalled'
                 AND (m.status <> 'Ok' OR m.faults_read = 0)),
-            s.odometer_km, s.scope
-        FROM scan s ORDER BY s.id DESC LIMIT $limit
+            s.odometer_km, s.scope, s.vehicle_id, v.vin, s.voltage
+        FROM scan s JOIN vehicle v ON v.id = s.vehicle_id
+        WHERE $vehicle IS NULL OR s.vehicle_id = $vehicle ORDER BY s.id DESC LIMIT $limit
         """,
         r => new ScanSummary(r.GetInt64(0), r.Time(1), r.IsDBNull(2) ? null : r.Time(2), r.GetInt64(3) != 0,
             r.TextOrNull(4), r.GetInt32(5), r.GetInt32(6), r.GetInt32(7), (int?)r.LongOrNull(8),
-            Scope(r.TextOrNull(9))?.Select(a => (int)a).ToList()),
-        ("$limit", limit)));
+            Scope(r.TextOrNull(9))?.Select(a => (int)a).ToList(), r.GetInt64(10),
+            r.TextOrNull(11) is { } vin ? Vin.Mask(vin) : null, r.IsDBNull(12) ? null : r.GetDouble(12)),
+        ("$limit", limit), ("$vehicle", vehicleId)));
 
-    /// <summary>El último escaneo completo (no un reintento de módulos sueltos).</summary>
-    public ScanSummary? LatestFullScan() => List(500).FirstOrDefault(s => s.Scope is null);
+    /// <summary>El último escaneo completo de un coche (no un reintento de módulos sueltos).</summary>
+    public ScanSummary? LatestFullScan(long vehicleId) => List(500, vehicleId).FirstOrDefault(s => s.Scope is null);
 
     /// <summary>La última lectura de cada módulo del coche.</summary>
     public IReadOnlyList<ModuleRead> LatestReads(long vehicleId) => database.Read(c =>
@@ -166,12 +277,13 @@ public sealed class ScanStore(Database database, TimeProvider time)
     {
         var header = c.Query(
             """
-            SELECT vehicle_id, started_at, finished_at, complete, problem, odometer_km, scope, filter_json
+            SELECT vehicle_id, started_at, finished_at, complete, problem, odometer_km, scope, filter_json, voltage
             FROM scan WHERE id = $id
             """,
             r => (Vehicle: r.GetInt64(0), Started: r.Time(1), Finished: r.IsDBNull(2) ? (DateTimeOffset?)null : r.Time(2),
                 Complete: r.GetInt64(3) != 0, Problem: r.TextOrNull(4), Km: (int?)r.LongOrNull(5),
-                Scope: Scope(r.TextOrNull(6)), Filter: r.TextOrNull(7)),
+                Scope: Scope(r.TextOrNull(6)), Filter: r.TextOrNull(7),
+                Voltage: r.IsDBNull(8) ? (double?)null : r.GetDouble(8)),
             ("$id", id)).ToList();
         if (header.Count == 0)
         {
@@ -189,38 +301,9 @@ public sealed class ScanStore(Database database, TimeProvider time)
             Modules = ReadModules(c, id),
             Scope = h.Scope,
             Filter = h.Filter is null ? null : JsonSerializer.Deserialize<FilterReading>(h.Filter, LogStore.JsonOptions),
+            Voltage = h.Voltage,
         });
     });
-
-    private VehicleRecord Vehicle(SqliteConnection c, string? vin)
-    {
-        var vehicles = c.Query("SELECT id, vin, created_at FROM vehicle ORDER BY id",
-            r => new VehicleRecord(r.GetInt64(0), r.TextOrNull(1), r.Time(2)));
-        if (vin is null)
-        {
-            if (Current(c) is { } current)
-            {
-                return current;
-            }
-        }
-        else
-        {
-            if (vehicles.FirstOrDefault(v => v.Vin == vin) is { } same)
-            {
-                return same;
-            }
-
-            if (vehicles.FirstOrDefault(v => v.Vin is null) is { } anonymous)
-            {
-                c.Execute("UPDATE vehicle SET vin = $vin WHERE id = $id", ("$vin", vin), ("$id", anonymous.Id));
-                return anonymous with { Vin = vin };
-            }
-        }
-
-        var now = time.GetUtcNow();
-        var id = c.Insert("INSERT INTO vehicle(vin, created_at) VALUES ($vin, $at)", ("$vin", vin), ("$at", now.Stamp()));
-        return new VehicleRecord(id, vin, now);
-    }
 
     private static void SaveModule(SqliteConnection c, long scanId, ModuleScan module)
     {
