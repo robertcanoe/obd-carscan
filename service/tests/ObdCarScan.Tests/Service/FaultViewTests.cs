@@ -169,6 +169,8 @@ public sealed class FaultViewTests
         Assert.Contains("Informe de diagnóstico", report, StringComparison.Ordinal);
         Assert.Contains("4CE0", report, StringComparison.Ordinal);
         Assert.DoesNotContain(SimulatedCar.DemoVin, report, StringComparison.Ordinal);
+        // La fecha va en español aunque el programa funcione sin ICU.
+        Assert.Matches(@"Escaneo del \d{1,2} de [a-z]+ de \d{4}, \d{2}:\d{2}", report);
 
         var asked = await (await service.Send(HttpMethod.Get, $"/api/scans/{id}/report?vin=true", null))
             .Content.ReadAsStringAsync();

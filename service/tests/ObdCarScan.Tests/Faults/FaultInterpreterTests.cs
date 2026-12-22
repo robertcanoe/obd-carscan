@@ -45,7 +45,7 @@ public sealed class FaultInterpreterTests
         var record = Assert.Single(description.Records);
         Assert.Equal(186_576, record.MileageKm);
         Assert.Equal([800.0, 84.0, 305.0], record.Values.Select(v => v.Value!.Value));
-        Assert.Equal(["rpm", "degC", "bar"], record.Values.Select(v => v.Unit));
+        Assert.Equal(["rpm", "°C", "bar"], record.Values.Select(v => v.Unit));
         // Los textos de prueba no coinciden con la huella de las traducciones reales: no se inventan.
         Assert.Null(description.Translation);
         Assert.Equal("Prueba régimen", record.Values[0].Name);

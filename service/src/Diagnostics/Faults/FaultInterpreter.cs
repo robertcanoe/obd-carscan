@@ -59,7 +59,7 @@ public sealed class FaultInterpreter(ProfileStore? profile, Translations transla
         var records = detail?.Records.Select(r => new FaultReading(r.MileageKm,
             r.Values.Select(v => new EnvironmentReading(
                 translations.Environment(variant!.Sgbd, v.Id, v.SourceName)?.Text ?? v.SourceName,
-                v.SourceName, v.Unit, v.Value, v.Text, v.Raw)).ToList())).ToList() ?? [];
+                v.SourceName, Units.Display(v.Unit), v.Value, v.Text, v.Raw)).ToList())).ToList() ?? [];
 
         return new FaultDescription(
             original,

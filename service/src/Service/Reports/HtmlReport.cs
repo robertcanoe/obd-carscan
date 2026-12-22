@@ -15,7 +15,20 @@ namespace ObdCarScan.Service.Reports;
 /// </summary>
 public static class HtmlReport
 {
-    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
+    private static readonly CultureInfo Spanish = SpanishFormat();
+
+    /// <summary>El servicio funciona sin ICU (globalización invariante): el formato español se define aquí.</summary>
+    private static CultureInfo SpanishFormat()
+    {
+        string[] months = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+            "septiembre", "octubre", "noviembre", "diciembre", ""];
+        var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        culture.NumberFormat.NumberDecimalSeparator = ",";
+        culture.NumberFormat.NumberGroupSeparator = ".";
+        culture.DateTimeFormat.MonthNames = months;
+        culture.DateTimeFormat.MonthGenitiveNames = months;
+        return CultureInfo.ReadOnly(culture);
+    }
 
     private const string Style = """
         body{font:14px/1.45 system-ui,sans-serif;margin:24px;color:#161616;max-width:900px}
@@ -87,7 +100,7 @@ public static class HtmlReport
 
         if (module.Identification?.ProductionDate is { } date)
         {
-            identification.Add($"fabricada el {date.ToString("d MMMM yyyy", Spanish)}");
+            identification.Add($"fabricada el {date.ToString("d 'de' MMMM 'de' yyyy", Spanish)}");
         }
 
         identification.Add(module.Sgbd is { } sgbd ? $"variante {sgbd}" : "no identificado");
@@ -181,7 +194,7 @@ public static class HtmlReport
         _ => "Informativa",
     };
 
-    private static string Date(DateTimeOffset at) => at.ToLocalTime().ToString("d MMMM yyyy HH:mm", Spanish);
+    private static string Date(DateTimeOffset at) => at.ToLocalTime().ToString("d 'de' MMMM 'de' yyyy, HH:mm", Spanish);
 
     private static string Encode(string text) => WebUtility.HtmlEncode(text);
 }

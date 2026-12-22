@@ -3,7 +3,6 @@
   <PropertyGroup>
     <AssemblyName>obd-carscan</AssemblyName>
     <RootNamespace>ObdCarScan.Service</RootNamespace>
-    <InvariantGlobalization>true</InvariantGlobalization>
     <!-- Los tipos del frontend se generan desde este documento (T-106). -->
     <OpenApiDocumentsDirectory>$(MSBuildThisFileDirectory)../../../frontend/src/api</OpenApiDocumentsDirectory>
     <OpenApiGenerateDocumentsOptions>--file-name openapi</OpenApiGenerateDocumentsOptions>
@@ -19,6 +18,10 @@
     <ProjectReference Include="../Diagnostics/ObdCarScan.Diagnostics.csproj" />
     <ProjectReference Include="../Engine/ObdCarScan.Engine.csproj" />
     <ProjectReference Include="../../tools/CableSimulator/ObdCarScan.CableSimulator.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- La interfaz compilada viaja junto al programa: se sirve desde su carpeta. -->
+    <Content Update="wwwroot/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ObdCarScan.Tests" />
