@@ -109,6 +109,36 @@ public sealed class CableCheckTests
         Assert.Contains("1 sin respuesta", done.GetProperty("summary").GetString(), StringComparison.Ordinal);
     }
 
+    /// <param name="lost">Uno suelto se cuenta y se sigue; dos seguidos ya no.</param>
+    [Theory]
+    [InlineData(1, "occasional", 120)]
+    [InlineData(2, "unreliable", 51)]
+    public async Task Un_eco_perdido_se_cuenta_aunque_al_repetir_la_pregunta_salga_bien(int lost, string verdict, int sent)
+    {
+        var (service, window) = await Connected();
+        await using var _ = service;
+        await using var __ = window;
+        service.Service<CableCheckService>().ShortRequests = 100;
+        var asked = 0;
+        service.Cable.Behaviour = (_, request) =>
+        {
+            if (request[0] == 0x1A && Interlocked.Increment(ref asked) == 50)
+            {
+                service.Cable.Losing = lost;
+            }
+
+            return Misbehaviour.None;
+        };
+
+        var (done, result) = await Check(service, window);
+
+        Assert.Equal(verdict, done.GetProperty("verdict").GetString());
+        Assert.Equal(1, Sum(result, "noEcho"));
+        Assert.Equal(sent, result.GetProperty("sent").GetInt32());
+        Assert.Equal(sent - 1, result.GetProperty("answered").GetInt32());
+        Assert.Contains("1 sin eco", done.GetProperty("summary").GetString(), StringComparison.Ordinal);
+    }
+
     /// <summary>La suma de comprobación es de un byte: hay daños que no nota, y son los peligrosos.</summary>
     [Fact]
     public async Task Una_sola_respuesta_cambiada_con_la_suma_bien_basta_para_no_fiarse()
@@ -320,7 +350,8 @@ public sealed class CableCheckTests
     [InlineData(600, 6, 0, 0, CableVerdict.Occasional)]
     [InlineData(600, 7, 0, 0, CableVerdict.Unreliable)]
     [InlineData(600, 0, 1, 0, CableVerdict.Unreliable)]
-    [InlineData(600, 0, 0, 1, CableVerdict.Unreliable)]
+    [InlineData(600, 0, 0, 6, CableVerdict.Occasional)]
+    [InlineData(600, 3, 0, 4, CableVerdict.Unreliable)]
     [InlineData(5, 5, 0, 0, CableVerdict.CarSilent)]
     [InlineData(1, 0, 0, 1, CableVerdict.NoEcho)]
     [InlineData(0, 0, 0, 0, CableVerdict.Interrupted)]
@@ -331,6 +362,10 @@ public sealed class CableCheckTests
 
         Assert.Equal(expected, CableCheckResult.Judge(series, null));
         Assert.Equal(CableVerdict.Interrupted, CableCheckResult.Judge(series, "Se ha parado."));
+        if (expected == CableVerdict.Occasional)
+        {
+            Assert.Equal(CableVerdict.Unreliable, CableCheckResult.Judge(series, null, cut: true));
+        }
     }
 
     [Fact]

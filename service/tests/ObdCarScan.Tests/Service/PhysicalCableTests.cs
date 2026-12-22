@@ -128,6 +128,23 @@ public sealed class PhysicalCableTests : IDisposable
         car.Clean();
     }
 
+    /// <summary>El cable salió malo y se ha enchufado otro sin cerrar el programa.</summary>
+    [Fact]
+    public void Si_se_ha_cambiado_el_cable_por_otro_se_usa_el_nuevo()
+    {
+        var car = new SessionHarness();
+        var cables = new SerialCableFactory(_ports, car.Settings);
+        cables.Choose(FakePorts.Kdcan, null);
+        _ports.Plugged[0] = FakePorts.Another;
+
+        Assert.Equal(FakePorts.Another, cables.Choose(null, FakePorts.Kdcan));
+
+        // Si no está claro cuál es el nuevo, se sigue con el de antes hasta que se elija.
+        _ports.Plugged[0] = FakePorts.Arduino;
+        Assert.Equal(FakePorts.Kdcan, cables.Choose(null, FakePorts.Kdcan));
+        car.Clean();
+    }
+
     [Fact]
     public async Task Sin_cable_se_dice_y_no_se_intenta_abrir_nada()
     {

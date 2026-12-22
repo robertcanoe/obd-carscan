@@ -3142,6 +3142,7 @@ export interface components {
             /** Format: double */
             durationMs: number;
             error: null | string;
+            resent: boolean;
         };
         FaultHistoryView: {
             /** Format: int64 */

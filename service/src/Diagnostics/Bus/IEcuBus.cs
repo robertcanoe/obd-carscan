@@ -43,11 +43,17 @@ public sealed record Exchange
     /// <summary>Error del motor de diagnosis, para el registro.</summary>
     public string? Error { get; init; }
 
+    /// <summary>Se perdió su eco y hubo que enviarla otra vez: el resultado es el de la segunda.</summary>
+    public bool Resent { get; init; }
+
     public bool IsOk => Status == ExchangeStatus.Ok;
 }
 
 /// <summary>Cómo enviar una petición.</summary>
-/// <param name="Retry">Permitir que el motor repita si no hay respuesta. Nunca en escrituras.</param>
+/// <param name="Retry">
+/// Permitir que el motor repita si no hay respuesta. Nunca en escrituras. Una lectura cuyo eco se pierde se repite siempre una vez:
+/// el eco lo devuelve el propio cable, así que eso no insiste a un coche que calla.
+/// </param>
 /// <param name="TimeoutMs">Espera máxima del primer byte de la respuesta.</param>
 /// <param name="PatienceMs">Cuánto se sigue escuchando, sin repetir la petición, a una centralita que pide tiempo.</param>
 public sealed record ExchangeOptions(bool Retry, int TimeoutMs, int PatienceMs)

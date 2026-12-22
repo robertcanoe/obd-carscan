@@ -74,7 +74,7 @@ public sealed class EdiabasBus : IEcuBus
         }
 
         var ediabas = new EdiabasNet();
-        var obd = new EdInterfaceObd();
+        var obd = virtualPort is null ? new SystemPortInterface() : new EdInterfaceObd();
         try
         {
             ediabas.EdInterfaceClass = obd;
@@ -100,33 +100,49 @@ public sealed class EdiabasBus : IEcuBus
         }
     }
 
+    /// <remarks>
+    /// El motor llama a casi todo esto desde un hilo suyo: una excepción ahí cerraría el programa. Con el puerto del sistema la
+    /// convierte él en un fallo, y aquí se hace lo mismo.
+    /// </remarks>
     private static void Attach(EdInterfaceObd obd, IVirtualSerialPort port)
     {
-        obd.InterfaceConnectFunc = (_, _) => port.Open();
-        obd.InterfaceDisconnectFunc = () =>
+        obd.InterfaceConnectFunc = (_, _) => Works(port.Open);
+        obd.InterfaceDisconnectFunc = () => Works(() =>
         {
             port.Close();
             return true;
-        };
-        obd.InterfaceSetConfigFunc = (_, _, _, _, _) => port.Configure()
+        });
+        obd.InterfaceSetConfigFunc = (_, _, _, _, _) => Works(port.Configure)
             ? EdInterfaceObd.InterfaceErrorResult.NoError
             : EdInterfaceObd.InterfaceErrorResult.ConfigError;
-        obd.InterfaceSetDtrFunc = _ => port.Configure();
-        obd.InterfaceSetRtsFunc = _ => port.Configure();
+        obd.InterfaceSetDtrFunc = _ => Works(port.Configure);
+        obd.InterfaceSetRtsFunc = _ => Works(port.Configure);
         obd.InterfaceGetDsrFunc = (out bool dsr) =>
         {
             dsr = true;
             return true;
         };
         obd.InterfaceSetBreakFunc = _ => true;
-        obd.InterfacePurgeInBufferFunc = () =>
+        obd.InterfacePurgeInBufferFunc = () => Works(() =>
         {
             port.DiscardInput();
             return true;
-        };
-        obd.InterfaceSendDataFunc = (data, length, _, _) => port.Write(data.AsSpan(0, length));
+        });
+        obd.InterfaceSendDataFunc = (data, length, _, _) => Works(() => port.Write(data.AsSpan(0, length)));
         obd.InterfaceReceiveDataFunc = (buffer, offset, length, timeout, interByte, _) =>
-            port.Read(buffer.AsSpan(offset, length), timeout, interByte);
+            Works(() => port.Read(buffer.AsSpan(offset, length), timeout, interByte));
+    }
+
+    private static bool Works(Func<bool> step)
+    {
+        try
+        {
+            return step();
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException or TimeoutException)
+        {
+            return false;
+        }
     }
 
     /// <exception cref="WriteBlockedException">No es una lectura permitida: no se envía.</exception>
@@ -140,11 +156,13 @@ public sealed class EdiabasBus : IEcuBus
         // Sin nada que enviar, el motor solo sigue escuchando: la petición no se repite.
         byte[] listen = [];
         var send = telegram;
+        // Por lo que es, y no por cómo se ha pedido: una escritura no se repite nunca, porque no se sabe si llegó.
+        var repeatable = HardLimits.Shape(request) == OperationClass.Read;
         var resent = false;
         var foreign = 0;
         long? busyAt = null;
         Exchange Fail(ExchangeStatus status, string error) =>
-            Failed(address, requestCopy, started, watch, status, error);
+            Failed(address, requestCopy, started, watch, status, error) with { Resent = resent };
 
         try
         {
@@ -163,10 +181,10 @@ public sealed class EdiabasBus : IEcuBus
                 catch (EdiabasNet.EdiabasNetException e)
                 {
                     var status = Classify(e, send.Length == 0 ? 0 : options.Retry ? 2 : 1);
-                    if (e.ErrorCode == EdiabasNet.ErrorCodes.EDIABAS_IFH_0003 && status == ExchangeStatus.CommError
-                        && options.Retry && !resent)
+                    if (e.ErrorCode == EdiabasNet.ErrorCodes.EDIABAS_IFH_0003 && repeatable && !resent)
                     {
-                        // El eco llegó mezclado con una respuesta rezagada. Una lectura se puede repetir.
+                        // No volvió el eco, o llegó mezclado con una respuesta rezagada. Uno suelto no quiere decir que el cable
+                        // no funcione; dos seguidos, sí.
                         resent = true;
                         send = telegram;
                         continue;
@@ -192,7 +210,7 @@ public sealed class EdiabasBus : IEcuBus
                 switch (Recognize(address, requestCopy, response, out var data))
                 {
                     case Reply.Final:
-                        return Answer(address, requestCopy, data, started, watch);
+                        return Answer(address, requestCopy, data, started, watch) with { Resent = resent };
                     case Reply.Busy:
                         busyAt = watch.ElapsedMilliseconds;
                         break;
@@ -228,10 +246,19 @@ public sealed class EdiabasBus : IEcuBus
     public IReadOnlyList<Exchange> SendFunctional(ReadOnlySpan<byte> request, ExchangeOptions options)
     {
         _writes.Check(request, functional: true);
+        var requestCopy = request.ToArray();
+        var replies = Broadcast(requestCopy, options);
+        // Si no volvió ni el eco, no la ha oído nadie: repetirla no hace que contesten dos veces.
+        return replies is [{ Status: ExchangeStatus.CableError }]
+            ? [.. Broadcast(requestCopy, options).Select(r => r with { Resent = true })]
+            : replies;
+    }
+
+    private List<Exchange> Broadcast(byte[] requestCopy, ExchangeOptions options)
+    {
         var started = DateTimeOffset.Now;
         var watch = Stopwatch.StartNew();
-        var requestCopy = request.ToArray();
-        var telegram = BmwFastFrame.Functional(request);
+        var telegram = BmwFastFrame.Functional(requestCopy);
         var attempts = options.Retry ? 2 : 1;
         var answered = false;
         var replies = new List<Exchange>();

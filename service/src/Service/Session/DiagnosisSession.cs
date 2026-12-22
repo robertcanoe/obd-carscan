@@ -478,10 +478,11 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     void IExchangeLog.Exchanged(Exchange exchange, Addressing addressing)
     {
         _lastExchange = _time.GetUtcNow();
-        // Las lecturas automáticas buenas no se anotan: serían miles.
+        // Las lecturas automáticas no se anotan si salen bien: serían miles. Que haya que repetir una porque se perdió su eco,
+        // sí: es lo que delata a un cable malo.
         var job = _worker.Current;
         var routine = _probing || job is { Priority: JobPriority.Telemetry } && exchange.IsOk;
-        if (!routine)
+        if (!routine || exchange is { Resent: true, Status: not ExchangeStatus.CableError })
         {
             _log.Telegram(exchange, addressing, job?.Id, job?.Kind);
         }

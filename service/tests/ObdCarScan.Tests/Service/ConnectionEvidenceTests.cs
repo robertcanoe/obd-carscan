@@ -107,7 +107,7 @@ public sealed class ConnectionEvidenceTests : IDisposable
     [InlineData("2E1010", "physical", false)]
     [InlineData("30010700", "physical", false)]
     public void Se_distingue_una_lectura_conocida_de_todo_lo_demas(string request, string addressing, bool known) =>
-        Assert.Equal(known, ConnectionReport.IsKnownRead(new RequestCount(request, addressing, 1, 1, 0, 0, 0, 0, 10)));
+        Assert.Equal(known, ConnectionReport.IsKnownRead(new RequestCount(request, addressing, 1, 1, 0, 0, 0, 0, 0, 10)));
 
     [Fact]
     public async Task El_informe_cuenta_como_ha_ido_sin_el_bastidor_ni_respuestas_del_coche()

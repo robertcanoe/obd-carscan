@@ -45,7 +45,7 @@ public sealed record CableTiming(double Minimum, double Median, double Percentil
 /// Llegó una respuesta distinta de las demás a una pregunta que siempre se contesta igual: la suma de comprobación, de un solo
 /// byte, no lo notó.
 /// </param>
-/// <param name="NoEcho">Ni siquiera volvió el eco.</param>
+/// <param name="NoEcho">Ni siquiera volvió el eco, aunque al repetirla saliera bien.</param>
 public sealed record CableSeries(
     string Title, bool Long, int Planned, int Sent, int Answered, int Rejected, int Silent, int Damaged, int Changed, int NoEcho,
     CableTiming? Timing)
@@ -97,7 +97,8 @@ public sealed record CableCheckResult(
     };
 
     /// <param name="problem">Por qué no ha terminado, o null si ha terminado.</param>
-    public static CableVerdict Judge(IReadOnlyList<CableSeries> series, string? problem)
+    /// <param name="cut">Se perdieron dos ecos seguidos y la aplicación dio el cable por perdido.</param>
+    public static CableVerdict Judge(IReadOnlyList<CableSeries> series, string? problem, bool cut = false)
     {
         var sent = series.Sum(s => s.Sent);
         if (problem is not null || sent == 0)
@@ -116,7 +117,7 @@ public sealed record CableCheckResult(
             return series.Any(s => s.NoEcho > 0) ? CableVerdict.NoEcho : CableVerdict.CarSilent;
         }
 
-        return failed <= sent * Tolerated && series.All(s => s.Changed == 0 && s.NoEcho == 0)
+        return !cut && failed <= sent * Tolerated && series.All(s => s.Changed == 0)
             ? CableVerdict.Occasional
             : CableVerdict.Unreliable;
     }

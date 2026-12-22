@@ -65,7 +65,7 @@ Cómo: pulsa «Desconectar», quita el contacto y saca el cable de la toma. Anot
 1. **Con el contacto quitado**, el cable en la toma OBD y después el USB en el portátil.
 2. Pon el contacto sin arrancar. Desde aquí, no más de unos 15 minutos sin cargador (es un límite de prudencia propio, no un
    dato de BMW).
-3. En **Conexión**, pulsa «Usar este cable». En unos segundos debe salir **«Conectado · DDE»** y la tensión de la batería.
+3. En **Conexión**, pulsa «Conectar». En unos segundos debe salir **«Conectado · DDE»** y la tensión de la batería.
 4. Mira el cuadro: los mismos testigos que en la foto.
 5. Compara la tensión con la del polímetro. Una diferencia de 0,2 V entra en lo normal.
 
@@ -95,7 +95,8 @@ fallan. Tarda menos de un minuto.
    la foto.
 2. En **Conexión**, «Descargar el informe de conexión». Dice qué cable es, qué ha contestado, qué ha fallado y **qué se ha
    enviado al coche**. En «Peticiones anotadas» tiene que poner que **todas son lecturas conocidas**. Si pone otra cosa, no lo
-   uses más y enséñaselo a quien lleve el programa.
+   uses más y enséñaselo a quien lleve el programa. En la tabla de lo enviado, «Repetidas» debería ser cero: si no, el cable
+   pierde datos aunque la aplicación lo arregle.
 3. En **Actividad**, «Exportar registro y telegramas». En **Ajustes**, «Descargar copia».
 
 Con esos ficheros se puede corregir lo que no haya ido bien. El informe de conexión no lleva el bastidor; la copia de seguridad,

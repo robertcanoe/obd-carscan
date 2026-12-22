@@ -37,9 +37,10 @@ public sealed record SettingsResponse(string? BmwFolder, IReadOnlyList<string>? 
 
 public sealed record SettingsRequest(string? BmwFolder);
 
+/// <param name="Resent">Se perdió su eco y se envió dos veces.</param>
 public sealed record ExportedTelegram(
     DateTimeOffset At, string? JobId, string? JobKind, string Address, string Addressing, string Request,
-    string? Response, string Status, int? Nrc, double DurationMs, string? Error);
+    string? Response, string Status, int? Nrc, double DurationMs, string? Error, bool Resent);
 
 /// <param name="Omitted">Lo más antiguo que no cabe: cero si está todo.</param>
 public sealed record AuditExport(

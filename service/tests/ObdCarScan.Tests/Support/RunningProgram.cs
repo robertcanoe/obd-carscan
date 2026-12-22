@@ -25,7 +25,10 @@ internal sealed partial class RunningProgram : IDisposable
 
     public int Id => _process.Id;
 
-    public static RunningProgram Start(string data, params string[] options)
+    public static RunningProgram Start(string data, params string[] options) => Start(data, stuck: false, options);
+
+    /// <param name="stuck">Con un hilo atascado dentro (<see cref="StartupHook"/>).</param>
+    public static RunningProgram Start(string data, bool stuck, params string[] options)
     {
         var start = new ProcessStartInfo("dotnet")
         {
@@ -36,6 +39,11 @@ internal sealed partial class RunningProgram : IDisposable
         foreach (var argument in (string[])[Path.Combine(AppContext.BaseDirectory, "obd-carscan.dll"), "--no-browser", "--data", data, .. options])
         {
             start.ArgumentList.Add(argument);
+        }
+
+        if (stuck)
+        {
+            start.Environment["DOTNET_STARTUP_HOOKS"] = typeof(StartupHook).Assembly.Location;
         }
 
         var program = new RunningProgram(Process.Start(start)!);

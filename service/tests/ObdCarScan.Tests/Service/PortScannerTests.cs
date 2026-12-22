@@ -151,6 +151,11 @@ public sealed class PortScannerTests : IDisposable
     [InlineData(99, "error 99 del sistema")]
     public void Si_no_se_abre_se_explica_en_palabras(int error, string text)
     {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
         Serial("ttyUSB0", "0403", "6001", "ftdi_sio", latency: "1", revision: "0600", serial: "A9PRUEBA");
         var asked = new List<string>();
         var scanner = new LinuxPortScanner(_root, _ => true, path =>

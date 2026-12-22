@@ -8,4 +8,7 @@
     <ProjectReference Include="../Diagnostics/ObdCarScan.Diagnostics.csproj" />
     <ProjectReference Include="../../vendor/ediabaslib/EdiabasLib.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ObdCarScan.Tests" />
+  </ItemGroup>
 </Project>

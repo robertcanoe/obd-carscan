@@ -39,12 +39,14 @@ public sealed class SerialCableFactory(
 
     public string Choose(string? requested, string? current)
     {
+        var found = ports.Scan().Ports;
+        var candidates = found.Where(p => p.SaysFtdi).ToList();
         if (requested is null && current is not null)
         {
-            return current;
+            // El mismo de antes, aunque ahora no se vea. Salvo que en su lugar haya otro: entonces lo han cambiado.
+            return candidates is [var changed] && !found.Any(p => p.Is(current)) ? changed.BestPath : current;
         }
 
-        var found = ports.Scan().Ports;
         if (requested is not null)
         {
             // Solo se abre un puerto serie USB de los que hay: nunca un fichero cualquiera.
@@ -59,7 +61,7 @@ public sealed class SerialCableFactory(
             return known.BestPath;
         }
 
-        return (found.Where(p => p.SaysFtdi).ToList(), found.Count) switch
+        return (candidates, found.Count) switch
         {
             ([var only], _) => only.BestPath,
             (_, 0) => throw new NoCableException("No se ve ningún cable. Enchúfalo a un USB del ordenador y vuelve a intentarlo."),

@@ -27,4 +27,7 @@ catch (Exception e) when (e is ArgumentException or FormatException or OverflowE
     return 2;
 }
 
-return await Launcher.Run(options);
+var code = await Launcher.Run(options);
+// El motor tiene un hilo que no es de fondo: si se quedara esperando al cable, sin esto el programa no terminaría nunca.
+Environment.Exit(code);
+return code;

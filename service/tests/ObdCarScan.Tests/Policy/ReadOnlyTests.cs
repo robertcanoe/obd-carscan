@@ -242,11 +242,15 @@ public sealed class ReadOnlyTests
             Assert.Equal("clear-faults", (await before.Availability("78"))[0].GetProperty("id").GetString());
         }
 
-        await using var after = await ClearSetup.Start(simulate: false, locked: true, configure: o => o with { DataDirectory = data });
-        Assert.True((await after.Service.Get("/api/milestones")).GetProperty("hito2Passed").GetBoolean());
+        await using (var after = await ClearSetup.Start(
+            simulate: false, locked: true, configure: o => o with { DataDirectory = data }))
+        {
+            Assert.True((await after.Service.Get("/api/milestones")).GetProperty("hito2Passed").GetBoolean());
 
-        await Refused(after, "prepare", new { operation = "clear-faults", module = "78" });
-        Assert.Equal(0, after.Writes);
+            await Refused(after, "prepare", new { operation = "clear-faults", module = "78" });
+            Assert.Equal(0, after.Writes);
+        }
+
         Directory.Delete(data, recursive: true);
     }
 

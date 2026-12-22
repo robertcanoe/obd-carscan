@@ -108,7 +108,8 @@ public sealed class CommunicationTests : IDisposable
         var exchange = Identify();
 
         Assert.Equal(ExchangeStatus.CableError, exchange.Status);
-        Assert.True(_cable.Requests.Count <= 1, $"{_cable.Requests.Count} peticiones");
+        // Sin eco se prueba una vez más, por si solo se había perdido ese telegrama.
+        Assert.Equal(usb ? 0 : 2, _cable.Requests.Count);
         Assert.True(exchange.Duration < TimeSpan.FromSeconds(3), $"{exchange.Duration}");
     }
 

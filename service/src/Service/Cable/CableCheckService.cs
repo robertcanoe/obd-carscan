@@ -120,9 +120,14 @@ public sealed class CableCheckService(
         public void Add(Exchange exchange, bool readable)
         {
             Sent++;
-            SilentInARow = exchange.Status is ExchangeStatus.NoResponse or ExchangeStatus.StillBusy ? SilentInARow + 1 : 0;
+            SilentInARow = exchange is { Resent: false, Status: ExchangeStatus.NoResponse or ExchangeStatus.StillBusy }
+                ? SilentInARow + 1
+                : 0;
             switch (exchange.Status)
             {
+                case var _ when exchange.Resent:
+                    _noEcho++;
+                    break;
                 case ExchangeStatus.Ok when readable:
                     _durations.Add(exchange.Duration.TotalMilliseconds);
                     var answer = Convert.ToHexString(exchange.Response!);
@@ -302,14 +307,14 @@ public sealed class CableCheckService(
                 _short.NoEcho();
             }
 
-            return Done(null);
+            return Done(null, cut: true);
         }
 
         public override void Cancelled() => Done("La has cancelado.");
 
         public override void Failed(Exception error) => Done(error.Message);
 
-        private bool Done(string? problem)
+        private bool Done(string? problem, bool cut = false)
         {
             if (Finished)
             {
@@ -318,7 +323,7 @@ public sealed class CableCheckService(
 
             Finished = true;
             List<CableSeries> series = [.. new[] { _short, _long }.OfType<Tally>().Where(t => t.Sent > 0).Select(t => t.Result())];
-            service.Finished(Id, new CableCheckResult(_cable ?? CableIdentity.From("", null), CableCheckResult.Judge(series, problem),
+            service.Finished(Id, new CableCheckResult(_cable ?? CableIdentity.From("", null), CableCheckResult.Judge(series, problem, cut),
                 series, _engine, _voltage ?? service.Session.Snapshot.Voltage, problem));
             return true;
         }

@@ -164,6 +164,27 @@ public sealed class LauncherTests : IDisposable
         Assert.Equal(["servicio detenido"], kinds);
     }
 
+    /// <summary>El motor usa un hilo que no es de fondo: si se quedara esperando al cable, no podría impedir que se cierre.</summary>
+    [Fact]
+    public async Task Se_cierra_aunque_algo_se_haya_quedado_atascado()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var program = RunningProgram.Start(_data, stuck: true, "--port", "0");
+        await program.Url();
+
+        using (var kill = Process.Start("kill", ["-TERM", $"{program.Id}"]))
+        {
+            await kill.WaitForExitAsync();
+        }
+
+        Assert.Equal(0, await program.Exit());
+        Assert.False(File.Exists(RunningInstance.PathOf(Options)));
+    }
+
     [Fact]
     public async Task Se_puede_cerrar_desde_la_interfaz_y_avisa_a_las_ventanas()
     {

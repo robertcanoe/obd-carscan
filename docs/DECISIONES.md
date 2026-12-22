@@ -39,6 +39,18 @@ lecturas. El cierre no es un ajuste: solo se abre cambiando el código ([cómo f
 | Variantes «revisadas» | Variantes **documentadas**: las tablas describen ese borrado y no han cambiado | Nadie las había revisado: eran huellas calculadas |
 | Declarar el hito 2 con unas casillas | Cada casilla se apoya en una lectura guardada de ese coche | Se podía declarar sin haber escaneado nunca |
 
+## El cable
+
+| Se pensó en | Se ha hecho | Por qué |
+|---|---|---|
+| Dar por bueno un cable porque se identifica como FTDI `0403:6001` | Decir qué **declara** ser, y medirlo | Ese número lo copia cualquiera. Lo que importa es si se puede leer con él |
+| Juzgarlo por si «conecta» | Una **comprobación**: 400 lecturas cortas y 200 largas seguidas, sin repetir ninguna, y se cuentan las que fallan | Un cable malo también conecta; falla de vez en cuando, y al repetir la petición no se nota |
+| Dar el cable por perdido si no vuelve un eco | Repetir esa lectura una vez, y **anotarla** | Un chip copiado puede comerse un byte suelto, y eso cortaba el escaneo entero. Pero tampoco se esconde: el informe de conexión cuenta las repetidas. Una escritura no se repetiría nunca |
+| Fiarse de un escaneo | Comparar varios seguidos | Si el cable o la aplicación leyeran mal, dos escaneos iguales no saldrían iguales |
+| Avisar de ModemManager | No avisar | En Ubuntu 24.04 no toca los chips FTDI: se comprobó con el controlador real |
+| Usar el puerto serie de .NET y de EdiabasLib tal cual | Corregirlo por encima en dos cosas (`SystemPortInterface`), sin tocar EdiabasLib | Si se desenchufaba a mitad de una respuesta, el siguiente envío, o el cierre, no acababan **nunca**. Y con el ordenador ocupado se perdía alguna respuesta que había llegado bien (14 de 6000, con una línea perfecta). Los dos los encontró el ensayo con el cable emulado |
+| Probarlo con el cable cuando llegue | Un ensayo repetible (`frontend/rehearsal`) con el programa instalado y un chip FTDI emulado | Los fallos del puerto, de los permisos y del instalador no aparecen con el simulador, que no usa un puerto de verdad |
+
 ## Tráfico hacia el coche
 
 - **Contacto quitado:** no había límite. La aplicación podía enviar unas 1.900 peticiones por hora e impedir
@@ -48,10 +60,21 @@ lecturas. El cierre no es un ajuste: solo se abre cambiando el código ([cómo f
   no cumpla esto, venga de donde venga.
 - **Solo lo documentado:** a cada módulo se le piden únicamente los servicios que describen sus tablas.
 
+## El programa
+
+- **Abrirlo dos veces:** la segunda lleva a la que ya está abierta. Dos programas no pueden compartir el cable ni los datos. La
+  dirección, que lleva la clave de la sesión, queda en un fichero que solo puede leer tu usuario y se borra al cerrar.
+- **Cerrarlo:** desde Ajustes, con Ctrl+C o cerrando la terminal; las tres guardan lo que hubiera a medias. Termina siempre,
+  también si el cable lo hubiera dejado esperando.
+- **Ayuda:** son estos mismos documentos, convertidos al compilar. Así no hay dos versiones que se puedan contradecir.
+- **Nombres de los valores en vivo y de los códigos P:** traducidos de las tablas de BMW y guardados con la aplicación; el texto
+  alemán no se publica. Donde la tabla solo repite el nombre interno del dato, se muestra ese nombre.
+
 ## Datos
 
 - **Origen:** cada base de datos nace como real o como simulada y no cambia. Informes, CSV y copias lo dicen.
 - **Hora del ordenador:** si se atrasa (al sincronizarse), lo que se sabía del coche caduca y se vuelve a preguntar.
+- **Al actualizar:** antes de cambiar el formato de los datos se guarda una copia de cómo estaban, junto a ellos.
 - **Coche:** se reconoce por su bastidor. Sin él, por las piezas de sus centralitas. Si no está claro, es un coche nuevo.
 - **Perfil:** se genera siempre desde la misma versión de la base de datos, con sus sumas en el código. Antes se bajaba la
   «última», que podía cambiar sin aviso.

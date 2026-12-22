@@ -268,7 +268,7 @@ public static class ApiEndpoints
             var vins = store.Vins();
             var telegrams = log.Telegrams(ExportLimit).Reverse().Select(t => new ExportedTelegram(t.At, t.JobId,
                 t.JobKind, t.Address.ToString("X2"), t.Addressing, t.Request,
-                Redaction.Response(t.Request, t.Response, vins), t.Status, t.Nrc, t.DurationMs, t.Error)).ToList();
+                Redaction.Response(t.Request, t.Response, vins), t.Status, t.Nrc, t.DurationMs, t.Error, t.Resent)).ToList();
             var totals = log.Totals();
             var omitted = Math.Max(0, totals.Audit - ExportLimit) + Math.Max(0, totals.Telegrams - ExportLimit);
             return TypedResults.Ok(new AuditExport(time.GetUtcNow(), AppInfo.Version, database.Origin, omitted,

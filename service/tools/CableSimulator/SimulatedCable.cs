@@ -58,6 +58,12 @@ public sealed class SimulatedCable : IVirtualSerialPort
     /// <summary>Cable fuera de la toma OBD: el USB sigue ahí, pero ni siquiera hay eco.</summary>
     public bool NoVehicleSupply { get; set; }
 
+    /// <summary>
+    /// Cuántos de los próximos telegramas se pierden enteros por el camino: ni llegan al coche ni vuelve su eco. Es lo que pasa si
+    /// el chip del cable se come un byte.
+    /// </summary>
+    public int Losing { get; set; }
+
     /// <summary>Con el contacto quitado nadie contesta.</summary>
     public bool IgnitionOn { get; set; } = true;
 
@@ -154,6 +160,12 @@ public sealed class SimulatedCable : IVirtualSerialPort
         lock (_lock)
         {
             Arrive();
+            if (Losing > 0)
+            {
+                Losing--;
+                return true;
+            }
+
             var now = Stopwatch.GetTimestamp();
             if (!NoVehicleSupply)
             {
