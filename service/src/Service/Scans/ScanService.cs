@@ -54,6 +54,7 @@ public sealed class ScanService(
         private Scanner? _scanner;
         private IEnumerator<ScanProgress>? _steps;
         private IDiagnosisSource? _source;
+        private bool _checked;
 
         public bool Finished { get; private set; }
 
@@ -64,6 +65,16 @@ public sealed class ScanService(
                 if (service.Source() is not { } source)
                 {
                     return Done(null, "No hay conexión con el cable.");
+                }
+
+                // Parado (T-308): se comprueba aquí por si todavía no se había leído la velocidad. En su propio
+                // paso, para que cerrar el programa nunca tenga que esperar a dos peticiones seguidas.
+                if (!_checked)
+                {
+                    _checked = true;
+                    return service.Speed() > 0
+                        ? Done(null, "El coche se está moviendo: el escaneo se hace parado.")
+                        : false;
                 }
 
                 _source = source;
@@ -107,6 +118,8 @@ public sealed class ScanService(
     }
 
     private IDiagnosisSource? Source() => session.Source;
+
+    private double? Speed() => session.ReadEssentials();
 
     private Diagnostics.Profile.ProfileStore? Store() => profile.Store;
 

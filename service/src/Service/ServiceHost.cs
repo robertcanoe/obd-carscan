@@ -5,6 +5,7 @@ using ObdCarScan.CableSimulator;
 using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Service.Api;
 using ObdCarScan.Service.Faults;
+using ObdCarScan.Service.Live;
 using ObdCarScan.Service.Ports;
 using ObdCarScan.Service.Profiles;
 using ObdCarScan.Service.Realtime;
@@ -54,6 +55,12 @@ public static class ServiceHost
         services.AddSingleton<ClientHub>();
         services.AddSingleton<ScanService>();
         services.AddSingleton<TelemetryService>();
+        services.AddSingleton<CatalogService>();
+        services.AddSingleton<PanelStore>();
+        services.AddSingleton<ThresholdStore>();
+        services.AddSingleton<RecordingStore>();
+        services.AddSingleton<RecordingService>();
+        services.AddSingleton<ThresholdMonitor>();
         services.AddSingleton<AppState>();
 
         var app = builder.Build();
@@ -101,8 +108,16 @@ public static class ServiceHost
         var log = services.GetRequiredService<LogStore>();
         var options = services.GetRequiredService<ServiceOptions>();
 
+        var recordings = services.GetRequiredService<RecordingService>();
+        if (services.GetRequiredService<RecordingStore>().CloseDangling() is > 0 and var closed)
+        {
+            log.Audit("grabaciones interrumpidas cerradas", new { cuantas = closed });
+        }
+
+        telemetry.AddSink(recordings);
+        telemetry.AddSink(services.GetRequiredService<ThresholdMonitor>());
         profile.Load();
-        session.HasClients = () => hub.HasClients;
+        session.HasClients = () => hub.HasClients || recordings.KeepsReading;
         session.Changed += snapshot => hub.Publish("session", snapshot);
         var hadProfile = profile.Store is not null;
         profile.Changed += status =>
@@ -144,6 +159,7 @@ public static class ServiceHost
         {
             hub.Dispose();
             worker.Stop(TimeSpan.FromSeconds(3));
+            recordings.Stop("El programa se ha cerrado.");
             session.Dispose();
             log.Audit("servicio detenido", new { });
         });

@@ -16,7 +16,8 @@ namespace ObdCarScan.Service.Session;
 /// </summary>
 public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
 {
-    private const string VoltageParameter = "IUBAT2";
+    public const string VoltageParameter = "IUBAT2";
+    public const string SpeedParameter = "OBD_PID0D_VehV_vSens";
     private const int UnansweredBeforeSilent = 3;
     private static readonly TimeSpan PresenceInterval = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan ProbeInterval = TimeSpan.FromSeconds(2);
@@ -67,6 +68,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
         _since = time.GetUtcNow();
         _snapshot = Capture();
         worker.Upkeep = Upkeep;
+        worker.Closing = CloseCable;
     }
 
     public event Action<SessionSnapshot>? Changed;
@@ -120,19 +122,61 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
         Publish();
     }
 
-    public void SetVoltage(double volts)
+    /// <summary>Recoge la tensión y la velocidad de una lectura: la velocidad decide el modo de conducción.</summary>
+    public void Apply(IEnumerable<LiveValue> values)
     {
-        _voltage = volts;
-        _voltageAt = _time.GetUtcNow();
-        Publish();
+        var changed = false;
+        foreach (var value in values)
+        {
+            if (value.Parameter.Name == VoltageParameter)
+            {
+                _voltage = Volts(value);
+                _voltageAt = _time.GetUtcNow();
+                changed = true;
+            }
+            else if (value.Parameter.Name == SpeedParameter)
+            {
+                _speed = value.Value;
+                _speedAt = _time.GetUtcNow();
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            Publish();
+        }
     }
 
-    /// <summary>Velocidad leída de la DDE; decide el modo de conducción (T-308).</summary>
-    public void SetSpeed(double kilometresPerHour)
+    /// <summary>Lee ahora la tensión y la velocidad de la DDE, si la variante lo permite.</summary>
+    /// <returns>La velocidad en km/h, o null si no se ha podido leer.</returns>
+    public double? ReadEssentials()
     {
-        _speed = kilometresPerHour;
-        _speedAt = _time.GetUtcNow();
-        Publish();
+        var essentials = Essentials();
+        if (Source is null || essentials.Count == 0)
+        {
+            return null;
+        }
+
+        var values = Source.ReadEngineValues(essentials, define: false);
+        if (!values.IsOk)
+        {
+            return null;
+        }
+
+        Apply(values.Value!);
+        return values.Value!.Any(v => v.Parameter.Name == SpeedParameter) ? _speed : null;
+    }
+
+    private List<ParameterDefinition> Essentials()
+    {
+        var engine = VariantAt(KwpRequests.EngineAddress);
+        return engine is null or { IsImmature: true }
+            ? []
+            : new[] { engine.Parameter(VoltageParameter), engine.Parameter(SpeedParameter) }
+                .OfType<ParameterDefinition>()
+                .Where(p => p.Size > 0)
+                .ToList();
     }
 
     /// <summary>Apunta la variante de un módulo identificado.</summary>
@@ -209,8 +253,23 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
         Discover();
     }
 
-    /// <summary>Cierra el puerto. Se llama cuando el hilo de diagnosis ya ha terminado.</summary>
-    public void Dispose() => _bus?.Dispose();
+    /// <summary>
+    /// Cierra el puerto si el hilo de diagnosis ya ha terminado. Si sigue esperando al motor, lo cierra él
+    /// al acabar: cerrarlo desde otro hilo a mitad de una petición puede dejar colgado el motor.
+    /// </summary>
+    public void Dispose()
+    {
+        if (!_worker.UsedElsewhere)
+        {
+            CloseCable();
+        }
+    }
+
+    private void CloseCable()
+    {
+        _bus?.Dispose();
+        _bus = null;
+    }
 
     private void Discover()
     {
@@ -229,20 +288,14 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
         _probing = true;
         try
         {
-            var voltage = VariantAt(KwpRequests.EngineAddress) is { IsImmature: false } engine
-                ? engine.Parameter(VoltageParameter)
-                : null;
-            if (_state == ConnectionState.CarSilent || (voltage is null && _inventory.Count == 0))
+            var essentials = Essentials();
+            if (_state == ConnectionState.CarSilent || (essentials.Count == 0 && _inventory.Count == 0))
             {
                 Discover();
             }
-            else if (voltage is { Size: > 0 })
+            else if (essentials.Count > 0)
             {
-                var values = Source!.ReadEngineValues([voltage], define: true);
-                if (values.IsOk)
-                {
-                    SetVoltage(Volts(values.Value![0]));
-                }
+                ReadEssentials();
             }
             else
             {
@@ -366,7 +419,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
 
     private SessionSnapshot Capture() => new(
         _state, _activity is not null, _activity, _port, _port is not null, _problem, _since, _voltage, _voltageAt,
-        _speed, _speedAt, _inventoryList = SameAs(_inventoryList, _inventory.Keys), _simulated,
+        _speed, _speedAt, _speed is > 0, _inventoryList = SameAs(_inventoryList, _inventory.Keys), _simulated,
         _port is not null && _bus is null ? _retryAt : null);
 
     private IReadOnlyList<int> _inventoryList = [];

@@ -3,6 +3,7 @@ using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Diagnostics.Scanning;
 using ObdCarScan.Diagnostics.Sources;
 using ObdCarScan.Service.Faults;
+using ObdCarScan.Service.Live;
 using ObdCarScan.Service.Profiles;
 using ObdCarScan.Service.Session;
 using ObdCarScan.Service.Storage;
@@ -12,13 +13,24 @@ namespace ObdCarScan.Service.Api;
 public sealed record ErrorResponse(string Error);
 
 public sealed record AppStateResponse(
-    string Version, SessionSnapshot Session, ProfileStatus Profile, IReadOnlyList<string> Telemetry);
+    string Version, SessionSnapshot Session, ProfileStatus Profile, IReadOnlyList<string> Telemetry,
+    RecordingStatus? Recording);
 
 public sealed record ConnectRequest(string? Port);
 
 public sealed record JobStarted(string JobId);
 
 public sealed record TelemetryRequest(IReadOnlyList<string> Parameters);
+
+public sealed record ValidationRequest(bool Validated);
+
+public sealed record PanelsRequest(IReadOnlyList<Panel> Panels);
+
+public sealed record ThresholdsRequest(IReadOnlyList<Threshold> Thresholds);
+
+public sealed record RecordingRequest(string? Name, IReadOnlyList<string>? Parameters);
+
+public sealed record MarkerRequest(string? Label);
 
 public sealed record SettingsResponse(string? BmwFolder, IReadOnlyList<string>? MissingBmwFiles);
 

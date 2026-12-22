@@ -13,6 +13,7 @@ public enum ConnectionState
     Connected,
 }
 
+/// <param name="Moving">La última velocidad leída es mayor que cero: modo de conducción (T-308).</param>
 public sealed record SessionSnapshot(
     ConnectionState State,
     bool Busy,
@@ -25,6 +26,7 @@ public sealed record SessionSnapshot(
     DateTimeOffset? VoltageAt,
     double? Speed,
     DateTimeOffset? SpeedAt,
+    bool Moving,
     IReadOnlyList<int> Modules,
     bool Simulated,
     DateTimeOffset? NextRetryAt);

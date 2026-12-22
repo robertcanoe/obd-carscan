@@ -1,13 +1,13 @@
 using ObdCarScan.CableSimulator;
 using ObdCarScan.Diagnostics.Profile;
 
-namespace ObdCarScan.Tests.Support;
+namespace ObdCarScan.DemoData;
 
 /// <summary>
 /// Perfil mínimo para el coche simulado. Nombres, textos y datos inventados; las escalas de los
 /// ejemplos del anexo E y los parámetros del anexo A sirven para reproducir sus resultados.
 /// </summary>
-internal static class DemoProfile
+public static class DemoProfile
 {
     private static readonly Lazy<(string Path, ProfileStore Store)> Built = new(Build);
 
@@ -24,13 +24,20 @@ internal static class DemoProfile
     private static (string, ProfileStore) Build()
     {
         var directory = Directory.CreateTempSubdirectory("obd-carscan-test-").FullName;
-        var source = System.IO.Path.Combine(directory, "origen.sqlite");
         var profile = System.IO.Path.Combine(directory, "perfil.sqlite");
-        Source().Write(source);
-        ProfileBuilder.Build(source, profile, "prueba");
+        Write(profile);
         var store = ProfileStore.TryOpen(profile, out var problem)
             ?? throw new InvalidOperationException(problem);
         return (profile, store);
+    }
+
+    /// <summary>Genera el perfil inventado en la ruta indicada.</summary>
+    public static void Write(string profile)
+    {
+        var source = profile + ".origen";
+        Source().Write(source);
+        ProfileBuilder.Build(source, profile, "prueba");
+        File.Delete(source);
     }
 
     public static MiniSource Source()
@@ -69,6 +76,8 @@ internal static class DemoProfile
         s.RouteWithoutAddress("cas");
         // Mismo índice que la DDE, pero de otra familia: no es la misma centralita.
         s.Variant("otra_familia").Route("otra_familia", 0x12, 0x0040, "XX");
+        // Otra DDE madura con la presión diferencial del filtro en otra escala (T-301).
+        s.Variant("d70n47b0").Route("d70n47b0", 0x12, 0x0041, "WB");
         // Versión sin madurar de la DDE.
         s.Variant("d71n47a0", "0.020").Route("d71n47a0", 0x12, 0x0011, "WB");
     }
@@ -97,6 +106,13 @@ internal static class DemoProfile
             Parameters());
         s.Table(dde, "CBSKENNUNG", CbsColumns,
             ["0x01", "OEL", "Prueba aceite de motor"], ["0x07", "PART", "Prueba filtro de partículas"]);
+        // La otra DDE: mismos identificadores; la presión diferencial, con otra escala.
+        s.Table("d70n47b0", "MESSWERTETAB",
+            ["ARG", "ID", "DATENTYP", "L/H", "EINHEIT", "MUL", "DIV", "ADD", "INFO"],
+            ["INMOT", "0x1881", "unsigned int", "-", "rpm", "0.5", "1", "0", "Prueba INMOT"],
+            ["IUBAT2", "0x012C", "unsigned int", "-", "mV", "0.389105", "1", "0", "Prueba IUBAT2"],
+            ["OBD_PID0D_VehV_vSens", "0x000D", "unsigned char", "-", "km/h", "1", "1", "0", "Prueba velocidad"],
+            ["IPDIP", "0x0424", "unsigned int", "-", "hPa", "1", "1", "0", "Prueba IPDIP"]);
     }
 
     /// <summary>Los parámetros del anexo A (nombre, identificador, tipo, unidad y escala).</summary>

@@ -27,6 +27,12 @@ public sealed partial class DiagnosisWorker : IDisposable
     /// <summary>Mantenimiento de la sesión, en este hilo y antes de cada paso.</summary>
     public Action? Upkeep { get; set; }
 
+    /// <summary>Al terminar, en este hilo: cierra lo que solo él usa (el cable).</summary>
+    public Action? Closing { get; set; }
+
+    /// <summary>Si otro hilo no debe tocar el cable porque este todavía puede estar usándolo.</summary>
+    public bool UsedElsewhere => _thread.IsAlive && Thread.CurrentThread != _thread;
+
     /// <summary>El trabajo cuyo paso se está ejecutando (solo tiene sentido en este hilo).</summary>
     public WorkerJob? Current { get; private set; }
 
@@ -144,6 +150,15 @@ public sealed partial class DiagnosisWorker : IDisposable
                 LogJobFailed(_logger, job.Kind, e);
             }
         }
+
+        try
+        {
+            Closing?.Invoke();
+        }
+        catch (Exception e)
+        {
+            LogUpkeepFailed(_logger, e);
+        }
     }
 
     private List<WorkerJob> Pending()
@@ -197,6 +212,11 @@ public sealed partial class DiagnosisWorker : IDisposable
     public void Dispose()
     {
         Stop(TimeSpan.FromSeconds(1));
+        if (_thread.IsAlive)
+        {
+            return; // Sigue esperando al motor: no se libera lo que todavía puede usar.
+        }
+
         _signal.Dispose();
     }
 

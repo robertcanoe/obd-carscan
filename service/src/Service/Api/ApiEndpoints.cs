@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.AspNetCore.Http.HttpResults;
 using ObdCarScan.Diagnostics.Faults;
 using ObdCarScan.Service.Faults;
+using ObdCarScan.Service.Live;
 using ObdCarScan.Service.Reports;
 using ObdCarScan.Service.Ports;
 using ObdCarScan.Service.Profiles;
@@ -44,9 +45,11 @@ public static class ApiEndpoints
         });
 
         control.MapPost("/session/disconnect", async (
-            DiagnosisWorker worker, DiagnosisSession session, ScanService scans, TelemetryService telemetry) =>
+            DiagnosisWorker worker, DiagnosisSession session, ScanService scans, TelemetryService telemetry,
+            RecordingService recordings) =>
         {
             scans.Cancel();
+            recordings.Stop("Has desconectado el cable.");
             telemetry.Unsubscribe();
             return TypedResults.Ok(await worker.Run("disconnect", JobPriority.Stop, () =>
             {
@@ -82,9 +85,14 @@ public static class ApiEndpoints
             return TypedResults.Ok(Settings(settings, profile, session));
         });
 
-        control.MapPost("/scans", Results<Accepted<JobStarted>, BadRequest<ErrorResponse>> (
-            ScanService scans, ScanRequest? request) =>
+        control.MapPost("/scans", Results<Accepted<JobStarted>, BadRequest<ErrorResponse>, Conflict<ErrorResponse>> (
+            ScanService scans, DiagnosisSession session, ScanRequest? request) =>
         {
+            if (session.Snapshot.Moving)
+            {
+                return TypedResults.Conflict(new ErrorResponse("El coche se está moviendo: el escaneo se hace parado."));
+            }
+
             byte[]? only = null;
             if (request?.Modules is { } modules)
             {
@@ -151,6 +159,8 @@ public static class ApiEndpoints
             return TypedResults.NoContent();
         });
 
+        app.MapLiveApi(api, control);
+
         api.MapGet("/audit", (LogStore log, int? limit) =>
             TypedResults.Ok(log.RecentAudit(Math.Clamp(limit ?? 200, 1, 1000))));
 
@@ -177,8 +187,9 @@ public static class ApiEndpoints
 }
 
 /// <summary>El estado que la interfaz necesita al arrancar.</summary>
-public sealed class AppState(DiagnosisSession session, ProfileManager profile, TelemetryService telemetry)
+public sealed class AppState(
+    DiagnosisSession session, ProfileManager profile, TelemetryService telemetry, RecordingService recordings)
 {
     public AppStateResponse Current() =>
-        new(AppInfo.Version, session.Snapshot, profile.Status, telemetry.Selection);
+        new(AppInfo.Version, session.Snapshot, profile.Status, telemetry.Selection, recordings.Current);
 }

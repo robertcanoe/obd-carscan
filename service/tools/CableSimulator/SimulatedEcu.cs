@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using ObdCarScan.Diagnostics.Profile;
 using ObdCarScan.Diagnostics.Protocol;
 
@@ -46,7 +47,7 @@ public sealed class SimulatedEcu(byte address, byte[]? identification)
     public VariantData? Variant => VariantSource?.Invoke();
 
     /// <summary>Valores en bruto fijos por identificador (tienen prioridad).</summary>
-    public Dictionary<ushort, byte[]> LiveRaw { get; } = [];
+    public ConcurrentDictionary<ushort, byte[]> LiveRaw { get; } = [];
 
     /// <summary>Permite fingir que los parámetros cambian con el tiempo.</summary>
     public Func<double> Clock { get; set; } = () => Environment.TickCount64 / 1000.0;

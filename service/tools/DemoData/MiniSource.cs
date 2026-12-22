@@ -2,10 +2,10 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
-namespace ObdCarScan.Tests.Support;
+namespace ObdCarScan.DemoData;
 
 /// <summary>Escribe una base de datos diminuta con el formato de bmw-unified-db.</summary>
-internal sealed class MiniSource
+public sealed class MiniSource
 {
     private readonly List<(string Sgbd, string Name, string Revision)> _variants = [];
     private readonly List<object?[]> _routing = [];

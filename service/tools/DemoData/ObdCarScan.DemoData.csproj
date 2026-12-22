@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Perfil inventado para las pruebas y para probar la interfaz sin coche. No contiene datos de BMW,
+       salvo los telegramas de ejemplo del anexo E. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>obd-carscan-demo-data</AssemblyName>
+    <RootNamespace>ObdCarScan.DemoData</RootNamespace>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Diagnostics/ObdCarScan.Diagnostics.csproj" />
+    <ProjectReference Include="../CableSimulator/ObdCarScan.CableSimulator.csproj" />
+  </ItemGroup>
+</Project>

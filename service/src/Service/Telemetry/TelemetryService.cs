@@ -18,19 +18,27 @@ public interface ITelemetrySink
     /// <summary>Si hay que seguir leyendo aunque no quede nadie mirando.</summary>
     bool KeepsReading { get; }
 
+    /// <summary>Parámetros que hay que leer para él aunque la interfaz no los pida.</summary>
+    IReadOnlyList<string> Required => [];
+
+    /// <summary>
+    /// Cada lectura, y también cada intento fallido (con <see cref="TelemetrySample.Problem"/>): así
+    /// puede aplicar límites de tiempo aunque no lleguen datos.
+    /// </summary>
     void Sample(TelemetrySample sample);
 }
 
 /// <summary>
-/// Lee en vivo de la DDE los parámetros elegidos (T-302). Añade siempre, si caben, la tensión de la
-/// batería y la velocidad: con ellas se muestra el estado del coche y se bloquean operaciones.
+/// Lee en vivo de la DDE los parámetros elegidos (T-302). Añade siempre la tensión de la batería y la
+/// velocidad, para las que se reservan huecos: con ellas se muestra el estado del coche, se activa el modo
+/// de conducción y se bloquean operaciones.
 /// </summary>
 public sealed class TelemetryService(
     DiagnosisWorker worker, DiagnosisSession session, ClientHub hub, TimeProvider time)
 {
-    public const string VoltageName = "IUBAT2";
+    public const string VoltageName = DiagnosisSession.VoltageParameter;
 
-    public const string SpeedName = "OBD_PID0D_VehV_vSens";
+    public const string SpeedName = DiagnosisSession.SpeedParameter;
 
     private const string JobKind = "telemetry";
     private static readonly TimeSpan MinimumPeriod = TimeSpan.FromMilliseconds(80);
@@ -76,21 +84,15 @@ public sealed class TelemetryService(
     public string? Subscribe(IReadOnlyList<string> names)
     {
         var wanted = names.Distinct(StringComparer.Ordinal).ToList();
-        if (wanted.Count > KwpRequests.MaxLiveParameters)
-        {
-            return $"Como máximo {KwpRequests.MaxLiveParameters} parámetros a la vez.";
-        }
-
         var engine = session.VariantAt(KwpRequests.EngineAddress);
         if (engine is null || engine.IsImmature)
         {
             return "Todavía no se ha identificado la DDE (o su variante no permite interpretar valores).";
         }
 
-        var unknown = wanted.Where(n => engine.Parameter(n) is not { Size: > 0 }).ToList();
-        if (unknown.Count > 0)
+        if ((Problem(engine, wanted) ?? Problem(engine, [.. wanted, .. Required()])) is { } problem)
         {
-            return $"Parámetros desconocidos para {engine.Sgbd}: {string.Join(", ", unknown)}.";
+            return problem;
         }
 
         lock (_gate)
@@ -100,6 +102,37 @@ public sealed class TelemetryService(
 
         Ensure();
         return null;
+    }
+
+    /// <returns>Null, o por qué esos parámetros no se pueden leer juntos con esta variante.</returns>
+    public static string? Problem(VariantData engine, IReadOnlyCollection<string> names)
+    {
+        var unknown = names.Where(n => engine.Parameter(n) is not { Size: > 0 }).Distinct(StringComparer.Ordinal).ToList();
+        if (unknown.Count > 0)
+        {
+            return $"Parámetros desconocidos para {engine.Sgbd}: {string.Join(", ", unknown)}.";
+        }
+
+        var total = names.Union(Essential(engine), StringComparer.Ordinal).Count();
+        return total > KwpRequests.MaxLiveParameters
+            ? $"Como máximo {KwpRequests.MaxLiveParameters} parámetros a la vez, contando la tensión y la velocidad, " +
+              "que se leen siempre."
+            : null;
+    }
+
+    /// <summary>Se leen siempre que la variante los tenga.</summary>
+    private static IEnumerable<string> Essential(VariantData engine) =>
+        new[] { VoltageName, SpeedName }.Where(n => engine.Parameter(n) is { Size: > 0 });
+
+    private IEnumerable<string> Required()
+    {
+        ITelemetrySink[] sinks;
+        lock (_gate)
+        {
+            sinks = [.. _sinks];
+        }
+
+        return sinks.SelectMany(s => s.Required);
     }
 
     public void Unsubscribe()
@@ -145,22 +178,17 @@ public sealed class TelemetryService(
         }
     }
 
-    private IReadOnlyList<ParameterDefinition> Request(VariantData engine)
-    {
-        var list = Selection.Select(engine.Parameter).OfType<ParameterDefinition>().Where(p => p.Size > 0).ToList();
-        foreach (var extra in new[] { VoltageName, SpeedName })
-        {
-            if (list.Count < KwpRequests.MaxLiveParameters && list.All(p => p.Name != extra)
-                && engine.Parameter(extra) is { Size: > 0 } parameter)
-            {
-                list.Add(parameter);
-            }
-        }
+    /// <summary>Lo que se pide: primero la tensión y la velocidad, luego lo que se graba y lo que se mira.</summary>
+    private IReadOnlyList<ParameterDefinition> Request(VariantData engine) =>
+        Essential(engine).Concat(Required()).Concat(Selection)
+            .Distinct(StringComparer.Ordinal)
+            .Select(engine.Parameter)
+            .OfType<ParameterDefinition>()
+            .Where(p => p.Size > 0)
+            .Take(KwpRequests.MaxLiveParameters)
+            .ToList();
 
-        return list;
-    }
-
-    private void Emit(TelemetrySample sample)
+    private void Emit(TelemetrySample sample, bool publish = true)
     {
         ITelemetrySink[] sinks;
         lock (_gate)
@@ -173,14 +201,15 @@ public sealed class TelemetryService(
             sink.Sample(sample);
         }
 
-        hub.Publish("telemetry", sample);
+        if (publish)
+        {
+            hub.Publish("telemetry", sample);
+        }
     }
 
     private sealed class TelemetryJob(TelemetryService service) : WorkerJob(JobKind, JobPriority.Telemetry)
     {
         private readonly Queue<DateTimeOffset> _recent = new();
-        private IDiagnosisSource? _source;
-        private string _defined = "";
         private string? _lastProblem;
 
         public bool Finished { get; private set; }
@@ -196,7 +225,6 @@ public sealed class TelemetryService(
             if (service.Source is not { } source)
             {
                 Problem("No hay conexión con el cable.");
-                _source = null;
                 NotBefore = now + Waiting;
                 return false;
             }
@@ -210,21 +238,16 @@ public sealed class TelemetryService(
                 return false;
             }
 
-            var signature = string.Join(',', request.Select(p => p.Id));
-            var define = source != _source || signature != _defined;
-            var result = source.ReadEngineValues(request, define);
+            // La fuente define la lista cuando cambia o tras un fallo; si no, solo la relee.
+            var result = source.ReadEngineValues(request, define: false);
             if (!result.IsOk)
             {
-                // La lista se vuelve a definir: el rechazo típico es que la centralita la ha perdido.
-                _source = null;
                 _recent.Clear();
                 Problem(result.Problem ?? "No se han podido leer los valores.");
                 NotBefore = now + Waiting;
                 return false;
             }
 
-            _source = source;
-            _defined = signature;
             _lastProblem = null;
             var read = service.Now;
             _recent.Enqueue(read);
@@ -235,18 +258,7 @@ public sealed class TelemetryService(
 
             var rate = _recent.Count > 1 ? (_recent.Count - 1) / (read - _recent.Peek()).TotalSeconds : (double?)null;
             var values = result.Value!.ToDictionary(v => v.Parameter.Name, v => v.Value);
-            foreach (var value in result.Value!)
-            {
-                if (value.Parameter.Name == VoltageName)
-                {
-                    service.SetVoltage(DiagnosisSession.Volts(value));
-                }
-                else if (value.Parameter.Name == SpeedName)
-                {
-                    service.SetSpeed(value.Value);
-                }
-            }
-
+            service.Apply(result.Value!);
             service.Emit(new TelemetrySample(read, values, rate, null));
             NotBefore = now + MinimumPeriod;
             return false;
@@ -260,16 +272,12 @@ public sealed class TelemetryService(
             Done();
         }
 
-        /// <summary>Avisa de un problema una sola vez mientras no cambie.</summary>
+        /// <summary>Avisa a la interfaz de un problema una sola vez mientras no cambie.</summary>
         private void Problem(string problem)
         {
-            if (problem == _lastProblem)
-            {
-                return;
-            }
-
+            var changed = problem != _lastProblem;
             _lastProblem = problem;
-            service.Emit(new TelemetrySample(service.Now, new Dictionary<string, double>(), null, problem));
+            service.Emit(new TelemetrySample(service.Now, new Dictionary<string, double>(), null, problem), changed);
         }
 
         private bool Done()
@@ -285,7 +293,5 @@ public sealed class TelemetryService(
 
     private VariantData? Engine => session.VariantAt(KwpRequests.EngineAddress);
 
-    private void SetVoltage(double volts) => session.SetVoltage(volts);
-
-    private void SetSpeed(double speed) => session.SetSpeed(speed);
+    private void Apply(IReadOnlyList<LiveValue> values) => session.Apply(values);
 }

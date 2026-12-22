@@ -15,8 +15,10 @@
     <ProjectReference Include="../../src/Engine/ObdCarScan.Engine.csproj" />
     <ProjectReference Include="../../src/Service/ObdCarScan.Service.csproj" />
     <ProjectReference Include="../../tools/CableSimulator/ObdCarScan.CableSimulator.csproj" />
+    <ProjectReference Include="../../tools/DemoData/ObdCarScan.DemoData.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="ObdCarScan.DemoData" />
   </ItemGroup>
 </Project>
