@@ -1,10 +1,12 @@
-# Escrituras en el coche
+# Diseño del borrado de averías (no disponible)
 
-La aplicación **solo sabe hacer una escritura: borrar la memoria de averías** de una centralita. No codifica,
-no programa, no reinicia intervalos, no registra baterías ni inyectores y no mueve actuadores.
+> **La aplicación es de solo lectura y no puede hacer nada de lo que sigue** ([SOLO_LECTURA.md](SOLO_LECTURA.md)). Este
+> documento describe el código de borrado que se conserva, cerrado, para estudiarlo cuando las lecturas estén comprobadas
+> en el coche. Solo se ejecuta en las pruebas automáticas, contra un coche simulado. **Nunca se ha ejecutado en un coche.**
 
-> **Nunca se ha ejecutado en un coche.** Todo lo que sigue se ha probado contra un simulador. Cumplir las
-> condiciones reduce el riesgo; no demuestra que la operación esté validada en tu BMW.
+La única escritura diseñada es **borrar la memoria de averías** de una centralita. No hay código para codificar, programar,
+reiniciar intervalos, registrar baterías o inyectores ni mover actuadores. La interfaz que tenía se retiró: habría que
+recuperarla del historial de git.
 
 ## Qué hace el borrado
 
@@ -33,16 +35,16 @@ Además, la variante exacta que se identifica en tu coche tiene que estar en `do
 datos de BMW describen ese borrado y que las tablas no han cambiado**. No significa que alguien lo haya revisado
 ni probado. El sensor de lluvia (`rls_87`) y varias radios se quedan fuera por eso.
 
-## Cuándo aparece el botón
+## Cuándo se ofrecería
 
-En un coche real está oculto hasta que en **Ajustes → Comprobaciones en tu coche** superas el **hito 2**. Cada
+En un coche real, solo tras superar el **hito 2** en **Ajustes → Comprobaciones en tu coche**. Cada
 casilla exige una lectura guardada **de ese mismo coche** (se apunta a su bastidor y no vale para otro):
 
 1. Los intervalos de servicio coinciden con los del cuadro.
 2. Al quitar una bombilla de la matrícula, el FRM señala una avería presente, y al ponerla deja de estarlo.
 3. El escaneo coincide con otra herramienta (Deep OBD o ISTA) en módulos, códigos y estado.
 
-Con el botón a la vista, sigue desactivado, y dice por qué, mientras falte algo de esto:
+Aun así, no estaría disponible, y diría por qué, mientras falte algo de esto:
 
 - El coche está conectado, no se mueve y se conoce su bastidor.
 - Has contrastado en **En vivo**, en ese coche, la **tensión** (con un polímetro), la **velocidad** y el
@@ -52,8 +54,6 @@ Con el botón a la vista, sigue desactivado, y dice por qué, mientras falte alg
 - Las averías de ese módulo están leídas.
 - **El primer borrado** se hace en un módulo de confort si alguno tiene averías. Si ninguno las tiene, puedes
   empezar por otro, con una confirmación aparte.
-
-Con `--simulate` no hace falta declarar nada: no hay ningún coche.
 
 ## Qué se comprueba antes de enviar
 

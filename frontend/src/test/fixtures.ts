@@ -30,6 +30,7 @@ export function session(change: Partial<Session> = {}): Session {
 export function appState(change: Partial<Session> = {}): AppState {
   return {
     version: "0.0.0",
+    readOnly: true,
     session: session(change),
     profile: {
       available: true,

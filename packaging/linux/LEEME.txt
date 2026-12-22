@@ -20,4 +20,4 @@ Conocerlo sin cable:       ./app/obd-carscan --simulate
 Al abrirlo se abre el navegador. En «Conexión», sigue los tres pasos: datos del E90, cable y coche.
 Para cerrarlo, Ctrl+C en su terminal.
 
-Manual de uso: MANUAL.md. Lo único que escribe en el coche: ESCRITURAS.md.
+Manual de uso: MANUAL.md. Por qué no escribe nada en el coche: SOLO_LECTURA.md.

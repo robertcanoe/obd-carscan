@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using EdiabasLib;
 using ObdCarScan.Diagnostics.Bus;
+using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Diagnostics.Protocol;
 
 namespace ObdCarScan.Engine;
@@ -11,8 +12,8 @@ public sealed class BusOpenException(string message, Exception? inner = null) : 
 
 /// <summary>
 /// <see cref="IEcuBus"/> sobre EdInterfaceObd con el concepto D-CAN (<c>0x0110</c>): telegramas
-/// sueltos, sin ficheros de BMW. No decide qué se puede enviar (eso lo hace la política) y no es
-/// seguro entre hilos: lo usa un solo trabajador.
+/// sueltos, sin ficheros de BMW. Qué conviene preguntar lo decide la política, pero aquí está el último punto antes del
+/// cable, y por él solo pasan lecturas (<see cref="WriteLock"/>). No es seguro entre hilos: lo usa un solo trabajador.
 /// </summary>
 public sealed class EdiabasBus : IEcuBus
 {
@@ -39,26 +40,33 @@ public sealed class EdiabasBus : IEcuBus
 
     private readonly EdiabasNet _ediabas;
     private readonly EdInterfaceObd _interface;
+    private readonly WriteLock _writes;
     private int _configuredTimeout = -1;
     private bool _disposed;
 
     static EdiabasBus() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
-    private EdiabasBus(EdiabasNet ediabas, EdInterfaceObd obd)
+    private EdiabasBus(EdiabasNet ediabas, EdInterfaceObd obd, WriteLock writes)
     {
         _ediabas = ediabas;
         _interface = obd;
+        _writes = writes;
     }
 
-    /// <summary>Abre un puerto serie del sistema (por ejemplo <c>/dev/serial/by-id/…</c> o <c>COM3</c>).</summary>
-    public static EdiabasBus OpenSerial(string port) => Open(port, virtualPort: null);
+    /// <summary>
+    /// Abre un puerto serie del sistema (por ejemplo <c>/dev/serial/by-id/…</c> o <c>COM3</c>). Siempre en solo lectura: no hay
+    /// forma de pedir otra cosa.
+    /// </summary>
+    public static EdiabasBus OpenSerial(string port) => Open(port, virtualPort: null, WriteLock.Closed);
 
     /// <summary>Usa un puerto virtual en lugar del sistema.</summary>
-    public static EdiabasBus OpenVirtual(IVirtualSerialPort port) => Open("VIRTUAL", port);
+    /// <param name="writes">Por defecto, cerrado. Solo las pruebas del código de borrado tienen uno abierto.</param>
+    public static EdiabasBus OpenVirtual(IVirtualSerialPort port, WriteLock? writes = null) =>
+        Open("VIRTUAL", port, writes ?? WriteLock.Closed);
 
     public bool IsOpen => !_disposed;
 
-    private static EdiabasBus Open(string port, IVirtualSerialPort? virtualPort)
+    private static EdiabasBus Open(string port, IVirtualSerialPort? virtualPort, WriteLock writes)
     {
         if (Interlocked.CompareExchange(ref _openInstances, 1, 0) != 0)
         {
@@ -82,7 +90,7 @@ public sealed class EdiabasBus : IEcuBus
                 throw new BusOpenException($"No se pudo abrir {port}.");
             }
 
-            return new EdiabasBus(ediabas, obd);
+            return new EdiabasBus(ediabas, obd, writes);
         }
         catch (Exception e)
         {
@@ -121,8 +129,10 @@ public sealed class EdiabasBus : IEcuBus
             port.Read(buffer.AsSpan(offset, length), timeout, interByte);
     }
 
+    /// <exception cref="WriteBlockedException">No es una lectura permitida: no se envía.</exception>
     public Exchange Send(byte address, ReadOnlySpan<byte> request, ExchangeOptions options)
     {
+        _writes.Check(request, functional: false);
         var started = DateTimeOffset.Now;
         var watch = Stopwatch.StartNew();
         var requestCopy = request.ToArray();
@@ -214,8 +224,10 @@ public sealed class EdiabasBus : IEcuBus
         }
     }
 
+    /// <exception cref="WriteBlockedException">Solo se puede preguntar a todas quiénes son.</exception>
     public IReadOnlyList<Exchange> SendFunctional(ReadOnlySpan<byte> request, ExchangeOptions options)
     {
+        _writes.Check(request, functional: true);
         var started = DateTimeOffset.Now;
         var watch = Stopwatch.StartNew();
         var requestCopy = request.ToArray();

@@ -1,9 +1,8 @@
 import type { Inventory, ModuleDetail } from "../api/types";
-import { Notice, Tag } from "../components/Badges";
+import { Notice } from "../components/Badges";
 import { FaultCard } from "../components/FaultCard";
 import { Icon } from "../components/Icon";
 import { ModuleTile } from "../components/ModuleTile";
-import { ClearFaults } from "../components/operations/ClearFaults";
 import { ScanControls } from "../components/ScanControls";
 import { moduleAppearance, presence } from "../components/status";
 import { Described } from "../components/Words";
@@ -140,18 +139,12 @@ export function Centralita({ address }: { address: string }) {
         {look.label}
         {summary.readAt && <span className="text-sm font-normal text-muted">leído {when(summary.readAt)}</span>}
       </p>
-      {summary.noWriteReason && (
-        <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
-          <Tag>Solo lectura</Tag> La aplicación no escribe en este módulo. {summary.noWriteReason}
-        </p>
-      )}
       <Identification detail={data} />
       <section className="flex flex-col gap-3" aria-labelledby="averias-modulo">
         <h3 id="averias-modulo" className="label">
           Averías
         </h3>
         <Faults detail={data} />
-        <ClearFaults address={address} hasFaults={(data.faults?.length ?? 0) > 0} />
       </section>
       {data.infoStatus === "not_requested" && summary.state !== "not_scanned" && (
         <p className="text-sm text-muted">

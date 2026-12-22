@@ -2509,6 +2509,7 @@ export interface components {
     schemas: {
         AppStateResponse: {
             version: string;
+            readOnly: boolean;
             session: components["schemas"]["SessionSnapshot"];
             profile: components["schemas"]["ProfileStatus"];
             telemetry: string[];

@@ -12,8 +12,9 @@ namespace ObdCarScan.Service.Api;
 
 public sealed record ErrorResponse(string Error);
 
+/// <param name="ReadOnly">El cierre de las escrituras está echado: lo dice el servicio, no se supone.</param>
 public sealed record AppStateResponse(
-    string Version, SessionSnapshot Session, ProfileStatus Profile, IReadOnlyList<string> Telemetry,
+    string Version, bool ReadOnly, SessionSnapshot Session, ProfileStatus Profile, IReadOnlyList<string> Telemetry,
     RecordingStatus? Recording);
 
 public sealed record ConnectRequest(string? Port);

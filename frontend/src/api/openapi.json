@@ -1850,6 +1850,7 @@
       "AppStateResponse": {
         "required": [
           "version",
+          "readOnly",
           "session",
           "profile",
           "telemetry",
@@ -1859,6 +1860,9 @@
         "properties": {
           "version": {
             "type": "string"
+          },
+          "readOnly": {
+            "type": "boolean"
           },
           "session": {
             "$ref": "#/components/schemas/SessionSnapshot"

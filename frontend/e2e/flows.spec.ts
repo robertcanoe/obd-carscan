@@ -139,44 +139,52 @@ test("vehículo y mantenimiento: tarjetas de inicio, intervalos, filtro y libro"
   expect(problems).toEqual([]);
 });
 
-test("borrar averías: con el motor simulado parado, confirmar y ver qué ha vuelto", async ({ page }) => {
-  const problems: string[] = [];
-  page.on("pageerror", (e) => problems.push(e.message));
-  page.on("response", (r) => {
-    if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`);
-  });
-
+test("solo lectura: ninguna pantalla ofrece borrar y la API lo rechaza y lo anota", async ({ page }) => {
+  // Lo que hace falta para hablar con la API como lo haría cualquiera: la clave de la dirección y el número de esta ventana.
+  const key = new URL(process.env.OBDCS_URL!).hash.slice("#k=".length);
+  let client = "";
+  page.on("websocket", (socket) => socket.on("framereceived", ({ payload }) => {
+    const message = JSON.parse(String(payload)) as { type: string; data: { clientId: string } };
+    if (message.type === "hello") client = message.data.clientId;
+  }));
   await page.goto(process.env.OBDCS_URL!);
   await expect(page.getByText(/Conectado ·/).first()).toBeVisible({ timeout: 30_000 });
+  expect(client).not.toBe("");
+  await expect(page.getByRole("banner")).toContainText("Solo lectura");
   const take = page.getByRole("button", { name: "Tomar el control" });
   if (await take.isVisible()) await take.click();
   await page.getByRole("button", { name: "Escanear" }).click();
   await expect(page.getByText("Escaneo terminado.")).toBeVisible({ timeout: 60_000 });
+  // Con el motor parado y el cargador puesto, que era lo que antes hacía falta.
   await page.getByRole("button", { name: "Parar el motor simulado" }).click();
   await page.getByRole("button", { name: "Conectar el cargador simulado" }).click();
 
   await page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Centralitas" }).click();
-  await page.getByRole("link", { name: "DDE", exact: true }).click();
-  await page.getByRole("button", { name: "Borrar averías…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Borrar averías de DDE" });
-  await expect(dialog).toBeVisible({ timeout: 30_000 });
-  await expect(dialog).toContainText("estable 10 s");
-  await expect(dialog.getByRole("button", { name: "Borrar" })).toBeDisabled();
-  for (const box of await dialog.getByRole("checkbox").all()) await box.check();
-  await dialog.getByRole("textbox", { name: /Escribe DDE/ }).fill("DDE");
-  await dialog.getByRole("button", { name: "Borrar" }).click();
+  const modules = page.locator('main a[href^="#/centralitas/"]');
+  await expect(modules.first()).toBeVisible();
+  const count = await modules.count();
+  expect(count).toBeGreaterThan(10);
+  for (let i = 0; i < count; i++) {
+    await modules.nth(i).click();
+    await expect(page.getByRole("heading", { name: "Averías" })).toBeVisible();
+    await expect(page.getByText(/borrar/i)).toHaveCount(0);
+    await page.getByRole("link", { name: /Todas las centralitas/ }).click();
+  }
 
-  const result = page.getByRole("region", { name: "Resultado del borrado" });
-  await expect(result).toContainText("Borrado y comprobado", { timeout: 30_000 });
-  await expect(result).toContainText("ha vuelto");
-  await expect(result).toContainText("borrada");
+  const post = (path: string, data: object) =>
+    page.request.post(new URL(path, page.url()).href, { headers: { "X-Session-Key": key, "X-Client-Id": client }, data });
+  for (const module of ["12", "17", "18", "55", "56", "63", "78", "29", "01"]) {
+    const refused = await post("/api/operations/prepare", { operation: "clear-faults", module });
+    expect(refused.status()).toBe(403);
+    expect((await refused.json()).error).toContain("solo lectura");
+  }
+  const refused = await post("/api/operations/execute", { key: "x", confirmations: [], typedName: "DDE" });
+  expect(refused.status()).toBe(403);
+
   await page.getByRole("button", { name: "Quitar el cargador simulado" }).click();
   await page.getByRole("button", { name: "Arrancar el motor simulado" }).click();
-
   await page.getByRole("link", { name: "Actividad", exact: true }).click();
-  await expect(page.getByRole("cell", { name: "borrado de averías", exact: true })).toBeVisible();
-
-  expect(problems).toEqual([]);
+  await expect(page.getByRole("cell", { name: "escritura bloqueada: solo lectura" }).first()).toBeVisible();
 });
 
 test("copia de seguridad: descargarla, desconectar y restaurarla", async ({ page }) => {

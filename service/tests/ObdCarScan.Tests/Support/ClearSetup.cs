@@ -7,7 +7,10 @@ using ObdCarScan.Service.Api;
 
 namespace ObdCarScan.Tests.Support;
 
-/// <summary>Un coche simulado, parado y con el cargador puesto, listo para borrar averías.</summary>
+/// <summary>
+/// Un coche simulado, parado y con el cargador puesto, y el cierre de escritura abierto: listo para borrar averías. En el
+/// programa el cierre está siempre echado (<see cref="OpenWrites"/>).
+/// </summary>
 internal sealed record ClearSetup(RunningService Service, TestWindow Window) : IAsyncDisposable
 {
     public static readonly byte[] Clear = [0x14, 0xFF, 0xFF];
@@ -19,14 +22,16 @@ internal sealed record ClearSetup(RunningService Service, TestWindow Window) : I
     public int Writes => Cable.Requests.Count(r => r.Data.SequenceEqual(Clear));
 
     /// <param name="simulate">False: como con un coche de verdad, con todas sus exigencias.</param>
+    /// <param name="locked">Con el cierre de escritura echado, como en el programa.</param>
     public static async Task<ClearSetup> Start(
         bool simulate = true, Func<ServiceOptions, ServiceOptions>? configure = null, SimulatedCar? car = null,
-        IEnumerable<string>? documented = null)
+        IEnumerable<string>? documented = null, bool locked = false)
     {
         var cable = new SimulatedCable(car ?? DemoProfile.CreateCar());
         cable.Car.EngineRunning = false;
         cable.Car.ChargerConnected = true;
-        var service = await RunningService.Start(cable, policy: simulate ? null : Documented(documented), configure: o =>
+        var service = await RunningService.Start(cable, policy: simulate ? null : Documented(documented),
+            writes: locked ? null : OpenWrites.Lock, configure: o =>
         {
             var fast = o with
             {

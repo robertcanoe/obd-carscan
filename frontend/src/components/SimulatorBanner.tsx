@@ -15,7 +15,7 @@ export function SimulatorBanner() {
   );
 }
 
-/** Las escrituras exigen el motor parado y un cargador: en el simulador se ponen y se quitan. */
+/** El motor y el cargador del coche simulado cambian la tensión, el régimen y los demás valores en vivo. */
 function CarSwitches() {
   const controller = useStore((s) => s.controller);
   const { data } = useResource<SimulatorState>("/api/simulator");

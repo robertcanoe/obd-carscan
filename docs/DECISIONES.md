@@ -14,7 +14,20 @@ Este documento manda sobre el plan donde no coincidan. Nada de lo que sigue se h
 | Una respuesta que no cuadra es un fallo del cable | Puede ser de otra centralita o de la petición anterior: se descarta y se sigue esperando | Pruebas con respuestas rezagadas y ecos mezclados |
 | Buscar centralitas da una respuesta por módulo | Puede haber repetidas o contradictorias, y las lentas no llegan a tiempo: se pregunta a esas por separado | Pruebas con un puerto que las provoca |
 
-## Condiciones para escribir
+## Solo lectura
+
+La aplicación nació con una escritura, borrar averías, protegida con condiciones. Hoy está **cerrada**: primero hay que
+comprobar en el coche que lo que se lee es cierto, porque esas condiciones (parado, sin motor, con batería) dependen de
+lecturas. El cierre no es un ajuste: solo se abre cambiando el código ([SOLO_LECTURA.md](SOLO_LECTURA.md)).
+
+| Se pensó en | Se ha hecho | Por qué |
+|---|---|---|
+| Un interruptor «solo lectura» en Ajustes o al arrancar | Un cierre sin interruptor | Lo que se puede activar se acaba activando, por error o con prisa |
+| Quitar el código de borrado | Conservarlo cerrado, con sus pruebas | Hará falta más adelante, y sin pruebas se estropearía |
+| Comprobarlo solo en el servicio | Cuatro cierres, el último en el propio puerto | Un error en una capa no basta para que salga un telegrama |
+| Dejar que el simulador borre | Tampoco | Enseñaría una función que la aplicación no tiene |
+
+## Condiciones para escribir (diseño conservado, hoy sin efecto)
 
 | Se pedía | Ahora | Por qué |
 |---|---|---|
@@ -48,7 +61,7 @@ Este documento manda sobre el plan donde no coincidan. Nada de lo que sigue se h
 
 Solo se resuelve con el coche delante:
 
-- Qué variante de DDE lleva. Se espera `d71n47c0`; si es otra, puede no haber valores en vivo o borrado.
+- Qué variante de DDE lleva. Se espera `d71n47c0`; si es otra, puede no haber valores en vivo.
 - Qué valores da el borne 15 (`T15_stRaw`) con el contacto puesto: por eso el contacto lo confirmas tú.
 - Cuánto difieren las dos tensiones de la DDE, y si los límites elegidos son cómodos en la práctica.
 - Si el orden de los datos del detalle de una avería de la DDE es el que se supone.

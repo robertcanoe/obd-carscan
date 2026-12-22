@@ -186,8 +186,8 @@ public sealed class PolicyTests
         var policy = Documented(Engine);
         var cable = new SimulatedCable(DemoProfile.CreateCar());
         var log = new RecordingLog();
-        using var bus = EdiabasBus.OpenVirtual(cable);
-        var guarded = new GuardedBus(bus, policy, _ => Engine, log, Parked.Yes, time);
+        using var bus = EdiabasBus.OpenVirtual(cable, OpenWrites.Lock);
+        var guarded = new GuardedBus(bus, policy, _ => Engine, log, Parked.Yes, OpenWrites.Lock, time);
 
         var grant = policy.TryGrant(0x12, Bytes("14 FF FF"), Engine, time.GetUtcNow(), out var decision);
         Assert.NotNull(grant);
@@ -208,8 +208,8 @@ public sealed class PolicyTests
     {
         var cable = new SimulatedCable(DemoProfile.CreateCar());
         var log = new RecordingLog();
-        using var bus = EdiabasBus.OpenVirtual(cable);
-        var guarded = new GuardedBus(bus, Documented(Engine), _ => Engine, log, Parked.Yes);
+        using var bus = EdiabasBus.OpenVirtual(cable, OpenWrites.Lock);
+        var guarded = new GuardedBus(bus, Documented(Engine), _ => Engine, log, Parked.Yes, OpenWrites.Lock);
 
         Assert.Throws<PolicyViolationException>(() => guarded.Read(0x12, Bytes("14 FF FF")));
         Assert.Throws<PolicyViolationException>(() => guarded.Read(0x12, Bytes("31 01 0F")));
@@ -229,8 +229,8 @@ public sealed class PolicyTests
         var log = new RecordingLog();
         var time = new ManualTime();
         var policy = Documented(Engine);
-        using var bus = EdiabasBus.OpenVirtual(cable);
-        var guarded = new GuardedBus(bus, policy, _ => Engine, log, new Parked("se mueve"), time);
+        using var bus = EdiabasBus.OpenVirtual(cable, OpenWrites.Lock);
+        var guarded = new GuardedBus(bus, policy, _ => Engine, log, new Parked("se mueve"), OpenWrites.Lock, time);
         var rpm = Engine.Parameter("INMOT")!.Id;
 
         guarded.Read(0x12, [0x2C, 0x10, (byte)(rpm >> 8), (byte)rpm]);
@@ -240,7 +240,7 @@ public sealed class PolicyTests
         Assert.Throws<MotionInterlockException>(() => guarded.Read(0x01, Bytes("18 02 FF FF")));
         var grant = policy.TryGrant(0x12, Bytes("14 FF FF"), Engine, time.GetUtcNow(), out _)!;
         Assert.Throws<MotionInterlockException>(() => guarded.Write(grant));
-        var everyone = new GuardedBus(bus, OperationPolicy.Default(), _ => Engine, log, new Parked("se mueve"), time);
+        var everyone = new GuardedBus(bus, OperationPolicy.Default(), _ => Engine, log, new Parked("se mueve"), OpenWrites.Lock, time);
         Assert.Throws<MotionInterlockException>(() => everyone.Broadcast(Bytes("1A 80")));
         Assert.Throws<MotionInterlockException>(() => everyone.Read(0x29, Bytes("1A 80")));
         everyone.Read(0x12, Bytes("1A 80"));

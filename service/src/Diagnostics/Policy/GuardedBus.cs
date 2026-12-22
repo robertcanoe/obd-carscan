@@ -27,7 +27,8 @@ public interface IMotionInterlock
 
 /// <summary>
 /// El único camino hacia el cable para el resto de la aplicación: comprueba la política y el movimiento, envía y
-/// registra. Las escrituras exigen una <see cref="OperationGrant"/>.
+/// registra. Las escrituras exigen una <see cref="OperationGrant"/> y que el <see cref="WriteLock"/> esté abierto, y en el
+/// programa nunca lo está.
 /// </summary>
 /// <remarks>
 /// En marcha, o sin saber si el coche está parado, solo se habla con la electrónica del motor, y solo para saber cuál
@@ -35,7 +36,7 @@ public interface IMotionInterlock
 /// </remarks>
 public sealed class GuardedBus(
     IEcuBus bus, OperationPolicy policy, Func<byte, VariantData?> variantAt, IExchangeLog log,
-    IMotionInterlock interlock, TimeProvider? time = null)
+    IMotionInterlock interlock, WriteLock writes, TimeProvider? time = null)
 {
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 
@@ -78,10 +79,17 @@ public sealed class GuardedBus(
         return replies;
     }
 
-    /// <summary>Envía una escritura autorizada una sola vez, sin reintentos.</summary>
+    /// <summary>Envía una escritura autorizada una sola vez, sin reintentos. Con el cierre echado no envía nada.</summary>
+    /// <exception cref="WriteBlockedException">La aplicación es de solo lectura.</exception>
     public Exchange Write(OperationGrant grant)
     {
         var request = grant.Request.ToArray();
+        if (!writes.IsOpen)
+        {
+            log.Denied(grant.Address, request, WriteLock.Reason);
+            throw new WriteBlockedException(WriteLock.Reason);
+        }
+
         var decision = policy.Check(grant.Address, request, Addressing.Physical, variantAt(grant.Address));
         if (!decision.Allowed)
         {

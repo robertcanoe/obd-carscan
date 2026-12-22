@@ -30,10 +30,14 @@ public static class ServiceHost
     /// <param name="documentGeneration">
     /// Al generar OpenAPI al compilar no se toca el disco ni el cable.
     /// </param>
+    /// <param name="writes">
+    /// El cierre de las escrituras. El programa no lo indica y vale <see cref="WriteLock.Closed"/>, el único que existe fuera de
+    /// las pruebas.
+    /// </param>
     public static WebApplication Create(
         ServiceOptions options, Func<IServiceProvider, ICableFactory>? cable = null, string[]? args = null,
         bool documentGeneration = false,
-        OperationPolicy? policy = null, TimeProvider? time = null)
+        OperationPolicy? policy = null, TimeProvider? time = null, WriteLock? writes = null)
     {
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = args ?? [] });
         builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
@@ -64,6 +68,7 @@ public static class ServiceHost
         services.AddSingleton<BackupService>();
         services.AddSingleton<DiagnosisViews>();
         services.AddSingleton<ProfileManager>();
+        services.AddSingleton(writes ?? WriteLock.Closed);
         services.AddSingleton(cable ?? CreateCableFactory);
         // Solo con el cable simulado (nunca toca un coche) se puede escribir con tablas sin revisar.
         services.AddSingleton(sp => policy ?? OperationPolicy.Default(

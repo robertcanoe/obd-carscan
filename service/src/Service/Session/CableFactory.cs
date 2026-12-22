@@ -1,6 +1,7 @@
 using System.IO.Ports;
 using ObdCarScan.CableSimulator;
 using ObdCarScan.Diagnostics.Bus;
+using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Engine;
 using ObdCarScan.Service.Ports;
 using ObdCarScan.Service.Storage;
@@ -93,7 +94,8 @@ public sealed class SerialCableFactory(
         : File.Exists(port);
 }
 
-public sealed class SimulatorCableFactory(SimulatedCable cable) : ICableFactory
+/// <param name="writes">Por defecto, cerrado: en el simulador tampoco se escribe.</param>
+public sealed class SimulatorCableFactory(SimulatedCable cable, WriteLock? writes = null) : ICableFactory
 {
     public const string PortName = "simulador";
 
@@ -103,7 +105,7 @@ public sealed class SimulatorCableFactory(SimulatedCable cable) : ICableFactory
 
     public IEcuBus Open(string port) => cable.Unplugged
         ? throw new BusOpenException("El cable simulado está desenchufado.")
-        : EdiabasBus.OpenVirtual(cable);
+        : EdiabasBus.OpenVirtual(cable, writes);
 
     public bool IsPresent(string port) => !cable.Unplugged;
 }

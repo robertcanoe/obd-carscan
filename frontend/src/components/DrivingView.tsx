@@ -44,7 +44,7 @@ export function DrivingView({ moving }: { moving: boolean }) {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <Header readOnly />
+      <Header buttons={false} />
       <main id="contenido" className="flex flex-1 flex-col gap-4 p-4">
         <SimulatorBanner />
         <div className="flex flex-wrap items-center gap-3">

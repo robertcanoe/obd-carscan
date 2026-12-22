@@ -52,13 +52,11 @@ async function violations(page: Page, where: string): Promise<string[]> {
   return found.violations.flatMap((v) => v.nodes.map((n) => `${where}: ${v.id} en ${n.target.join(" ")}`));
 }
 
-test("cada pantalla y el diálogo de borrado cumplen WCAG AA en los dos temas", async ({ page }) => {
+test("cada pantalla y la ficha de una centralita cumplen WCAG AA en los dos temas", async ({ page }) => {
   test.setTimeout(180_000);
   await open(page);
   await page.getByRole("button", { name: "Escanear" }).click();
   await expect(page.getByText("Escaneo terminado.")).toBeVisible({ timeout: 60_000 });
-  await page.getByRole("button", { name: "Parar el motor simulado" }).click();
-  await page.getByRole("button", { name: "Conectar el cargador simulado" }).click();
 
   const found: string[] = [];
   for (const theme of ["Oscuro", "Claro, para usar el portátil al sol"]) {
@@ -71,15 +69,10 @@ test("cada pantalla y el diálogo de borrado cumplen WCAG AA en los dos temas", 
     }
 
     await page.evaluate(() => (location.hash = "#/centralitas/12"));
-    await page.getByRole("button", { name: "Borrar averías…" }).click();
-    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 30_000 });
-    found.push(...(await violations(page, `${theme} diálogo de borrado`)));
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await settled(page, "Averías");
+    found.push(...(await violations(page, `${theme} centralita`)));
   }
 
-  await page.getByRole("button", { name: "Quitar el cargador simulado" }).click();
-  await page.getByRole("button", { name: "Arrancar el motor simulado" }).click();
   await page.evaluate(() => (location.hash = "#/ajustes"));
   await page.getByRole("radio", { name: "Oscuro" }).check();
   expect(found).toEqual([]);
@@ -101,11 +94,8 @@ async function use(page: Page, target: Locator, key: "Enter" | "Space" = "Enter"
   await page.keyboard.press(key);
 }
 
-test("solo con el teclado: saltar al contenido, escanear y borrar las averías de la DDE", async ({ page }) => {
+test("solo con el teclado: saltar al contenido, escanear, abrir una centralita y desplegar una avería", async ({ page }) => {
   await open(page);
-  // Por si una prueba anterior dejó el motor simulado parado.
-  const start = page.getByRole("button", { name: "Arrancar el motor simulado" });
-  if (await start.isVisible()) await start.click();
   await page.reload();
   await expect(page.getByText(/Conectado ·/).first()).toBeVisible({ timeout: 30_000 });
   await page.keyboard.press("Tab");
@@ -117,28 +107,9 @@ test("solo con el teclado: saltar al contenido, escanear y borrar las averías d
   await expect(page.getByText("Escaneo terminado.")).toBeVisible({ timeout: 60_000 });
   await use(page, page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Centralitas" }));
   await use(page, page.getByRole("link", { name: "DDE", exact: true }));
+  const fault = page.locator("main summary").filter({ hasText: "4CE0" }).first();
+  await use(page, fault);
+  await expect(page.getByText(/Apariciones/).first()).toBeVisible();
   await use(page, page.getByRole("button", { name: "Parar el motor simulado" }), "Space");
-  await use(page, page.getByRole("button", { name: "Conectar el cargador simulado" }), "Space");
-
-  const trigger = page.getByRole("button", { name: "Borrar averías…" });
-  await use(page, trigger);
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible({ timeout: 30_000 });
-  await expect(dialog.locator(":focus")).toHaveCount(1);
-  // Escape cancela y el foco vuelve al botón.
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  await expect(trigger).toBeFocused();
-
-  await page.keyboard.press("Enter");
-  await expect(dialog).toBeVisible({ timeout: 30_000 });
-  for (const box of await dialog.getByRole("checkbox").all()) await use(page, box, "Space");
-  await tabTo(page, dialog.getByRole("textbox"));
-  await page.keyboard.type("DDE");
-  await use(page, dialog.getByRole("button", { name: "Borrar" }));
-
-  const result = page.getByRole("region", { name: "Resultado del borrado" });
-  await expect(result).toBeFocused({ timeout: 30_000 });
   await use(page, page.getByRole("button", { name: "Arrancar el motor simulado" }), "Space");
-  await use(page, page.getByRole("button", { name: "Quitar el cargador simulado" }), "Space");
 });

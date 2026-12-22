@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using ObdCarScan.Diagnostics.Modules;
@@ -24,8 +25,14 @@ namespace ObdCarScan.Service.Operations;
 /// operación es borrar averías (T-502).
 /// </summary>
 /// <remarks>
+/// <para>
+/// En el programa está cerrado: mientras el <see cref="WriteLock"/> no se abra en el código, no ofrece ni ejecuta nada y cada
+/// intento queda anotado. Se conserva, con sus pruebas, para estudiarlo tras la validación física.
+/// </para>
+/// <para>
 /// Ninguna condición se da por buena por falta de datos: lo que no se puede leer, contrastar o reconocer bloquea la
 /// operación.
+/// </para>
 /// </remarks>
 public sealed partial class OperationService
 {
@@ -58,6 +65,7 @@ public sealed partial class OperationService
     private readonly DiagnosisViews _views;
     private readonly CatalogService _catalog;
     private readonly OperationPolicy _policy;
+    private readonly WriteLock _writes;
     private readonly Milestones _milestones;
     private readonly OperationLog _operations;
     private readonly ClientHub _hub;
@@ -70,7 +78,7 @@ public sealed partial class OperationService
 
     public OperationService(
         DiagnosisWorker worker, DiagnosisSession session, ScanService scans, ScanStore store, ProfileManager profile,
-        TelemetryService telemetry, DiagnosisViews views, CatalogService catalog, OperationPolicy policy,
+        TelemetryService telemetry, DiagnosisViews views, CatalogService catalog, OperationPolicy policy, WriteLock writes,
         Milestones milestones, OperationLog operations, ClientHub hub, LogStore log, ServiceOptions options, TimeProvider time)
     {
         _worker = worker;
@@ -82,6 +90,7 @@ public sealed partial class OperationService
         _views = views;
         _catalog = catalog;
         _policy = policy;
+        _writes = writes;
         _milestones = milestones;
         _operations = operations;
         _hub = hub;
@@ -139,8 +148,10 @@ public sealed partial class OperationService
     }
 
     /// <summary>Comprueba las condiciones, guarda la copia previa y devuelve la clave de un solo uso.</summary>
+    /// <exception cref="WriteBlockedException">La aplicación es de solo lectura.</exception>
     public Task<PreparedOperation> Prepare(string operation, byte address)
     {
+        CheckLock("preparar", address);
         if (operation != ClearFaults)
         {
             throw Refuse("Operación desconocida.");
@@ -168,8 +179,10 @@ public sealed partial class OperationService
     }
 
     /// <summary>Ejecuta lo preparado. La clave vale una vez.</summary>
+    /// <exception cref="WriteBlockedException">La aplicación es de solo lectura.</exception>
     public Task<OperationResult> Execute(ExecuteRequest request)
     {
+        CheckLock("ejecutar", null);
         lock (_gate)
         {
             var pending = _pending;
@@ -222,8 +235,8 @@ public sealed partial class OperationService
     /// Si la operación existe para este módulo. Antes del hito 2 las escrituras están ocultas; con el simulador
     /// no hay coche que comprobar.
     /// </summary>
-    private bool Offered(byte address) =>
-        (_options.Simulate || _milestones.Hito2((_session.Vehicle ?? _store.CurrentVehicle())?.Vin)?.Passed == true)
+    private bool Offered(byte address) => _writes.IsOpen
+        && (_options.Simulate || _milestones.Hito2((_session.Vehicle ?? _store.CurrentVehicle())?.Vin)?.Passed == true)
         && HardLimits.Writable.Contains(address)
         && _policy.Document.Rules.Any(r => r.Class == OperationClass.ServiceWrite
             && r.Matches(KwpRequests.ClearFaults) && r.Addresses?.Contains(address) == true);
@@ -340,6 +353,17 @@ public sealed partial class OperationService
         if (_scans.Running)
         {
             throw Refuse("Espera a que termine el escaneo.");
+        }
+    }
+
+    /// <summary>Lo primero, antes de mirar ninguna otra condición: nada de lo declarado o guardado cambia la respuesta.</summary>
+    private void CheckLock(string what, byte? address)
+    {
+        if (!_writes.IsOpen)
+        {
+            _log.Audit("escritura bloqueada: solo lectura",
+                new { intento = what, direccion = address?.ToString("X2", CultureInfo.InvariantCulture) });
+            throw new WriteBlockedException(WriteLock.Reason);
         }
     }
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http.HttpResults;
+using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Service.Operations;
 using ObdCarScan.Service.Session;
 using ObdCarScan.Service.Settings;
@@ -18,8 +19,9 @@ public static class OperationEndpoints
                 ? TypedResults.Ok(operations.Available(value))
                 : TypedResults.BadRequest(new ErrorResponse("Dirección de módulo no válida.")));
 
+        // Con el cierre echado, y en el programa siempre lo está, las dos contestan 403 sin llegar a mirar nada más.
         control.MapPost("/operations/prepare",
-            async Task<Results<Ok<PreparedOperation>, BadRequest<ErrorResponse>, Conflict<ErrorResponse>>> (
+            async Task<Results<Ok<PreparedOperation>, BadRequest<ErrorResponse>, Conflict<ErrorResponse>, JsonHttpResult<ErrorResponse>>> (
                 PrepareRequest request, OperationService operations) =>
             {
                 if (Address(request.Module) is not { } address)
@@ -31,6 +33,10 @@ public static class OperationEndpoints
                 {
                     return TypedResults.Ok(await operations.Prepare(request.Operation, address));
                 }
+                catch (WriteBlockedException e)
+                {
+                    return ReadOnly(e);
+                }
                 catch (OperationRefusedException e)
                 {
                     return TypedResults.Conflict(new ErrorResponse(e.Message));
@@ -38,12 +44,16 @@ public static class OperationEndpoints
             });
 
         control.MapPost("/operations/execute",
-            async Task<Results<Ok<OperationResult>, BadRequest<ErrorResponse>, Conflict<ErrorResponse>>> (
+            async Task<Results<Ok<OperationResult>, BadRequest<ErrorResponse>, Conflict<ErrorResponse>, JsonHttpResult<ErrorResponse>>> (
                 ExecuteRequest request, OperationService operations) =>
             {
                 try
                 {
                     return TypedResults.Ok(await operations.Execute(request));
+                }
+                catch (WriteBlockedException e)
+                {
+                    return ReadOnly(e);
                 }
                 catch (OperationInputException e)
                 {
@@ -105,13 +115,16 @@ public static class OperationEndpoints
     private static CableSimulator.SimulatedCar? Simulator(ICableFactory cable, ServiceOptions options) =>
         options.Simulate && cable is SimulatorCableFactory simulator ? simulator.Cable.Car : null;
 
+    private static JsonHttpResult<ErrorResponse> ReadOnly(WriteBlockedException e) =>
+        TypedResults.Json(new ErrorResponse(e.Message), statusCode: StatusCodes.Status403Forbidden);
+
     private static byte? Address(string? text) =>
         byte.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var address) ? address : null;
 }
 
 public sealed record ChargerRequest(bool Available);
 
-/// <param name="ChargerConnected">Con el motor parado, los 13 V de una escritura solo salen de un cargador.</param>
+/// <param name="ChargerConnected">Con el motor parado, una tensión de 13 V o más solo sale de un cargador.</param>
 public sealed record SimulatorState(bool EngineRunning, bool ChargerConnected);
 
 /// <summary>Lo que se cambia en el coche simulado; lo que no se dice se queda como está.</summary>

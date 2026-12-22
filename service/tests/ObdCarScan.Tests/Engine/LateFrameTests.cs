@@ -17,7 +17,7 @@ public sealed class LateFrameTests : IDisposable
     private readonly SimulatedCable _cable = new(DemoProfile.CreateCar());
     private readonly EdiabasBus _bus;
 
-    public LateFrameTests() => _bus = EdiabasBus.OpenVirtual(_cable);
+    public LateFrameTests() => _bus = EdiabasBus.OpenVirtual(_cable, OpenWrites.Lock);
 
     public void Dispose() => _bus.Dispose();
 

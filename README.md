@@ -21,10 +21,8 @@ Diagnóstico para un **BMW 320d E90 LCI (2009), motor N47**, desde un portátil 
   partículas (hollín, regeneraciones y distancias; todavía no puede decir si hay una en curso); un libro
   con recordatorios por kilómetros o fecha, que se exporta e importa, y la ficha del vehículo con el
   bastidor oculto.
-- **Borrar averías**, la única escritura: en siete módulos que no son de seguridad, con copia previa completa,
-  condiciones comprobadas por dos caminos (coche y motor parados, 13 V con cargador), confirmación escrita y
-  relectura. Si falta un dato o no cuadra, no se envía. No aparece hasta que compruebas en tu coche que la
-  aplicación lee bien, y **nunca se ha ejecutado en un coche** ([docs/ESCRITURAS.md](docs/ESCRITURAS.md)).
+- **Solo lectura:** no puede borrar averías ni escribir nada en el coche, y no hay ninguna opción para activarlo. El
+  último punto antes del cable solo deja pasar siete lecturas conocidas ([docs/SOLO_LECTURA.md](docs/SOLO_LECTURA.md)).
 - **Copia de seguridad:** todos tus datos en un fichero que se restaura aquí o en otro equipo.
 - **Lo inventado, aparte:** todo lo que sale del simulador lo dice y no se mezcla con lo de tu coche.
 - Registra cada operación y telegrama.
@@ -32,7 +30,7 @@ Diagnóstico para un **BMW 320d E90 LCI (2009), motor N47**, desde un portátil 
 Cada parámetro aparece «sin validar» hasta que lo contrastes en tu coche con otro medio. La frecuencia
 de lectura se mide y se muestra; con el cable real todavía no se ha medido.
 
-**[Manual de uso](docs/MANUAL.md):** conexión, cómo interpretar las averías, operaciones y qué hacer si algo falla.
+**[Manual de uso](docs/MANUAL.md):** conexión, cómo interpretar las averías y qué hacer si algo falla.
 Por qué funciona así: [docs/DECISIONES.md](docs/DECISIONES.md).
 
 ## Qué necesitas

@@ -42,21 +42,10 @@ export type EntryInput = Schema<"EntryInput">;
 export type ReminderView = Schema<"ReminderView">;
 export type ReminderState = Schema<"ReminderState">;
 export type ImportResult = Schema<"ImportResult">;
-export type OperationAvailability = Schema<"OperationAvailability">;
-export type PreparedOperation = Schema<"PreparedOperation">;
-export type OperationResult = Schema<"OperationResult">;
-export type LastOperation = Schema<"LastOperation">;
 export type Milestones = Schema<"MilestonesResponse">;
 export type CarCheck = Schema<"CarCheck">;
 export type SimulatorState = Schema<"SimulatorState">;
 export type RestoreSummary = Schema<"RestoreSummary">;
-
-/** Paso de una operación de escritura en curso, que llega por el WebSocket. */
-export interface OperationProgress {
-  operation: string;
-  address: number;
-  step: string;
-}
 
 /** Muestra de telemetría que llega por el WebSocket. */
 export interface TelemetrySample {
@@ -109,6 +98,4 @@ export type ServerMessage =
   | { type: "recording"; data: RecordingEvent }
   | { type: "scan.progress"; data: ScanProgress }
   | { type: "scan.done"; data: ScanDone }
-  | { type: "operation.progress"; data: OperationProgress }
-  | { type: "operation.done"; data: Record<string, never> }
   | { type: "control"; data: { controller: boolean } };

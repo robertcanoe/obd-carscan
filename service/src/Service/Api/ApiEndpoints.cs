@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Microsoft.AspNetCore.Http.HttpResults;
 using ObdCarScan.Diagnostics.Faults;
+using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Service.Faults;
 using ObdCarScan.Service.Live;
 using ObdCarScan.Service.Operations;
@@ -203,8 +204,8 @@ public static class ApiEndpoints
 
 /// <summary>El estado que la interfaz necesita al arrancar.</summary>
 public sealed class AppState(
-    DiagnosisSession session, ProfileManager profile, TelemetryService telemetry, RecordingService recordings)
+    DiagnosisSession session, ProfileManager profile, TelemetryService telemetry, RecordingService recordings, WriteLock writes)
 {
     public AppStateResponse Current() =>
-        new(AppInfo.Version, session.Snapshot, profile.Status, telemetry.Selection, recordings.Current);
+        new(AppInfo.Version, !writes.IsOpen, session.Snapshot, profile.Status, telemetry.Selection, recordings.Current);
 }

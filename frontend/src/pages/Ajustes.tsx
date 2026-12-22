@@ -1,5 +1,6 @@
 import { Backup } from "../components/settings/Backup";
 import { CarChecks } from "../components/settings/CarChecks";
+import { ReadOnly } from "../components/settings/ReadOnly";
 import { Thresholds } from "../components/Thresholds";
 import type { Theme } from "../state/theme";
 
@@ -23,6 +24,7 @@ export function Ajustes({ theme, onTheme }: { theme: Theme; onTheme: (theme: The
       </fieldset>
       <Thresholds />
       <CarChecks />
+      <ReadOnly />
       <Backup />
     </div>
   );

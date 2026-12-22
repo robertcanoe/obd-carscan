@@ -12,7 +12,7 @@ public sealed class CommunicationTests : IDisposable
     private readonly SimulatedCable _cable = new(DemoProfile.CreateCar());
     private readonly EdiabasBus _bus;
 
-    public CommunicationTests() => _bus = EdiabasBus.OpenVirtual(_cable);
+    public CommunicationTests() => _bus = EdiabasBus.OpenVirtual(_cable, OpenWrites.Lock);
 
     public void Dispose() => _bus.Dispose();
 

@@ -11,7 +11,7 @@
 - **Batería:** 12,4 V o más. Si no, conecta un cargador. Para sesiones largas, mejor con cargador.
 - **Detente y desconecta** si se enciende un testigo nuevo, aparece el aviso «Batería baja» (menos de 12,0 V) o se
   repiten los errores de comunicación.
-- La aplicación solo lee, salvo un botón: [borrar averías](#borrar-averías).
+- La aplicación [solo lee](#solo-lectura): no puede cambiar nada en el coche.
 - Tus datos y sus copias llevan el bastidor del coche: son privados.
 
 ## Instalar
@@ -131,25 +131,15 @@ marcas. El informe avisa si la batería estaba baja: con poca tensión salen ave
 
 La aplicación distingue coches por su bastidor. Si conectas otro, no mezcla sus lecturas con las del tuyo.
 
-## Borrar averías
+## Solo lectura
 
-Es la **única escritura** y **no se puede deshacer**: borra las averías del módulo, los datos guardados con ellas
-y los monitores de emisiones. Solo existe en siete módulos; nunca en airbag, frenos, dirección ni arranque. Léelo
-entero en [ESCRITURAS.md](ESCRITURAS.md).
+La aplicación no puede borrar averías ni escribir nada en el coche, y no hay ningún ajuste para activarlo. Lo pone en la
+cabecera, y el porqué está en [SOLO_LECTURA.md](SOLO_LECTURA.md). Si una avería ya está reparada, desaparecerá de las
+presentes; para borrarla de la memoria hace falta otra herramienta.
 
-1. Antes, en **Ajustes → Comprobaciones en tu coche**: declara que la aplicación lee bien (cada casilla pide una
-   lectura guardada de tu coche) y que tienes un cargador. Contrasta también la tensión, la velocidad y el régimen
-   en «En vivo».
-2. Apunta las averías (la aplicación guarda además una copia con su detalle).
-3. Con el coche y el motor parados, el contacto puesto y el **cargador conectado y encendido** (13,0 V o más), abre
-   la centralita → «Borrar averías…». El primer borrado se hace en un módulo de confort: teléfono, techo, radio o
-   climatización.
-4. Revisa las condiciones, marca las confirmaciones, escribe el nombre del módulo y pulsa «Borrar» (la
-   preparación vale 60 s).
-5. Mira el resultado avería por avería. Las que sigan presentes volverán.
-
-Si dice **«No se sabe si se ha borrado»** o **«No lo ha borrado todo»**, no lo repitas sin más: lee el módulo y mira
-cómo está. El resultado queda a la vista en la centralita como «Último borrado».
+En **Ajustes → Comprobaciones en tu coche** puedes dejar constancia de lo que has contrastado: los intervalos con el cuadro,
+una bombilla quitada y puesta, y un escaneo con otra herramienta. Cada una se apoya en una lectura guardada de tu coche. No
+habilitan nada: sirven para saber cuánto te puedes fiar de lo que lees.
 
 ## Copia de seguridad
 
@@ -158,7 +148,7 @@ En **Ajustes → Copia de seguridad**:
 - **«Descargar copia»** guarda escaneos, libro, grabaciones, ajustes y registro en un fichero.
 - **«Restaurar una copia…»** (con el coche desconectado) sustituye todos los datos por los de la copia; los
   actuales se guardan antes en la carpeta de datos (`antes-de-restaurar-….sqlite`). Las comprobaciones hechas en tu
-  coche y el cargador no se restauran, y el perfil del E90 se genera de nuevo en cada equipo.
+  coche y el cable elegido no se restauran, y el perfil del E90 se genera de nuevo en cada equipo.
 - Una copia hecha con el simulador se llama `SIMULADO-…` y **solo se restaura en el simulador**, y al revés.
 
 ## Actividad y dónde están tus datos
@@ -191,6 +181,5 @@ solo puede leer tu usuario. El simulador usa su propia base de datos, `simulador
 | «El puerto 8720 está ocupado» | La aplicación ya está abierta, o arranca con `--port 8721` |
 | «Abre la dirección que muestra el servicio» | La clave cambia al reiniciar: usa la dirección nueva de la terminal |
 | «Otra ventana tiene el control» | «Tomar el control» |
-| «Borrar averías no está disponible: …» | El texto dice qué falta (cargador, valores sin contrastar, motor en marcha…) |
 
-Si algo no cuadra con lo que ves en el coche, fíate del coche y no borres nada.
+Si algo no cuadra con lo que ves en el coche, fíate del coche.

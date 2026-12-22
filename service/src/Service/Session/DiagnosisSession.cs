@@ -60,6 +60,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     private readonly ICableFactory _factory;
     private readonly ProfileManager _profile;
     private readonly OperationPolicy _policy;
+    private readonly WriteLock _writes;
     private readonly LogStore _log;
     private readonly DiagnosisWorker _worker;
     private readonly TimeProvider _time;
@@ -95,12 +96,13 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     private volatile VehicleRecord? _vehicle;
 
     public DiagnosisSession(
-        ICableFactory factory, ProfileManager profile, OperationPolicy policy, LogStore log, DiagnosisWorker worker,
-        ServiceOptions options, TimeProvider time, ILogger<DiagnosisSession> logger)
+        ICableFactory factory, ProfileManager profile, OperationPolicy policy, WriteLock writes, LogStore log,
+        DiagnosisWorker worker, ServiceOptions options, TimeProvider time, ILogger<DiagnosisSession> logger)
     {
         _factory = factory;
         _profile = profile;
         _policy = policy;
+        _writes = writes;
         _log = log;
         _worker = worker;
         _time = time;
@@ -386,7 +388,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
             return;
         }
 
-        Bus = new GuardedBus(_bus, _policy, VariantAt, this, this, _time);
+        Bus = new GuardedBus(_bus, _policy, VariantAt, this, this, _writes, _time);
         Source = new DatabaseSource(Bus);
         _unanswered = 0;
         if (!reopening)

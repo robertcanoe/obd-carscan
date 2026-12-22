@@ -29,7 +29,7 @@ internal sealed class SessionHarness : ICableFactory, IEcuBus
         var profile = new ProfileManager(options, Log, NullLogger<ProfileManager>.Instance);
         profile.Load();
         Worker = new DiagnosisWorker(NullLogger<DiagnosisWorker>.Instance, Time);
-        Session = new DiagnosisSession(this, profile, OperationPolicy.Default(), Log, Worker, options, Time,
+        Session = new DiagnosisSession(this, profile, OperationPolicy.Default(), WriteLock.Closed, Log, Worker, options, Time,
             NullLogger<DiagnosisSession>.Instance)
         {
             HasClients = () => Watching,
