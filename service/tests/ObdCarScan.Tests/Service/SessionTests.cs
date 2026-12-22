@@ -45,4 +45,23 @@ public sealed class SessionTests
         service.Cable.Unplugged = false;
         await service.WaitForState("connected", TimeSpan.FromSeconds(10));
     }
+
+    [Fact]
+    public async Task Al_cerrar_la_ultima_ventana_el_coche_queda_tranquilo()
+    {
+        await using var service = await RunningService.Start();
+        var window = await service.OpenWindow();
+        await service.Connect(window);
+        (await service.Send(HttpMethod.Put, "/api/telemetry", window, new { parameters = new[] { "INMOT" } }))
+            .EnsureSuccessStatusCode();
+        await window.WaitFor("telemetry", _ => true, TimeSpan.FromSeconds(10));
+
+        await window.DisposeAsync();
+        await Task.Delay(1000);
+        service.Cable.ClearRequests();
+        // Más que el intervalo del sondeo en reposo: sin ventanas no se pregunta nada.
+        await Task.Delay(3000);
+
+        Assert.Empty(service.Cable.Requests);
+    }
 }
