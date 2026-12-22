@@ -34,7 +34,8 @@ public sealed class WorkerTests
 
         worker.Start();
 
-        Assert.Equal(7, await worker.Run("después", JobPriority.Read, () => 7).WaitAsync(TimeSpan.FromSeconds(5)));
+        // Con menos prioridad que el que falla: así no puede adelantarse y va siempre después.
+        Assert.Equal(7, await worker.Run("después", JobPriority.Telemetry, () => 7).WaitAsync(TimeSpan.FromSeconds(5)));
         Assert.False(worker.Any(j => j == job));
     }
 

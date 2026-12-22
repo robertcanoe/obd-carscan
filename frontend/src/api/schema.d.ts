@@ -1319,7 +1319,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["SimulatorState"];
+                    "application/json": components["schemas"]["SimulatorChange"];
                 };
             };
             responses: {
@@ -3273,6 +3273,10 @@ export interface components {
         SeverityRuleLine: {
             level: components["schemas"]["SeverityLevel"];
             description: string;
+        };
+        SimulatorChange: {
+            engineRunning?: null | boolean;
+            chargerConnected?: null | boolean;
         };
         SimulatorState: {
             engineRunning: boolean;

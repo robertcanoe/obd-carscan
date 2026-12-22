@@ -314,4 +314,20 @@ public sealed class OperationTests
         await setup.Window.WaitFor("telemetry", t => t.GetProperty("values").EnumerateObject().Any(),
             TimeSpan.FromSeconds(10));
     }
+
+    /// <summary>Regresión: al conectar el cargador justo después de parar el motor, el motor volvía a arrancar.</summary>
+    [Fact]
+    public async Task Los_interruptores_del_simulador_no_se_deshacen_entre_ellos()
+    {
+        await using var setup = await Start();
+        setup.Cable.Car.EngineRunning = true;
+        setup.Cable.Car.ChargerConnected = false;
+
+        await setup.Json(HttpMethod.Put, "/api/simulator", new { engineRunning = false });
+        var state = await setup.Json(HttpMethod.Put, "/api/simulator", new { chargerConnected = true });
+
+        Assert.False(state.GetProperty("engineRunning").GetBoolean());
+        Assert.True(state.GetProperty("chargerConnected").GetBoolean());
+        Assert.False(setup.Cable.Car.EngineRunning);
+    }
 }

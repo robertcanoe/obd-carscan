@@ -20,8 +20,9 @@ function CarSwitches() {
   const controller = useStore((s) => s.controller);
   const { data } = useResource<SimulatorState>("/api/simulator");
   if (!data) return null;
+  // Solo lo que cambia: con el estado entero, dos pulsaciones seguidas desharían la primera.
   const change = (part: Partial<SimulatorState>) => void act(async () => {
-    await request("PUT", "/api/simulator", { ...data, ...part });
+    await request("PUT", "/api/simulator", part);
     update((s) => ({ version: s.version + 1 }));
   });
   return (

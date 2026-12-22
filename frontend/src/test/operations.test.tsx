@@ -232,6 +232,22 @@ describe("comprobaciones en el coche", () => {
   });
 });
 
+describe("simulador", () => {
+  it("cada interruptor envía solo lo suyo: pulsar los dos seguidos no deshace el primero", async () => {
+    const calls = open("#/inicio", {
+      "GET /api/simulator": { engineRunning: true, chargerConnected: false },
+      "PUT /api/simulator": { engineRunning: false, chargerConnected: true },
+    });
+    act(() => handle({ type: "session", data: session({ simulated: true }) }));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Parar el motor simulado" }));
+    await userEvent.click(screen.getByRole("button", { name: /cargador simulado/ }));
+
+    const sent = calls.filter((c) => c.method === "PUT" && c.path === "/api/simulator").map((c) => c.body);
+    expect(sent).toEqual([{ engineRunning: false }, { chargerConnected: true }]);
+  });
+});
+
 describe("copia de seguridad", () => {
   it("restaurar pide confirmación, envía el fichero tal cual y dice dónde quedó lo anterior", async () => {
     const calls = open("#/ajustes", {

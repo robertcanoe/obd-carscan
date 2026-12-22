@@ -89,16 +89,16 @@ public static class OperationEndpoints
                 : TypedResults.NotFound());
 
         control.MapPut("/simulator", Results<Ok<SimulatorState>, NotFound> (
-            SimulatorState request, ICableFactory cable, ServiceOptions options) =>
+            SimulatorChange request, ICableFactory cable, ServiceOptions options) =>
         {
             if (Simulator(cable, options) is not { } car)
             {
                 return TypedResults.NotFound();
             }
 
-            car.EngineRunning = request.EngineRunning;
-            car.ChargerConnected = request.ChargerConnected;
-            return TypedResults.Ok(request);
+            car.EngineRunning = request.EngineRunning ?? car.EngineRunning;
+            car.ChargerConnected = request.ChargerConnected ?? car.ChargerConnected;
+            return TypedResults.Ok(new SimulatorState(car.EngineRunning, car.ChargerConnected));
         });
     }
 
@@ -113,3 +113,6 @@ public sealed record ChargerRequest(bool Available);
 
 /// <param name="ChargerConnected">Con el motor parado, los 13 V de una escritura solo salen de un cargador.</param>
 public sealed record SimulatorState(bool EngineRunning, bool ChargerConnected);
+
+/// <summary>Lo que se cambia en el coche simulado; lo que no se dice se queda como está.</summary>
+public sealed record SimulatorChange(bool? EngineRunning = null, bool? ChargerConnected = null);
