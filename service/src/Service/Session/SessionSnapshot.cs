@@ -5,6 +5,8 @@ public enum ConnectionState
 {
     /// <summary>Sin cable: no hay puerto que abrir.</summary>
     NoCable,
+    /// <summary>El cable está en el USB, pero no se puede abrir: lo usa otro programa o falta permiso.</summary>
+    CableBlocked,
     /// <summary>El cable está en el USB, pero todavía no ha llegado nada del coche.</summary>
     CableReady,
     /// <summary>El coche no contesta (contacto quitado o cable fuera del coche).</summary>

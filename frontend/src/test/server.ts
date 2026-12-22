@@ -7,7 +7,10 @@ export interface Call {
   body: unknown;
 }
 
-/** Un servicio de mentira: responde a cada «MÉTODO ruta» con lo indicado y anota las peticiones. */
+/**
+ * Un servicio de mentira: responde a cada «MÉTODO ruta» con lo indicado y anota las peticiones. Si lo indicado es una función,
+ * se llama cada vez: sirve para rechazar o para contestar cosas distintas.
+ */
 export function fakeService(routes: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
   vi.stubGlobal("fetch", async (path: string, init: RequestInit = {}) => {
@@ -20,7 +23,12 @@ export function fakeService(routes: Record<string, unknown>): Call[] {
     });
     const key = `${method} ${path}`;
     if (!(key in routes)) return new Response(JSON.stringify({ error: `sin ruta ${key}` }), { status: 404 });
-    return new Response(JSON.stringify(routes[key]), { status: 200 });
+    const route = routes[key];
+    return typeof route === "function"
+      ? (route as () => Response)()
+      : new Response(JSON.stringify(route), { status: 200 });
   });
   return calls;
 }
+
+export const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });

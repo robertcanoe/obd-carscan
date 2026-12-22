@@ -28,21 +28,24 @@ public static class ApiEndpoints
 
         api.MapGet("/session", (AppState state) => TypedResults.Ok(state.Current()));
 
-        control.MapPost("/session/connect", async Task<Results<Ok<SessionSnapshot>, BadRequest<ErrorResponse>>> (
-            ConnectRequest request, DiagnosisWorker worker, DiagnosisSession session) =>
+        control.MapPost("/session/connect", async Task<Results<Ok<SessionSnapshot>, Conflict<ErrorResponse>>> (
+            ConnectRequest request, DiagnosisWorker worker, DiagnosisSession session, ICableFactory cables) =>
         {
+            string port;
             try
             {
-                return TypedResults.Ok(await worker.Run("connect", JobPriority.Read, () =>
-                {
-                    session.Connect(request.Port);
-                    return session.Snapshot;
-                }));
+                port = cables.Choose(request.Port, session.Snapshot.Port);
             }
-            catch (ArgumentException e)
+            catch (NoCableException e)
             {
-                return TypedResults.BadRequest(new ErrorResponse(e.Message));
+                return TypedResults.Conflict(new ErrorResponse(e.Message));
             }
+
+            return TypedResults.Ok(await worker.Run("connect", JobPriority.Read, () =>
+            {
+                session.Connect(port);
+                return session.Snapshot;
+            }));
         });
 
         control.MapPost("/session/disconnect", async (

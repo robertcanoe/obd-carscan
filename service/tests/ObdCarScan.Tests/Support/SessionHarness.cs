@@ -24,6 +24,7 @@ internal sealed class SessionHarness : ICableFactory, IEcuBus
         var options = new ServiceOptions { DataDirectory = _directory, ProfilePath = DemoProfile.Path };
         var database = new Database(options.Database, options.Origin);
         database.Initialize();
+        Settings = new SettingsStore(database);
         Log = new LogStore(database, Time, NullLogger<LogStore>.Instance);
         var profile = new ProfileManager(options, Log, NullLogger<ProfileManager>.Instance);
         profile.Load();
@@ -38,6 +39,8 @@ internal sealed class SessionHarness : ICableFactory, IEcuBus
     public ManualTime Time { get; } = new();
 
     public LogStore Log { get; }
+
+    public SettingsStore Settings { get; }
 
     public DiagnosisWorker Worker { get; }
 
@@ -66,7 +69,9 @@ internal sealed class SessionHarness : ICableFactory, IEcuBus
         }
     }
 
-    public string? DefaultPort => "prueba";
+    public const string Port = "prueba";
+
+    public string Choose(string? requested, string? current) => Port;
 
     public IEcuBus Open(string port) => this;
 

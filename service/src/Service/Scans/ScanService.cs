@@ -115,7 +115,7 @@ public sealed class ScanService(
 
             if (service.Source() != _source)
             {
-                return Done(_scanner?.Finish(complete: false, "Se cerró la conexión."), "Se cerró la conexión.");
+                return Lost();
             }
 
             if (_steps is null)
@@ -139,7 +139,8 @@ public sealed class ScanService(
                 return false;
             }
 
-            return Done(_scanner!.Result!, null);
+            // Si el cable ha caído, el motivo es el de la conexión, y no el de la última petición.
+            return !_scanner!.Result!.Complete && service.Source() != _source ? Lost() : Done(_scanner.Result, null);
         }
 
         /// <summary>
@@ -197,6 +198,16 @@ public sealed class ScanService(
         }
 
         private bool Interrupt(string reason) => Done(_scanner!.Finish(complete: false, reason), reason);
+
+        /// <summary>Lo leído hasta aquí se guarda como incompleto: lo que falta no se ha leído, y no es que esté bien.</summary>
+        private bool Lost()
+        {
+            var why = service.Session.Snapshot.Problem ?? "Se ha cerrado la conexión.";
+            var kept = _scanner?.Finish(complete: false, why);
+            return Done(kept, kept is { Modules.Count: > 0 }
+                ? $"{why} Lo leído hasta ese momento está guardado."
+                : why);
+        }
 
         public override void Cancelled() => Done(_scanner?.Finish(complete: false, "Escaneo cancelado."), "Escaneo cancelado.");
 

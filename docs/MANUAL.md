@@ -19,9 +19,11 @@
 Necesitas un cable **K+DCAN con chip FTDI** (USB `0403:6001`). Los adaptadores ELM327 no sirven.
 
 - **Ubuntu:** descomprime el paquete `obd-carscan-…-linux-x64.tar.gz` y ejecuta `./instalar.sh`. Pide la
-  contraseña solo para la regla del cable y el grupo `dialout`; si te añade al grupo, cierra la sesión y vuelve
-  a entrar. Queda como «OBD CarScan» en el menú. Para quitarlo, `./instalar.sh --quitar` (tus datos se
-  conservan).
+  contraseña solo para la regla del cable y el grupo `dialout`. **La primera vez te añade a ese grupo y te pide
+  reiniciar el ordenador:** hazlo antes de usar el cable. Las siguientes no hace falta. Queda como «OBD CarScan»
+  en el menú.
+- **Actualizar:** cierra el programa y ejecuta el `./instalar.sh` del paquete nuevo. **Quitarlo:**
+  `./instalar.sh --quitar`. En los dos casos tus datos se conservan.
 - **Windows** (solo se ha comprobado que arranca): descomprime y ejecuta `app\obd-carscan.exe`. Antes, pon la
   latencia del puerto COM del cable en 1 ms (Administrador de dispositivos).
 - **Sin cable:** arranca con `--simulate` para conocer la aplicación con un coche inventado. Lo verás escrito en
@@ -38,12 +40,14 @@ En **Conexión**, tres pasos:
 1. **Datos del E90 → «Generar perfil».** Descarga una base de datos pública (hace falta internet esta vez),
    comprueba su suma y la prepara en tu ordenador. Sin el perfil, las averías salen sin nombre. Si vienes de una
    versión anterior, genéralo otra vez. Ver [DATOS.md](DATOS.md).
-2. **Cable en un USB.** Debe verse como FTDI FT232R, con latencia 1 ms. Si algo falla (permisos, latencia,
-   `brltty`, `ModemManager`), aparece el aviso con la orden para arreglarlo.
+2. **Cable en un USB.** Aparece solo, al cabo de unos segundos. Lo normal es que diga FT232R, revisión 6.00 y
+   latencia 1 ms. Si algo falla (permisos, latencia, otro programa que lo está usando), lo dice y cómo arreglarlo.
+   **Que se identifique como FT232R no demuestra que sea auténtico:** las copias se identifican igual.
 3. **Cable en el coche**, en la toma OBD bajo el volante, con el **contacto puesto sin arrancar** (START/STOP sin
    pisar embrague ni freno). Si el cable tiene un interruptor para unir los pines 7 y 8, déjalo en D-CAN.
 
-Pulsa «Conectar». Arriba verás «Conectado · DDE» y la tensión de la batería.
+Pulsa «Conectar». Arriba verás «Conectado · DDE» y la tensión de la batería. Si hay varios cables, elige el del
+coche con «Usar este cable»; la próxima vez lo recordará.
 
 **La primera vez**, apaga luces, clima y radio, escanea varias veces y comprueba que salen siempre las mismas
 centralitas. Anota la variante de la DDE (en Centralitas → DDE).
@@ -170,14 +174,16 @@ solo puede leer tu usuario. El simulador usa su propia base de datos, `simulador
 
 | Lo que ves | Qué hacer |
 |---|---|
-| «Sin cable» / no aparece ningún puerto | `lsusb` debe mostrar `0403:6001`. Prueba otro USB y otro cable. Mira los avisos de Conexión |
-| «Tu usuario no puede abrir el puerto» | `sudo usermod -aG dialout "$USER"`, cierra la sesión y vuelve a entrar |
+| «Sin cable» / no aparece ningún puerto | Prueba otro USB. `lsusb` debe mostrar `0403:6001`; si no sale nada, el cable está averiado |
+| «Tu usuario no puede abrir el puerto» | Haz lo que dice el aviso (`sudo usermod -aG dialout "$USER"`) y **reinicia el ordenador**: cerrar la sesión no siempre basta |
+| «El cable lo está usando otro programa» | Cierra el programa que nombra. Se reconecta solo en cuanto quede libre |
+| «Hay varios cables» | Elige el del coche con «Usar este cable» |
 | «La latencia del chip es … ms» | Ejecuta la orden que muestra el aviso y vuelve a enchufar el cable |
-| «brltty» o «ModemManager» en marcha | Desactívalos con la orden del aviso si no los usas |
+| «brltty está en marcha» | Si no usas una línea braille, desinstálalo con la orden del aviso |
 | «Cable en el USB, sin respuesta del coche» | El cable no está en la toma OBD, o el interruptor no está en D-CAN |
 | «El coche no contesta» | Contacto puesto; cable bien metido en la toma; batería cargada. Se reintenta solo |
 | «El coche no contesta · búsqueda en pausa» | Pon el contacto y pulsa «Volver a buscar el coche» |
-| «Cable desconectado.» | Vuelve a enchufarlo: se reconecta solo |
+| «Cable desconectado.» | Vuelve a enchufarlo: se reconecta solo. Si estabas escaneando, lo leído hasta ese momento queda guardado como incompleto |
 | «Batería baja» | Conecta un cargador antes de seguir con el contacto puesto |
 | Una centralita «No ha contestado» | «Reintentar». Si nunca contesta, no se sabe si tiene averías (o tu coche no la lleva) |
 | El perfil no se genera | Comprueba internet. Si no coincide la suma, inténtalo más tarde |

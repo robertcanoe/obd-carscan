@@ -100,9 +100,11 @@ public sealed class EdiabasBus : IEcuBus
             port.Close();
             return true;
         };
-        obd.InterfaceSetConfigFunc = (_, _, _, _, _) => EdInterfaceObd.InterfaceErrorResult.NoError;
-        obd.InterfaceSetDtrFunc = _ => true;
-        obd.InterfaceSetRtsFunc = _ => true;
+        obd.InterfaceSetConfigFunc = (_, _, _, _, _) => port.Configure()
+            ? EdInterfaceObd.InterfaceErrorResult.NoError
+            : EdInterfaceObd.InterfaceErrorResult.ConfigError;
+        obd.InterfaceSetDtrFunc = _ => port.Configure();
+        obd.InterfaceSetRtsFunc = _ => port.Configure();
         obd.InterfaceGetDsrFunc = (out bool dsr) =>
         {
             dsr = true;
@@ -201,6 +203,11 @@ public sealed class EdiabasBus : IEcuBus
                 }
             }
         }
+        catch (EdiabasNet.EdiabasNetException e)
+        {
+            // Al preparar el puerto, antes de enviar nada: el cable ya no estaba.
+            return Fail(ExchangeStatus.CableError, e.ErrorCode.ToString());
+        }
         catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException)
         {
             return Fail(ExchangeStatus.CableError, e.Message);
@@ -282,6 +289,8 @@ public sealed class EdiabasBus : IEcuBus
             parameters[7] = (uint)options.TimeoutMs;
             parameters[9] = Nr78TimeoutMs;
             parameters[10] = Nr78Retries;
+            // Si falla a medias, la próxima vez se configura entero otra vez.
+            _configuredTimeout = -1;
             _interface.CommParameter = parameters;
             _configuredTimeout = options.TimeoutMs;
         }

@@ -54,8 +54,13 @@ function Step({ done, title, children }: { done: boolean; title: string; childre
   );
 }
 
-function Ports() {
-  const { data, error } = useResource<PortReport>("/api/ports");
+/** Cada cuánto se mira qué hay en los USB, para que el cable aparezca al enchufarlo. */
+const LOOK_EVERY = 3000;
+
+/** Hay un cable en el USB que se puede abrir. */
+const usable = (report: PortReport | null) => report?.ports.some((p) => p.accessible && p.users.length === 0) ?? false;
+
+function Ports({ report: data, error }: { report: PortReport | null; error: string | null }) {
   const controller = useStore((s) => s.controller);
   const port = useStore((s) => s.app?.session.port);
   if (error) return <Notice tone="text-high">{error}</Notice>;
@@ -75,19 +80,21 @@ function Ports() {
             <code className="font-semibold">{p.path}</code>
             <Tag>{p.chip}</Tag>
             {p.usbId && <Tag>{p.usbId}</Tag>}
+            {p.revision && <Tag>revisión {p.revision}</Tag>}
             {p.latencyMs !== null && <Tag>latencia {p.latencyMs} ms</Tag>}
-            {p.path === port && <Tag>en uso</Tag>}
+            {port && (p.path === port || p.stablePath === port) && <Tag>elegido</Tag>}
             <button
               type="button"
               className="button ml-auto px-2 py-1 text-xs"
-              disabled={!controller || !p.accessible}
-              onClick={() => act(() => request("POST", "/api/session/connect", { port: p.stablePath ?? p.path }))}
+              disabled={!controller || !p.accessible || p.users.length > 0}
+              onClick={() => act(() => request("POST", "/api/session/connect", { port: p.bestPath }))}
             >
               Usar este cable
             </button>
           </div>
           <p className="mt-1 text-xs text-muted">
-            {[p.product, p.driver && `controlador ${p.driver}`, p.stablePath].filter(Boolean).join(" · ")}
+            {[p.product, p.serial && `n.º de serie ${p.serial}`, p.driver && `controlador ${p.driver}`, p.stablePath]
+              .filter(Boolean).join(" · ")}
           </p>
           <ul className="mt-2 flex flex-col gap-2">
             {p.advice.map((advice) => (
@@ -189,6 +196,7 @@ function BmwFolder() {
 export function Conexion() {
   const app = useStore((s) => s.app);
   const controller = useStore((s) => s.controller);
+  const ports = useResource<PortReport>("/api/ports", LOOK_EVERY);
   if (!app) return <p className="text-muted">Cargando…</p>;
   const session = app.session;
   const state = describeSession(session);
@@ -235,17 +243,20 @@ export function Conexion() {
         <Step done={app.profile.available} title="1. Datos del E90">
           <Profile />
         </Step>
-        <Step done={!session.simulated && session.state !== "no_cable"} title="2. Cable K+DCAN en un USB del portátil">
+        <Step
+          done={!session.simulated && (usable(ports.data) || ["cable_ready", "car_silent", "connected"].includes(session.state))}
+          title="2. Cable K+DCAN en un USB del portátil"
+        >
           {session.simulated && <Notice>En modo simulador no se usa ningún cable.</Notice>}
           <p className="text-sm text-muted">
             Hace falta un cable K+DCAN con chip FTDI. Los adaptadores ELM327 no sirven para leer las centralitas de BMW.
           </p>
-          <Ports />
+          <Ports report={ports.data} error={ports.error} />
         </Step>
         <Step done={!session.simulated && session.state === "connected"} title="3. Cable en el coche, con el contacto puesto">
           <p className="text-sm text-muted">
-            Enchufa el cable en la toma OBD, bajo el volante. Pon el contacto sin arrancar: pulsa el botón START/STOP sin
-            pisar el embrague ni el freno.
+            Enchufa el cable en la toma OBD, bajo el volante. Si tiene un interruptor, en la posición DCAN. Pon el contacto sin
+            arrancar: pulsa el botón START/STOP sin pisar el embrague ni el freno.
           </p>
         </Step>
       </ol>

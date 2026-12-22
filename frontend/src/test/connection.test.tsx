@@ -1,11 +1,11 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { handle } from "../api/live";
-import type { Session } from "../api/types";
+import type { PortInfo, Session } from "../api/types";
 import { appState, inventory, module, session } from "./fixtures";
-import { fakeService } from "./server";
+import { answer, fakeService } from "./server";
 
 function open(change: Partial<Session> = {}, routes: Record<string, unknown> = {}) {
   const calls = fakeService({ "GET /api/modules": inventory([module()]), "POST /api/scans": { jobId: "abc" }, ...routes });
@@ -109,5 +109,77 @@ describe("estado de la conexión", () => {
     const steps = screen.getAllByRole("listitem").filter((li) => /^(Hecho|Pendiente): \d\./.test(li.textContent ?? ""));
     expect(steps.map((li) => li.textContent!.slice(0, 13))).toEqual(["Hecho: 1. Dat", "Hecho: 2. Cab", "Pendiente: 3."]);
     expect(screen.queryByText("Cable desconectado.")).toBeNull();
+  });
+});
+
+const cable: PortInfo = {
+  path: "/dev/ttyUSB0", stablePath: "/dev/serial/by-id/usb-FTDI-if00", bestPath: "/dev/serial/by-id/usb-FTDI-if00", chip: "FT232R",
+  usbId: "0403:6001", revision: "6.00", product: "FTDI FT232R USB UART", serial: "A9PRUEBA", driver: "ftdi_sio", latencyMs: 1,
+  accessible: true, users: [], advice: [{ level: "info", text: "Se identifica como FT232R.", command: null }], saysFtdi: true,
+};
+
+describe("el cable", () => {
+  afterEach(() => vi.useRealTimers());
+
+  const idle = { state: "no_cable", wantsConnection: false, port: null, voltage: null, voltageAt: null } as const;
+
+  it("aparece al enchufarlo, sin recargar la página, y se puede usar", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.location.hash = "#/conexion";
+    let plugged: PortInfo[] = [];
+    const calls = open(idle, {
+      "GET /api/ports": () => answer({ system: [], ports: plugged }), "GET /api/settings": {}, "POST /api/session/connect": session(),
+    });
+    expect(await screen.findByText("No se ve ningún cable USB serie.")).toBeInTheDocument();
+    // Nada de «Sin cable»: todavía no se ha pedido conectar.
+    expect(screen.getByRole("banner")).toHaveTextContent("Sin conectar");
+
+    plugged = [cable];
+    await act(() => vi.advanceTimersByTimeAsync(3500));
+
+    expect(await screen.findByText("revisión 6.00")).toBeInTheDocument();
+    expect(screen.getByText(/n\.º de serie A9PRUEBA/)).toBeInTheDocument();
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole("button", { name: "Usar este cable" }));
+    await waitFor(() => expect(calls.find((c) => c.path === "/api/session/connect")?.body).toEqual({ port: cable.stablePath }));
+  });
+
+  it("si lo usa otro programa, dice cuál y no deja usarlo", async () => {
+    window.location.hash = "#/conexion";
+    const text = "El cable lo está usando otro programa: «python3» (proceso 824).";
+    open(idle, {
+      "GET /api/ports": { system: [], ports: [{ ...cable, users: [{ processId: 824, name: "python3" }], advice: [{ level: "error", text, command: null }] }] },
+      "GET /api/settings": {},
+    });
+
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Usar este cable" })).toBeDisabled();
+  });
+
+  it("marca el elegido aunque se use su nombre estable", async () => {
+    window.location.hash = "#/conexion";
+    open({ port: cable.stablePath }, { "GET /api/ports": { system: [], ports: [cable] }, "GET /api/settings": {} });
+
+    expect(await screen.findByText("elegido")).toBeInTheDocument();
+  });
+
+  it("«Conectar» no exige elegir puerto y, si no hay cable, enseña el motivo", async () => {
+    const calls = open(idle, {
+      "POST /api/session/connect": () => answer({ error: "No se ve ningún cable. Enchúfalo a un USB del ordenador." }, 409),
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Conectar" }));
+
+    expect(await screen.findByText(/No se ve ningún cable\. Enchúfalo/)).toBeInTheDocument();
+    expect(calls.find((c) => c.path === "/api/session/connect")?.body).toEqual({ port: null });
+  });
+
+  it("un cable que no se puede abrir no se confunde con que falte", () => {
+    window.location.hash = "#/conexion";
+    open({ ...idle, state: "cable_blocked", wantsConnection: true, port: cable.stablePath, problem: "Otro programa está usando el cable." },
+      { "GET /api/ports": { system: [], ports: [] }, "GET /api/settings": {} });
+
+    expect(screen.getByRole("banner")).toHaveTextContent("El cable no se puede abrir");
+    expect(screen.getByText("Otro programa está usando el cable.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reintentar ahora" })).toBeEnabled();
   });
 });

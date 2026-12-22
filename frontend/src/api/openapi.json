@@ -1103,8 +1103,8 @@
               }
             }
           },
-          "400": {
-            "description": "Bad Request",
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -2100,6 +2100,7 @@
       "ConnectionState": {
         "enum": [
           "no_cable",
+          "cable_blocked",
           "cable_ready",
           "car_silent",
           "connected"
@@ -3982,10 +3983,13 @@
           "stablePath",
           "chip",
           "usbId",
+          "revision",
           "product",
+          "serial",
           "driver",
           "latencyMs",
           "accessible",
+          "users",
           "advice"
         ],
         "type": "object",
@@ -4008,7 +4012,19 @@
               "string"
             ]
           },
+          "revision": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "product": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serial": {
             "type": [
               "null",
               "string"
@@ -4030,11 +4046,26 @@
           "accessible": {
             "type": "boolean"
           },
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortUser"
+            }
+          },
           "advice": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PortAdvice"
             }
+          },
+          "bestPath": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "saysFtdi": {
+            "type": "boolean"
           }
         }
       },
@@ -4056,6 +4087,22 @@
             "items": {
               "$ref": "#/components/schemas/PortAdvice"
             }
+          }
+        }
+      },
+      "PortUser": {
+        "required": [
+          "processId",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "processId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },

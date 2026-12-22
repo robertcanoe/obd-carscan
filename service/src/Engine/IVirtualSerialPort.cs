@@ -10,6 +10,11 @@ public interface IVirtualSerialPort
 
     void Close();
 
+    /// <summary>
+    /// Velocidad, paridad y líneas de control. Devuelve false si el cable ya no está: en un puerto de verdad también falla.
+    /// </summary>
+    bool Configure();
+
     /// <summary>Envía bytes al cable. Devuelve false si el cable ya no está.</summary>
     bool Write(ReadOnlySpan<byte> data);
 

@@ -14,7 +14,7 @@ public sealed class QuietCarTests : IDisposable
     [Fact]
     public void Al_conectar_solo_se_pregunta_a_la_electronica_del_motor()
     {
-        _car.Session.Connect(null);
+        _car.Session.Connect(SessionHarness.Port);
         _car.Pass(TimeSpan.FromMinutes(1));
 
         Assert.Equal(ConnectionState.Connected, _car.Session.Snapshot.State);
@@ -28,7 +28,7 @@ public sealed class QuietCarTests : IDisposable
     [Fact]
     public void Con_el_contacto_quitado_cada_vez_se_pregunta_menos_y_despues_nada()
     {
-        _car.Session.Connect(null);
+        _car.Session.Connect(SessionHarness.Port);
         _car.Pass(TimeSpan.FromSeconds(30));
         _car.Outcome = (_, _) => ExchangeStatus.NoResponse;
         var before = _car.Asked.Count;
@@ -51,12 +51,12 @@ public sealed class QuietCarTests : IDisposable
     public void El_usuario_puede_volver_a_buscar_el_coche()
     {
         _car.Outcome = (_, _) => ExchangeStatus.NoResponse;
-        _car.Session.Connect(null);
+        _car.Session.Connect(SessionHarness.Port);
         _car.Pass(TimeSpan.FromMinutes(10));
         Assert.True(_car.Session.Snapshot.Paused);
 
         _car.Outcome = (_, _) => ExchangeStatus.Ok;
-        _car.Session.Connect(null);
+        _car.Session.Connect(SessionHarness.Port);
 
         Assert.Equal(ConnectionState.Connected, _car.Session.Snapshot.State);
         Assert.False(_car.Session.Snapshot.Paused);
@@ -67,7 +67,7 @@ public sealed class QuietCarTests : IDisposable
     public void Si_se_pone_el_contacto_mientras_aun_se_busca_se_conecta_solo()
     {
         _car.Outcome = (_, _) => ExchangeStatus.NoResponse;
-        _car.Session.Connect(null);
+        _car.Session.Connect(SessionHarness.Port);
         _car.Pass(TimeSpan.FromMinutes(1));
         Assert.Equal(ConnectionState.CarSilent, _car.Session.Snapshot.State);
 
@@ -80,7 +80,7 @@ public sealed class QuietCarTests : IDisposable
     [Fact]
     public void Sin_ninguna_ventana_abierta_no_se_pregunta_nada()
     {
-        _car.Session.Connect(null);
+        _car.Session.Connect(SessionHarness.Port);
         _car.Watching = false;
         var before = _car.Asked.Count;
 
@@ -97,7 +97,7 @@ public sealed class QuietCarTests : IDisposable
     public void Al_reconectar_en_marcha_solo_se_habla_con_la_electronica_del_motor()
     {
         _car.Car.Ecu(0x12).LiveRaw[0x000D] = [0x78]; // 120 km/h
-        _car.Session.Connect(null);
+        _car.Session.Connect(SessionHarness.Port);
         _car.Pass(TimeSpan.FromSeconds(10));
         Assert.Equal(Motion.Moving, _car.Session.Motion);
         var before = _car.Asked.Count;
@@ -116,7 +116,7 @@ public sealed class QuietCarTests : IDisposable
     [Fact]
     public void Lo_que_se_sabe_del_movimiento_caduca()
     {
-        _car.Session.Connect(null);
+        _car.Session.Connect(SessionHarness.Port);
         Assert.Equal(Motion.Unknown, _car.Session.Motion);
 
         _car.Pass(TimeSpan.FromSeconds(3));
@@ -135,7 +135,7 @@ public sealed class QuietCarTests : IDisposable
     [Fact]
     public void Un_reloj_que_se_atrasa_no_alarga_lo_que_se_sabe()
     {
-        _car.Session.Connect(null);
+        _car.Session.Connect(SessionHarness.Port);
         _car.Pass(TimeSpan.FromSeconds(3));
         Assert.Equal(Motion.Stationary, _car.Session.Motion);
         var asked = _car.Asked.Count;
@@ -155,7 +155,7 @@ public sealed class QuietCarTests : IDisposable
     public void El_cable_en_el_USB_sin_coche_no_es_un_cable_desenchufado()
     {
         _car.Outcome = (_, _) => ExchangeStatus.CableError;
-        _car.Session.Connect(null);
+        _car.Session.Connect(SessionHarness.Port);
         _car.Pass(TimeSpan.FromSeconds(20));
 
         var snapshot = _car.Session.Snapshot;
@@ -184,7 +184,7 @@ public sealed class QuietCarTests : IDisposable
         var volts = ((high << 8) | low) * 0.389105 / 1000;
         _car.Car.Ecu(0x12).LiveRaw[0x012C] = [(byte)high, (byte)low];
 
-        _car.Session.Connect(null);
+        _car.Session.Connect(SessionHarness.Port);
         _car.Pass(TimeSpan.FromSeconds(3));
 
         Assert.Equal(volts, _car.Session.Snapshot.Voltage!.Value, 3);
@@ -195,7 +195,7 @@ public sealed class QuietCarTests : IDisposable
     [Fact]
     public void Tras_un_rato_sin_hablar_podria_ser_otro_coche()
     {
-        _car.Session.Connect(null);
+        _car.Session.Connect(SessionHarness.Port);
         _car.Pass(TimeSpan.FromSeconds(5));
         _car.Session.Remember(0x72, null, "frm_87");
         _car.Session.Recognize(new ObdCarScan.Service.Storage.VehicleRecord(1, null, _car.Time.GetUtcNow()));
@@ -216,12 +216,12 @@ public sealed class QuietCarTests : IDisposable
     [Fact]
     public void Otro_coche_no_hereda_las_variantes_del_anterior()
     {
-        _car.Session.Connect(null);
+        _car.Session.Connect(SessionHarness.Port);
         Assert.Equal("d71n47c0", _car.Session.SgbdAt(0x12));
         _car.Session.Remember(0x72, null, "frm_87");
 
         _car.Car.Ecu(0x12).Identification = [0x5A, 0x80];
-        _car.Session.Connect(null);
+        _car.Session.Connect(SessionHarness.Port);
 
         Assert.Null(_car.Session.SgbdAt(0x12));
         Assert.Null(_car.Session.SgbdAt(0x72));

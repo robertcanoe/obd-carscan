@@ -19,6 +19,7 @@ export type SeverityRuleLine = Schema<"SeverityRuleLine">;
 export type ScanSummary = Schema<"ScanSummary">;
 export type Diff = Schema<"DiffView">;
 export type PortReport = Schema<"PortReport">;
+export type PortInfo = Schema<"PortInfo">;
 export type PortAdvice = Schema<"PortAdvice">;
 export type SettingsResponse = Schema<"SettingsResponse">;
 export type AuditEntry = Schema<"AuditEntry">;

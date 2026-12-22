@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using ObdCarScan.Service.Live;
+using ObdCarScan.Service.Session;
 using ObdCarScan.Service.Settings;
 using ObdCarScan.Service.Storage;
 
@@ -31,9 +32,11 @@ public sealed class BackupService(Database database, TimeProvider time)
     ];
 
     /// <summary>
-    /// Lo comprobado en el coche no viaja en una copia: de ello dependen las escrituras y no se da por bueno en otro equipo.
+    /// Lo comprobado en el coche no viaja en una copia: no se da por bueno en otro equipo. El cable elegido tampoco: es de
+    /// este ordenador.
     /// </summary>
-    private static readonly string[] OnlyHere = [.. Milestones.SettingKeys, CatalogService.SettingKey];
+    private static readonly string[] OnlyHere =
+        [.. Milestones.SettingKeys, CatalogService.SettingKey, SerialCableFactory.SettingKey];
 
     private static readonly string[] Required = ["vehicle", "scan", "scan_module", "fault", "setting", "audit"];
 

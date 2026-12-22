@@ -1484,8 +1484,8 @@ export interface paths {
                         "application/json": components["schemas"]["SessionSnapshot"];
                     };
                 };
-                /** @description Bad Request */
-                400: {
+                /** @description Conflict */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2562,7 +2562,7 @@ export interface components {
             port: null | string;
         };
         /** @enum {unknown} */
-        ConnectionState: "no_cable" | "cable_ready" | "car_silent" | "connected";
+        ConnectionState: "no_cable" | "cable_blocked" | "cable_ready" | "car_silent" | "connected";
         /** @enum {unknown} */
         DataOrigin: "real" | "simulated" | null;
         DiffFaultView: {
@@ -3000,16 +3000,26 @@ export interface components {
             stablePath: null | string;
             chip: string;
             usbId: null | string;
+            revision: null | string;
             product: null | string;
+            serial: null | string;
             driver: null | string;
             /** Format: int32 */
             latencyMs: null | number;
             accessible: boolean;
+            users: components["schemas"]["PortUser"][];
             advice: components["schemas"]["PortAdvice"][];
+            bestPath?: null | string;
+            saysFtdi?: boolean;
         };
         PortReport: {
             ports: components["schemas"]["PortInfo"][];
             system: components["schemas"]["PortAdvice"][];
+        };
+        PortUser: {
+            /** Format: int32 */
+            processId: number;
+            name: string;
         };
         PrepareRequest: {
             operation: string;

@@ -69,7 +69,10 @@ export function describeSession(session: Session | undefined): Appearance {
       };
     case "cable_ready":
       return { icon: "circle", label: "Cable en el USB, sin respuesta del coche", tone: "text-medium" };
+    case "cable_blocked":
+      return { icon: "triangle", label: "El cable no se puede abrir", tone: "text-high" };
     default:
-      return { icon: "dash", label: "Sin cable", tone: "text-muted" };
+      // Sin haber pedido la conexión no se sabe si hay cable: decir que falta confundiría.
+      return { icon: "dash", label: session?.wantsConnection ? "Sin cable" : "Sin conectar", tone: "text-muted" };
   }
 }

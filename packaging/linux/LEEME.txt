@@ -8,8 +8,11 @@ Instalar (desde la carpeta descomprimida):
     ./instalar.sh
 
 Copia el programa a ~/.local/lib/obd-carscan, crea el acceso «OBD CarScan», pone la latencia del cable a
-1 ms y te añade al grupo dialout (si te añade, cierra la sesión y vuelve a entrar). Desinstalar:
-./instalar.sh --quitar
+1 ms y te añade al grupo dialout. Si te añade, lo dice: reinicia el ordenador antes de usar el cable. Las
+siguientes veces no hace falta reiniciar.
+
+Actualizar: cierra el programa y ejecuta el ./instalar.sh del paquete nuevo. Tus datos se conservan.
+Desinstalar: ./instalar.sh --quitar
 
 Probarlo sin instalar:     ./app/obd-carscan
 Conocerlo sin cable:       ./app/obd-carscan --simulate

@@ -169,10 +169,9 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     public IReadOnlyCollection<byte> KnownModules => (IReadOnlyCollection<byte>)_inventory.Keys;
 
     /// <summary>Conecta a petición del usuario: también reanuda la búsqueda de un coche que no contestaba.</summary>
-    public void Connect(string? port)
+    public void Connect(string port)
     {
-        _port = port ?? _factory.DefaultPort
-            ?? throw new ArgumentException("Elige un puerto.");
+        _port = port;
         AskAgain();
         Close(ConnectionState.NoCable, null);
         TryOpen();
@@ -383,7 +382,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
             _problem = e.Message;
             _silentAsks = Math.Min(_silentAsks + 1, SilentWaits.Length - 1);
             ScheduleRetry();
-            SetState(ConnectionState.NoCable);
+            SetState(_factory.IsPresent(_port!) ? ConnectionState.CableBlocked : ConnectionState.NoCable);
             return;
         }
 
@@ -530,6 +529,8 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     private void Lose()
     {
         var present = _port is not null && _factory.IsPresent(_port);
+        // Sin cable no se intenta abrir nada hasta que vuelva a aparecer.
+        _wasPresent = present;
         var state = present ? ConnectionState.CableReady : ConnectionState.NoCable;
         var problem = present ? NotReachingCar : "Cable desconectado.";
         if (state != _state || problem != _problem)

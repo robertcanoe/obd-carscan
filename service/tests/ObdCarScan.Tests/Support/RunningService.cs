@@ -40,13 +40,17 @@ internal sealed class RunningService : IAsyncDisposable
 
     public HttpClient Http { get; }
 
+    /// <summary>Al cerrar el programa su carpeta se queda, para volver a abrirlo con los mismos datos.</summary>
+    public bool KeepData { get; set; }
+
     public T Service<T>() where T : notnull => App.Services.GetRequiredService<T>();
 
     public static async Task<RunningService> Start(
         SimulatedCable? cable = null, string? profile = null, Func<ServiceOptions, ServiceOptions>? configure = null,
-        OperationPolicy? policy = null, TimeProvider? time = null)
+        OperationPolicy? policy = null, TimeProvider? time = null, Func<IServiceProvider, ICableFactory>? factory = null,
+        string? data = null)
     {
-        var data = Directory.CreateTempSubdirectory("obd-carscan-servicio-").FullName;
+        data ??= Directory.CreateTempSubdirectory("obd-carscan-servicio-").FullName;
         cable ??= new SimulatedCable(DemoProfile.CreateCar());
         var options = new ServiceOptions
         {
@@ -57,7 +61,7 @@ internal sealed class RunningService : IAsyncDisposable
             FixedKey = Key,
         };
         var app = ServiceHost.Create(
-            configure?.Invoke(options) ?? options, new SimulatorCableFactory(cable), policy: policy, time: time);
+            configure?.Invoke(options) ?? options, factory ?? (_ => new SimulatorCableFactory(cable)), policy: policy, time: time);
         await app.StartAsync();
         return new RunningService(app, cable, data);
     }
@@ -127,7 +131,10 @@ internal sealed class RunningService : IAsyncDisposable
         await App.StopAsync();
         await App.DisposeAsync();
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-        Directory.Delete(DataDirectory, recursive: true);
+        if (!KeepData)
+        {
+            Directory.Delete(DataDirectory, recursive: true);
+        }
     }
 }
 

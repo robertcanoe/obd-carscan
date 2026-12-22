@@ -113,6 +113,8 @@ public sealed class SimulatedCable : IVirtualSerialPort
 
     public void Close() => Forget();
 
+    public bool Configure() => !Unplugged;
+
     private void Forget()
     {
         lock (_lock)

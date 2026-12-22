@@ -26,11 +26,13 @@ namespace ObdCarScan.Service;
 /// <summary>Monta el servicio. Las pruebas lo arrancan igual que el programa, con un cable simulado.</summary>
 public static class ServiceHost
 {
+    /// <param name="cable">Con qué cable se trabaja; por defecto, el serie o el simulador según las opciones.</param>
     /// <param name="documentGeneration">
     /// Al generar OpenAPI al compilar no se toca el disco ni el cable.
     /// </param>
     public static WebApplication Create(
-        ServiceOptions options, ICableFactory? cable = null, string[]? args = null, bool documentGeneration = false,
+        ServiceOptions options, Func<IServiceProvider, ICableFactory>? cable = null, string[]? args = null,
+        bool documentGeneration = false,
         OperationPolicy? policy = null, TimeProvider? time = null)
     {
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = args ?? [] });
@@ -62,7 +64,7 @@ public static class ServiceHost
         services.AddSingleton<BackupService>();
         services.AddSingleton<DiagnosisViews>();
         services.AddSingleton<ProfileManager>();
-        services.AddSingleton(sp => cable ?? CreateCableFactory(sp));
+        services.AddSingleton(cable ?? CreateCableFactory);
         // Solo con el cable simulado (nunca toca un coche) se puede escribir con tablas sin revisar.
         services.AddSingleton(sp => policy ?? OperationPolicy.Default(
             simulatedCable: options.Simulate && sp.GetRequiredService<ICableFactory>() is SimulatorCableFactory));
@@ -116,7 +118,7 @@ public static class ServiceHost
     {
         if (!services.GetRequiredService<ServiceOptions>().Simulate)
         {
-            return new SerialCableFactory();
+            return new SerialCableFactory(services.GetRequiredService<IPortScanner>(), services.GetRequiredService<SettingsStore>());
         }
 
         var profile = services.GetRequiredService<ProfileManager>();
@@ -182,7 +184,7 @@ public static class ServiceHost
             {
                 _ = worker.Run("connect", JobPriority.Read, () =>
                 {
-                    session.Connect(null);
+                    session.Connect(SimulatorCableFactory.PortName);
                     return true;
                 });
             }

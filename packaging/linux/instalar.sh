@@ -21,6 +21,22 @@ if [ "$(id -u)" = 0 ]; then
     exit 1
 fi
 
+# Por la ruta del ejecutable y no por el nombre: así no se confunde con otra copia ni con este mismo script.
+en_marcha() {
+    local pid
+    for pid in $(pgrep -u "$usuario" obd-carscan || true); do
+        case "$(readlink "/proc/$pid/exe" 2>/dev/null || true)" in
+            "$programa"/*) return 0 ;;
+        esac
+    done
+    return 1
+}
+
+if en_marcha; then
+    echo "OBD CarScan está abierto. Ciérralo (Ctrl+C en su terminal) y vuelve a ejecutar esto." >&2
+    exit 1
+fi
+
 if [ "${1:-}" = "--quitar" ]; then
     rm -rf "$programa"
     rm -f "$orden" "$acceso"
@@ -37,9 +53,13 @@ if [ ! -x "$aqui/app/obd-carscan" ]; then
 fi
 
 echo "Copiando el programa a $programa"
+# Primero al lado: si la copia falla (disco lleno), lo que hubiera instalado sigue funcionando.
+nuevo="$programa.nuevo"
+rm -rf "$nuevo"
+mkdir -p "$nuevo" "$(dirname "$orden")" "$(dirname "$acceso")"
+cp -R "$aqui/app/." "$nuevo/"
 rm -rf "$programa"
-mkdir -p "$programa" "$(dirname "$orden")" "$(dirname "$acceso")"
-cp -R "$aqui/app/." "$programa/"
+mv "$nuevo" "$programa"
 ln -sfn "$programa/obd-carscan" "$orden"
 cat > "$acceso" <<DESKTOP
 [Desktop Entry]
@@ -57,14 +77,30 @@ if ! cmp -s "$aqui/99-kdcan.rules" "$regla"; then
     echo "Voy a poner la latencia del cable a 1 ms con una regla de udev en $regla (pide tu contraseña)."
     sudo install -m 0644 "$aqui/99-kdcan.rules" "$regla"
     sudo udevadm control --reload
+    # También para un cable que ya estuviera enchufado.
+    sudo udevadm trigger --action=add --subsystem-match=usb-serial
 fi
 
-if ! id -nG "$usuario" | tr ' ' '\n' | grep -qx dialout; then
+en_dialout() { tr ' ' '\n' | grep -qx dialout; }
+
+reiniciar=no
+if ! getent group dialout > /dev/null; then
+    echo
+    echo "Este sistema no tiene el grupo dialout: mira de qué grupo es el cable con «ls -l /dev/ttyUSB0» y añádete a él."
+elif ! id -nG "$usuario" | en_dialout; then
     echo
     echo "Voy a añadirte al grupo dialout para que puedas abrir el cable (pide tu contraseña)."
     sudo usermod -aG dialout "$usuario"
-    echo "Cierra la sesión y vuelve a entrar antes de conectar el cable."
+    reiniciar=si
+elif ! id -nG | en_dialout; then
+    # Ya tiene el permiso, pero esta sesión empezó antes de dárselo.
+    reiniciar=si
 fi
 
 echo
 echo "Instalado. Ábrelo desde el menú de aplicaciones («OBD CarScan») o con: $orden"
+if [ "$reiniciar" = si ]; then
+    echo
+    echo "IMPORTANTE: reinicia el ordenador antes de usar el cable. Hasta entonces no tendrás permiso para abrirlo"
+    echo "(cerrar la sesión no siempre basta). El resto de la aplicación ya funciona."
+fi
