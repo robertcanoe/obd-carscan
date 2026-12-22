@@ -70,7 +70,7 @@ describe("flujos principales", () => {
     expect(screen.getByRole("button", { name: /Cancelar/ })).toBeInTheDocument();
 
     const before = calls.filter((c) => c.path === "/api/modules").length;
-    act(() => handle({ type: "scan.done", data: { jobId: "abc", scanId: 2, complete: true, problem: null } }));
+    act(() => handle({ type: "scan.done", data: { jobId: "abc", scanId: 2, complete: true, problem: null, needsStoppedConfirmation: false } }));
     await waitFor(() => expect(calls.filter((c) => c.path === "/api/modules").length).toBeGreaterThan(before));
     expect(screen.getByText("Escaneo terminado.")).toBeInTheDocument();
   });

@@ -256,6 +256,15 @@ public sealed class TelemetryService(
                 return false;
             }
 
+            // Con el coche callado solo pregunta la sesión, cada vez menos: aquí no se insiste.
+            if (!service.CarAnswers)
+            {
+                _recent.Clear();
+                Problem("El coche no contesta.");
+                NotBefore = now + Waiting;
+                return false;
+            }
+
             var engine = service.Engine;
             var request = engine is null or { IsImmature: true } ? null : service.Request(engine);
             if (request is null or { Count: 0 })
@@ -266,7 +275,7 @@ public sealed class TelemetryService(
             }
 
             // La fuente define la lista cuando cambia o tras un fallo; si no, solo la relee.
-            var result = source.ReadEngineValues(request, define: false);
+            var result = source.ReadEngineValues(request, define: false, once: true);
             if (!result.IsOk)
             {
                 _recent.Clear();
@@ -317,6 +326,8 @@ public sealed class TelemetryService(
     private DateTimeOffset Now => time.GetUtcNow();
 
     private IDiagnosisSource? Source => session.Source;
+
+    private bool CarAnswers => session.Snapshot.State == ConnectionState.Connected;
 
     private VariantData? Engine => session.VariantAt(KwpRequests.EngineAddress);
 

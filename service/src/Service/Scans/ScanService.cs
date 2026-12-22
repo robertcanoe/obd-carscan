@@ -1,3 +1,4 @@
+using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Diagnostics.Scanning;
 using ObdCarScan.Diagnostics.Sources;
 using ObdCarScan.Service.Profiles;
@@ -15,12 +16,18 @@ public sealed class ScanService(
 {
     private const string JobKind = "scan";
 
+    /// <summary>Cada cuánto se vuelve a comprobar, durante un escaneo, que el coche sigue parado.</summary>
+    private static readonly TimeSpan CheckMotionEvery = TimeSpan.FromSeconds(5);
+
     private readonly Lock _gate = new();
     private ScanJob? _job;
 
     /// <summary>El escaneo en curso o uno nuevo (nunca dos a la vez).</summary>
     /// <param name="only">Para reintentar solo algunos módulos.</param>
-    public string Start(IReadOnlyCollection<byte>? only = null)
+    /// <param name="stoppedConfirmed">
+    /// El usuario ha dicho que el coche está parado. Solo cuenta si la DDE no da la velocidad.
+    /// </param>
+    public string Start(IReadOnlyCollection<byte>? only = null, bool stoppedConfirmed = false)
     {
         lock (_gate)
         {
@@ -29,7 +36,7 @@ public sealed class ScanService(
                 return running.Id;
             }
 
-            _job = new ScanJob(this, only);
+            _job = new ScanJob(this, only, stoppedConfirmed);
             worker.Post(_job);
             return _job.Id;
         }
@@ -80,44 +87,45 @@ public sealed class ScanService(
         }
     }
 
-    private sealed class ScanJob(ScanService service, IReadOnlyCollection<byte>? only) : WorkerJob(JobKind, JobPriority.Scan)
+    private sealed class ScanJob(ScanService service, IReadOnlyCollection<byte>? only, bool stoppedConfirmed)
+        : WorkerJob(JobKind, JobPriority.Scan)
     {
+        private const int UnreadableSpeeds = 2;
+
         private Scanner? _scanner;
         private IEnumerator<ScanProgress>? _steps;
         private IDiagnosisSource? _source;
-        private bool _checked;
+        private DateTimeOffset _checkedAt;
+        private int _speedFailures;
+        private bool _byUser;
 
         public bool Finished { get; private set; }
 
         public override bool Step()
         {
-            if (_steps is null)
+            if (_source is null)
             {
-                if (service.Source() is not { } source)
-                {
-                    return Done(null, "No hay conexión con el cable.");
-                }
-
-                // Parado (T-308): se comprueba aquí por si todavía no se había leído la velocidad. En su propio
-                // paso, para que cerrar el programa nunca tenga que esperar a dos peticiones seguidas.
-                if (!_checked)
-                {
-                    _checked = true;
-                    return service.Speed() > 0
-                        ? Done(null, "El coche se está moviendo: el escaneo se hace parado.")
-                        : false;
-                }
-
-                _source = source;
-                _scanner = new Scanner(source, service.Store(), service.Time);
-                _steps = _scanner.Run(service.KnownAddresses(), only).GetEnumerator();
-                service.Activity("Escaneando");
-                service.Audit("escaneo iniciado", Id);
+                _source = service.Source();
+                return _source is null ? Done(null, "No hay conexión con el cable.") : CheckBeforeStarting();
             }
 
             if (service.Source() != _source)
             {
-                return Done(_scanner!.Finish(complete: false, "Se cerró la conexión."), null);
+                return Done(_scanner?.Finish(complete: false, "Se cerró la conexión."), "Se cerró la conexión.");
+            }
+
+            if (_steps is null)
+            {
+                _scanner = new Scanner(_source, service.Store(), service.Time);
+                _steps = _scanner.Run(service.KnownAddresses(), only).GetEnumerator();
+                service.Activity("Escaneando");
+                service.Audit("escaneo iniciado", new { trabajo = Id, paradoSegunUsuario = _byUser });
+            }
+
+            // La comprobación va en su propio paso, para que cancelar nunca espere a dos peticiones seguidas.
+            if (service.Time.GetUtcNow() - _checkedAt >= CheckMotionEvery)
+            {
+                return CheckWhileScanning();
             }
 
             if (_steps.MoveNext())
@@ -129,12 +137,60 @@ public sealed class ScanService(
             return Done(_scanner!.Result!, null);
         }
 
+        /// <summary>
+        /// Solo se escanea con el coche parado: porque lo dice la DDE o, si no da la velocidad, porque lo dice el usuario.
+        /// </summary>
+        private bool CheckBeforeStarting()
+        {
+            _checkedAt = service.Time.GetUtcNow();
+            var speed = service.Session.ReadEssentials();
+            if (service.Session.Motion == Motion.Moving)
+            {
+                return Done(null, "El coche se está moviendo: el escaneo se hace parado.");
+            }
+
+            if (speed is null)
+            {
+                if (!stoppedConfirmed)
+                {
+                    return Done(null, "La DDE no da la velocidad: no se puede comprobar que el coche está parado.",
+                        needsConfirmation: true);
+                }
+
+                _byUser = true;
+                service.Session.ConfirmStopped(this);
+            }
+
+            return false;
+        }
+
+        private bool CheckWhileScanning()
+        {
+            _checkedAt = service.Time.GetUtcNow();
+            var speed = service.Session.ReadEssentials(once: _byUser);
+            if (speed > 0)
+            {
+                return Interrupt("El coche se ha puesto en marcha: se ha parado el escaneo.");
+            }
+
+            // Si lo confirmó el usuario ya se sabía que la DDE no la daba.
+            _speedFailures = speed is null && !_byUser ? _speedFailures + 1 : 0;
+            return _speedFailures >= UnreadableSpeeds
+                && Interrupt("La DDE ha dejado de dar la velocidad: no consta que el coche siga parado.");
+        }
+
+        private bool Interrupt(string reason) => Done(_scanner!.Finish(complete: false, reason), reason);
+
         public override void Cancelled() => Done(_scanner?.Finish(complete: false, "Escaneo cancelado."), "Escaneo cancelado.");
 
-        public override void Failed(Exception error) =>
-            Done(_scanner?.Finish(complete: false, "Error interno."), $"Error interno: {error.Message}");
+        public override void Failed(Exception error)
+        {
+            var reason = error is MotionInterlockException ? error.Message : "Error interno.";
+            Done(_scanner?.Finish(complete: false, reason),
+                error is MotionInterlockException ? reason : $"Error interno: {error.Message}");
+        }
 
-        private bool Done(ScanResult? result, string? problem)
+        private bool Done(ScanResult? result, string? problem, bool needsConfirmation = false)
         {
             if (Finished)
             {
@@ -143,14 +199,14 @@ public sealed class ScanService(
 
             Finished = true;
             _steps?.Dispose();
-            service.Completed(Id, result, problem);
+            service.Completed(Id, result, problem, needsConfirmation);
             return true;
         }
     }
 
-    private IDiagnosisSource? Source() => session.Source;
+    private DiagnosisSession Session => session;
 
-    private double? Speed() => session.ReadEssentials();
+    private IDiagnosisSource? Source() => session.Source;
 
     private Diagnostics.Profile.ProfileStore? Store() => profile.Store;
 
@@ -162,7 +218,7 @@ public sealed class ScanService(
 
     private void Activity(string? activity) => session.SetActivity(activity);
 
-    private void Audit(string kind, string jobId) => log.Audit(kind, new { trabajo = jobId });
+    private void Audit(string kind, object detail) => log.Audit(kind, detail);
 
     private void Progress(string jobId, ScanProgress progress) => hub.Publish("scan.progress", new
     {
@@ -173,7 +229,8 @@ public sealed class ScanService(
         progress.Step,
     });
 
-    private void Completed(string jobId, ScanResult? result, string? problem)
+    /// <param name="needsConfirmation">Se puede escanear si el usuario confirma que el coche está parado.</param>
+    private void Completed(string jobId, ScanResult? result, string? problem, bool needsConfirmation)
     {
         var scanId = Save(result);
         session.SetActivity(null);
@@ -185,6 +242,7 @@ public sealed class ScanService(
             scanId,
             complete = result?.Complete ?? false,
             problem = problem ?? result?.Problem,
+            needsStoppedConfirmation = needsConfirmation,
         });
     }
 }

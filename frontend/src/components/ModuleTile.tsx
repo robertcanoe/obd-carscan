@@ -1,7 +1,7 @@
-import { act, request } from "../api/client";
 import type { ModuleSummary } from "../api/types";
 import { hex, when } from "../lib/format";
 import { href } from "../lib/router";
+import { startScan } from "../state/scan";
 import { useStore } from "../state/store";
 import { Icon } from "./Icon";
 import { moduleAppearance } from "./status";
@@ -15,7 +15,7 @@ function Retry({ address, name }: { address: number; name: string }) {
       className="button relative z-[1] self-start px-2 py-1 text-xs"
       disabled={!enabled}
       aria-label={`Reintentar ${name}`}
-      onClick={() => act(() => request("POST", "/api/scans", { modules: [hex(address)] }))}
+      onClick={() => void startScan([hex(address)])}
     >
       <Icon name="refresh" className="size-3.5" /> Reintentar
     </button>

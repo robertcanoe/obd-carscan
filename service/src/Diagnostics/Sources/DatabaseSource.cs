@@ -19,27 +19,29 @@ public sealed class DatabaseSource(GuardedBus bus) : IDiagnosisSource
         }
 
         var modules = new List<ModuleReply>();
-        var garbled = 0;
-        foreach (var reply in replies)
+        foreach (var module in replies.Where(r => r.Address != BmwFastFrame.FunctionalAddress).GroupBy(r => r.Address))
         {
-            if (reply.Address == BmwFastFrame.FunctionalAddress)
+            // Un módulo puede contestar dos veces. Si se contradice, no vale ninguna: se le preguntará a él solo.
+            var answers = module.Where(r => r.IsOk).DistinctBy(r => Convert.ToHexString(r.Response!)).ToList();
+            if (answers.Count <= 1)
             {
-                garbled++;
-                continue;
+                var reply = answers.FirstOrDefault() ?? module.First();
+                modules.Add(new ModuleReply(module.Key, Interpret(reply, d => Identification.Decode(d))));
             }
-
-            modules.Add(new ModuleReply(reply.Address, Interpret(reply, d => Identification.Decode(d))));
         }
 
         // Una respuesta ilegible puede esconder un módulo: el resultado lo dice.
+        var garbled = replies.Any(r => r.Address == BmwFastFrame.FunctionalAddress);
         return new SourceResult<IReadOnlyList<ModuleReply>>(ResultStatus.Ok, modules)
         {
-            Problem = garbled > 0 ? "Alguna respuesta llegó dañada: puede faltar un módulo." : null,
+            Problem = garbled ? "Alguna respuesta a la búsqueda llegó dañada: puede faltar un módulo poco habitual." : null,
         };
     }
 
-    public SourceResult<Identification> Identify(byte address) =>
-        Interpret(bus.Read(address, KwpRequests.Identification), d => Identification.Decode(d));
+    public SourceResult<Identification> Identify(byte address, bool once = false) =>
+        Interpret(bus.Read(address, KwpRequests.Identification, Options(once)), d => Identification.Decode(d));
+
+    private static ExchangeOptions Options(bool once) => once ? ExchangeOptions.Unattended : ExchangeOptions.Read;
 
     public SourceResult<IReadOnlyList<FaultEntry>> ReadFaults(byte address) =>
         Interpret(bus.Read(address, KwpRequests.Faults), d => FaultList.DecodeFaults(d));
@@ -63,14 +65,15 @@ public sealed class DatabaseSource(GuardedBus bus) : IDiagnosisSource
         Interpret(bus.Read(KwpRequests.CasAddress, KwpRequests.Vin), d => Vin.Decode(d));
 
     public SourceResult<IReadOnlyList<LiveValue>> ReadEngineValues(
-        IReadOnlyList<ParameterDefinition> parameters, bool define)
+        IReadOnlyList<ParameterDefinition> parameters, bool define, bool once = false)
     {
         // La centralita solo recuerda la última lista definida y la respuesta no dice de qué es: si otra
         // lectura (el sondeo o un escaneo) la ha cambiado, hay que volver a definirla.
         var ids = parameters.Select(p => p.Id).ToArray();
         define = define || !ids.AsSpan().SequenceEqual(_defined);
         var request = define ? KwpRequests.LiveDefine(ids) : KwpRequests.LiveReread;
-        var result = Interpret(bus.Read(KwpRequests.EngineAddress, request), d => LiveData.Decode(d, parameters));
+        var result = Interpret(bus.Read(KwpRequests.EngineAddress, request, Options(once)),
+            d => LiveData.Decode(d, parameters));
         _defined = result.IsOk ? ids : [];
         return result;
     }
@@ -113,9 +116,13 @@ public sealed class DatabaseSource(GuardedBus bus) : IDiagnosisSource
         {
             Problem = "Sin respuesta.",
         },
+        ExchangeStatus.StillBusy => new SourceResult<T>(ResultStatus.CommError, default)
+        {
+            Problem = "La centralita pidió tiempo y no llegó a contestar.",
+        },
         ExchangeStatus.CableError => new SourceResult<T>(ResultStatus.CommError, default)
         {
-            Problem = "Cable desconectado.",
+            Problem = "El cable no responde.",
             CableFailure = true,
         },
         _ => new SourceResult<T>(ResultStatus.CommError, default) { Problem = "Comunicación defectuosa." },

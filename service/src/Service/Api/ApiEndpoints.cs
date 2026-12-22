@@ -112,7 +112,8 @@ public static class ApiEndpoints
                 only = [.. parsed.Select(a => a!.Value)];
             }
 
-            return TypedResults.Accepted("/api/scans", new JobStarted(scans.Start(only)));
+            return TypedResults.Accepted("/api/scans", new JobStarted(
+                scans.Start(only, request?.StoppedConfirmed ?? false)));
         });
 
         control.MapDelete("/scans/current", Results<NoContent, NotFound> (ScanService scans) =>

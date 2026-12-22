@@ -154,7 +154,7 @@ public sealed class PolicyTests
         var cable = new SimulatedCable(DemoProfile.CreateCar());
         var log = new RecordingLog();
         using var bus = EdiabasBus.OpenVirtual(cable);
-        var guarded = new GuardedBus(bus, policy, _ => Engine, log, time);
+        var guarded = new GuardedBus(bus, policy, _ => Engine, log, Parked.Yes, time);
 
         var grant = policy.TryGrant(0x12, Bytes("14 FF FF"), Engine, time.GetUtcNow(), out var decision);
         Assert.NotNull(grant);
@@ -176,13 +176,45 @@ public sealed class PolicyTests
         var cable = new SimulatedCable(DemoProfile.CreateCar());
         var log = new RecordingLog();
         using var bus = EdiabasBus.OpenVirtual(cable);
-        var guarded = new GuardedBus(bus, Reviewed(Engine), _ => Engine, log);
+        var guarded = new GuardedBus(bus, Reviewed(Engine), _ => Engine, log, Parked.Yes);
 
         Assert.Throws<PolicyViolationException>(() => guarded.Read(0x12, Bytes("14 FF FF")));
         Assert.Throws<PolicyViolationException>(() => guarded.Read(0x12, Bytes("31 01 0F")));
         Assert.Throws<PolicyViolationException>(() => guarded.Broadcast(Bytes("14 FF FF")));
         Assert.Empty(cable.Requests);
         Assert.Equal(3, log.DeniedRequests);
+    }
+
+    /// <summary>
+    /// En el único punto de salida: en marcha, o sin saberlo, a las centralitas que no son la DDE no les llega nada, y a
+    /// la DDE solo lo necesario para saber cuál es y si el coche se mueve.
+    /// </summary>
+    [Fact]
+    public void Sin_constar_que_esta_parado_solo_se_habla_con_la_DDE()
+    {
+        var cable = new SimulatedCable(DemoProfile.CreateCar());
+        var log = new RecordingLog();
+        var time = new ManualTime();
+        var policy = Reviewed(Engine);
+        using var bus = EdiabasBus.OpenVirtual(cable);
+        var guarded = new GuardedBus(bus, policy, _ => Engine, log, new Parked("se mueve"), time);
+        var rpm = Engine.Parameter("INMOT")!.Id;
+
+        guarded.Read(0x12, [0x2C, 0x10, (byte)(rpm >> 8), (byte)rpm]);
+        Assert.Single(cable.Requests);
+
+        Assert.Throws<MotionInterlockException>(() => guarded.Read(0x12, Bytes("18 02 FF FF")));
+        Assert.Throws<MotionInterlockException>(() => guarded.Read(0x01, Bytes("18 02 FF FF")));
+        var grant = policy.TryGrant(0x12, Bytes("14 FF FF"), Engine, time.GetUtcNow(), out _)!;
+        Assert.Throws<MotionInterlockException>(() => guarded.Write(grant));
+        var everyone = new GuardedBus(bus, OperationPolicy.Default(), _ => Engine, log, new Parked("se mueve"), time);
+        Assert.Throws<MotionInterlockException>(() => everyone.Broadcast(Bytes("1A 80")));
+        Assert.Throws<MotionInterlockException>(() => everyone.Read(0x29, Bytes("1A 80")));
+        everyone.Read(0x12, Bytes("1A 80"));
+
+        Assert.Equal(2, cable.Requests.Count);
+        Assert.All(cable.Requests, r => Assert.Equal(0x12, r.Target));
+        Assert.Equal(5, log.DeniedRequests);
     }
 
     private static byte[] Bytes(string hex) => Convert.FromHexString(hex.Replace(" ", "", StringComparison.Ordinal));

@@ -23,7 +23,9 @@ export function connectLive(): void {
   socket = new WebSocket(url, ["obdcs.v1", `obdcs.key.${key}`]);
   socket.onmessage = (event) => handle(JSON.parse(event.data as string) as ServerMessage);
   socket.onclose = () => {
-    update({ online: false, controller: false, clientId: null, scan: null, operation: null });
+    update({
+      online: false, controller: false, clientId: null, scan: null, askedScan: null, stoppedQuestion: null, operation: null,
+    });
     timer = window.setTimeout(reconnect, retry);
     retry = Math.min(retry * 2, 10_000);
   };
@@ -118,11 +120,18 @@ export function handle(message: ServerMessage): void {
     case "scan.progress":
       update({ scan: message.data });
       return;
-    case "scan.done":
-      update((s) => ({ scan: null, version: s.version + 1 }));
-      if (message.data.complete) notify("ok", "Escaneo terminado.");
-      else notify("error", `Escaneo incompleto: ${message.data.problem ?? "sin detalle"}`);
+    case "scan.done": {
+      const { scanId, complete, problem, needsStoppedConfirmation } = message.data;
+      const { askedScan } = getStore();
+      const question = needsStoppedConfirmation ? askedScan : null;
+      update((s) => ({ scan: null, askedScan: null, stoppedQuestion: question, version: s.version + 1 }));
+      if (complete) notify("ok", "Escaneo terminado.");
+      else if (!question) {
+        notify("error", `${scanId === null ? "No se ha escaneado" : "Escaneo incompleto"}: ${problem ?? "sin detalle"}`);
+      }
+
       return;
+    }
   }
 }
 

@@ -3,6 +3,7 @@ import { Notice } from "./components/Badges";
 import { DrivingView } from "./components/DrivingView";
 import { Header } from "./components/Header";
 import { SimulatorBanner } from "./components/SimulatorBanner";
+import { StoppedDialog } from "./components/StoppedDialog";
 import { Toasts } from "./components/Toasts";
 import { href, useRoute } from "./lib/router";
 import { Actividad } from "./pages/Actividad";
@@ -15,6 +16,7 @@ import { Grabacion } from "./pages/Grabacion";
 import { Grabaciones } from "./pages/Grabaciones";
 import { Inicio } from "./pages/Inicio";
 import { Mantenimiento } from "./pages/Mantenimiento";
+import { number } from "./lib/format";
 import { useNow } from "./lib/useNow";
 import { useStore } from "./state/store";
 import { useTheme } from "./state/theme";
@@ -33,9 +35,16 @@ const PAGES = [
 function Banners() {
   const online = useStore((s) => s.online);
   const controller = useStore((s) => s.controller);
+  const session = useStore((s) => s.app?.session);
   return (
     <div className="flex flex-col gap-2">
       <SimulatorBanner />
+      {session?.lowVoltage && (
+        <Notice>
+          Batería baja: {number(session.voltage, 1)} V. Por debajo de 12,0 V conecta un cargador antes de seguir con el
+          contacto puesto; con la tensión baja las centralitas pueden dar averías que no son reales.
+        </Notice>
+      )}
       {!online && <Notice>Sin conexión con el servicio. Se reintenta solo.</Notice>}
       {online && !controller && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line px-3 py-2 text-sm">
@@ -139,6 +148,7 @@ export default function App() {
           <Page route={route} theme={theme} onTheme={setTheme} />
         </main>
       </div>
+      <StoppedDialog />
       <Toasts />
     </div>
   );

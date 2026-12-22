@@ -4384,6 +4384,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "stoppedConfirmed": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -4659,12 +4663,14 @@
           "since",
           "voltage",
           "voltageAt",
+          "lowVoltage",
           "speed",
           "speedAt",
           "moving",
           "modules",
           "simulated",
-          "nextRetryAt"
+          "nextRetryAt",
+          "paused"
         ],
         "type": "object",
         "properties": {
@@ -4713,6 +4719,9 @@
             ],
             "format": "date-time"
           },
+          "lowVoltage": {
+            "type": "boolean"
+          },
           "speed": {
             "type": [
               "null",
@@ -4746,6 +4755,9 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "paused": {
+            "type": "boolean"
           }
         }
       },

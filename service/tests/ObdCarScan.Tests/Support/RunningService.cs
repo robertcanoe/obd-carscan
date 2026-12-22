@@ -111,9 +111,9 @@ internal sealed class RunningService : IAsyncDisposable
         Assert.Fail($"El estado es «{last}» y se esperaba «{state}».");
     }
 
-    public async Task<JsonElement> Scan(TestWindow window)
+    public async Task<JsonElement> Scan(TestWindow window, object? body = null)
     {
-        var response = await Send(HttpMethod.Post, "/api/scans", window);
+        var response = await Send(HttpMethod.Post, "/api/scans", window, body);
         response.EnsureSuccessStatusCode();
         var jobId = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("jobId").GetString();
         var done = await window.WaitFor("scan.done", d => d.GetProperty("jobId").GetString() == jobId,

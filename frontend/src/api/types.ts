@@ -92,6 +92,8 @@ export interface ScanDone {
   scanId: number | null;
   complete: boolean;
   problem: string | null;
+  /** Se puede escanear si el usuario confirma que el coche está parado. */
+  needsStoppedConfirmation: boolean;
 }
 
 export type ServerMessage =

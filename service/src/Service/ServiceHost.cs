@@ -138,12 +138,12 @@ public static class ServiceHost
         profile.Changed += status =>
         {
             hub.Publish("profile", status);
-            // Con un perfil nuevo se vuelven a identificar los módulos para reconocer sus variantes.
+            // Con un perfil nuevo se reconocen las variantes de lo ya identificado, sin preguntar nada al coche.
             if (status.Available && !hadProfile)
             {
-                _ = worker.Run("rediscover", JobPriority.Read, () =>
+                _ = worker.Run("reidentify", JobPriority.Read, () =>
                 {
-                    session.Rediscover();
+                    session.Reidentify();
                     return true;
                 });
             }

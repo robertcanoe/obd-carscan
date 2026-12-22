@@ -17,9 +17,19 @@ public sealed class BusOpenException(string message, Exception? inner = null) : 
 public sealed class EdiabasBus : IEcuBus
 {
     private const uint ConceptDCan = 0x0110;
+
+    /// <summary>Lo que KWP2000 da a una centralita que ha pedido tiempo para volver a decir algo (P2*).</summary>
     private const int Nr78TimeoutMs = 5000;
-    private const int Nr78Retries = 5;
+
+    /// <summary>
+    /// El motor devuelve el control al segundo «ocupada» y es esta clase la que sigue escuchando: así la espera la
+    /// limita el tiempo y no el número de avisos, y agotarla no se confunde con un rechazo.
+    /// </summary>
+    private const int Nr78Retries = 0;
     private const int MaxFunctionalReplies = 64;
+
+    /// <summary>Cuántas tramas que no contestan a la petición se dejan pasar antes de darla por perdida.</summary>
+    private const int MaxForeignFrames = 8;
 
     /// <summary>
     /// EdInterfaceObd guarda el puerto y su hilo en variables estáticas: en un proceso solo puede haber
@@ -115,25 +125,84 @@ public sealed class EdiabasBus : IEcuBus
         var watch = Stopwatch.StartNew();
         var requestCopy = request.ToArray();
         var telegram = BmwFastFrame.Physical(address, request);
-        var attempts = options.Retry ? 2 : 1;
+        // Sin nada que enviar, el motor solo sigue escuchando: la petición no se repite.
+        byte[] listen = [];
+        var send = telegram;
+        var resent = false;
+        var foreign = 0;
+        long? busyAt = null;
+        Exchange Fail(ExchangeStatus status, string error) =>
+            Failed(address, requestCopy, started, watch, status, error);
+
         try
         {
             Configure(options);
-            _interface.ResponseCount = 0;
-            if (!_interface.TransmitData(telegram, out var response))
+            while (true)
             {
-                return Failed(address, requestCopy, started, watch, ExchangeStatus.CommError, "Sin datos del motor");
-            }
+                byte[] response;
+                try
+                {
+                    _interface.ResponseCount = 0;
+                    if (!_interface.TransmitData(send, out response))
+                    {
+                        return Fail(ExchangeStatus.CommError, "Sin datos del motor");
+                    }
+                }
+                catch (EdiabasNet.EdiabasNetException e)
+                {
+                    var status = Classify(e, send.Length == 0 ? 0 : options.Retry ? 2 : 1);
+                    if (e.ErrorCode == EdiabasNet.ErrorCodes.EDIABAS_IFH_0003 && status == ExchangeStatus.CommError
+                        && options.Retry && !resent)
+                    {
+                        // El eco llegó mezclado con una respuesta rezagada. Una lectura se puede repetir.
+                        resent = true;
+                        send = telegram;
+                        continue;
+                    }
 
-            return Interpret(address, requestCopy, response, started, watch);
-        }
-        catch (EdiabasNet.EdiabasNetException e)
-        {
-            return Failed(address, requestCopy, started, watch, Classify(e, attempts), e.ErrorCode.ToString());
+                    if (status == ExchangeStatus.NoResponse && busyAt is { } at
+                        && watch.ElapsedMilliseconds - at < Nr78TimeoutMs && watch.ElapsedMilliseconds < options.PatienceMs)
+                    {
+                        send = listen;
+                        continue;
+                    }
+
+                    return Fail(
+                        status != ExchangeStatus.NoResponse ? status
+                        : busyAt is not null ? ExchangeStatus.StillBusy
+                        : foreign > 0 ? ExchangeStatus.CommError
+                        : ExchangeStatus.NoResponse,
+                        e.ErrorCode.ToString());
+                }
+
+                send = listen;
+                switch (Recognize(address, requestCopy, response, out var data))
+                {
+                    case Reply.Final:
+                        return Answer(address, requestCopy, data, started, watch);
+                    case Reply.Busy:
+                        busyAt = watch.ElapsedMilliseconds;
+                        break;
+                    // Una respuesta rezagada o de otra centralita: la buena puede venir detrás.
+                    default:
+                        foreign++;
+                        break;
+                }
+
+                if (foreign > MaxForeignFrames)
+                {
+                    return Fail(ExchangeStatus.CommError, "Contestan a otra cosa");
+                }
+
+                if (watch.ElapsedMilliseconds > options.PatienceMs)
+                {
+                    return Fail(busyAt is null ? ExchangeStatus.CommError : ExchangeStatus.StillBusy, "Se agotó la espera");
+                }
+            }
         }
         catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException)
         {
-            return Failed(address, requestCopy, started, watch, ExchangeStatus.CableError, e.Message);
+            return Fail(ExchangeStatus.CableError, e.Message);
         }
     }
 
@@ -144,27 +213,37 @@ public sealed class EdiabasBus : IEcuBus
         var requestCopy = request.ToArray();
         var telegram = BmwFastFrame.Functional(request);
         var attempts = options.Retry ? 2 : 1;
+        var answered = false;
         var replies = new List<Exchange>();
         try
         {
             Configure(options);
             _interface.ResponseCount = 0;
             byte[] send = telegram;
-            while (replies.Count < MaxFunctionalReplies)
+            for (var frames = 0; frames < MaxFunctionalReplies && watch.ElapsedMilliseconds < options.PatienceMs; frames++)
             {
                 if (!_interface.TransmitData(send, out var response))
                 {
                     break;
                 }
 
-                replies.Add(InterpretFunctional(requestCopy, response, started, watch));
                 send = [];
+                answered = true;
                 _interface.ResponseCount = 0;
+                switch (Recognize(null, requestCopy, response, out var data))
+                {
+                    case Reply.Final:
+                        replies.Add(Answer(response[2], requestCopy, data, started, watch));
+                        break;
+                    case Reply.Garbled:
+                        replies.Add(Failed(0xEF, requestCopy, started, watch, ExchangeStatus.CommError, "Telegrama no válido"));
+                        break;
+                }
             }
         }
         catch (EdiabasNet.EdiabasNetException e)
         {
-            var status = Classify(e, replies.Count == 0 ? attempts : 0);
+            var status = Classify(e, answered ? 0 : attempts);
             // Tras la primera respuesta, IFH_0009 sin ningún byte es simplemente el final.
             if (replies.Count == 0 || status != ExchangeStatus.NoResponse)
             {
@@ -181,12 +260,14 @@ public sealed class EdiabasBus : IEcuBus
 
     /// <summary>
     /// <c>IFH_0009</c> vale para «no contesta nadie» y para «llegó basura»: la diferencia es si se
-    /// recibió algo más que el eco de cada intento.
+    /// recibió algo más que el eco de cada intento. <c>IFH_0003</c> es que no volvió el eco: sin nada en su lugar, el
+    /// cable no funciona; con algo, se cruzó una respuesta rezagada.
     /// </summary>
     private ExchangeStatus Classify(EdiabasNet.EdiabasNetException e, int echoes) => e.ErrorCode switch
     {
         EdiabasNet.ErrorCodes.EDIABAS_IFH_0009 =>
             _interface.ResponseCount > echoes ? ExchangeStatus.CommError : ExchangeStatus.NoResponse,
+        EdiabasNet.ErrorCodes.EDIABAS_IFH_0003 when _interface.ResponseCount > 0 => ExchangeStatus.CommError,
         _ => ExchangeStatus.CableError,
     };
 
@@ -209,51 +290,50 @@ public sealed class EdiabasBus : IEcuBus
         _ediabas.SetConfigProperty("RetryComm", options.Retry ? "1" : "0");
     }
 
-    private static Exchange Interpret(
-        byte address, byte[] request, byte[] frame, DateTimeOffset started, Stopwatch watch)
+    private enum Reply
     {
-        if (!BmwFastFrame.TryParse(frame, out var target, out var source, out var data)
-            || target != BmwFastFrame.TesterAddress || source != address)
-        {
-            return Failed(address, request, started, watch, ExchangeStatus.CommError, "Telegrama no válido");
-        }
-
-        return Answer(address, request, data, started, watch);
+        /// <summary>La respuesta definitiva a esta petición, positiva o negativa.</summary>
+        Final,
+        /// <summary>«Ocupada»: la respuesta viene después.</summary>
+        Busy,
+        /// <summary>Válida, pero de otra centralita o de otra petición.</summary>
+        Foreign,
+        /// <summary>No es un telegrama.</summary>
+        Garbled,
     }
 
-    private static Exchange InterpretFunctional(byte[] request, byte[] frame, DateTimeOffset started, Stopwatch watch)
+    /// <summary>Si un telegrama contesta a la petición: de quién viene, a qué servicio y a qué identificador.</summary>
+    /// <param name="address">Null si se preguntó a todas las centralitas.</param>
+    private static Reply Recognize(byte? address, byte[] request, byte[] frame, out byte[] data)
     {
-        if (!BmwFastFrame.TryParse(frame, out var target, out var source, out var data)
-            || target != BmwFastFrame.TesterAddress)
+        if (!BmwFastFrame.TryParse(frame, out var target, out var source, out data))
         {
-            return Failed(0xEF, request, started, watch, ExchangeStatus.CommError, "Telegrama no válido");
+            return Reply.Garbled;
         }
 
-        return Answer(source, request, data, started, watch);
+        if (target != BmwFastFrame.TesterAddress || (address is { } expected && source != expected))
+        {
+            return Reply.Foreign;
+        }
+
+        if (data is [0x7F, var service, var code, ..])
+        {
+            return service != request[0] ? Reply.Foreign : code == 0x78 ? Reply.Busy : Reply.Final;
+        }
+
+        return KwpRequests.IsAnswerTo(request, data) ? Reply.Final : Reply.Foreign;
     }
 
     private static Exchange Answer(byte address, byte[] request, byte[] data, DateTimeOffset started, Stopwatch watch)
     {
-        var status = ExchangeStatus.Ok;
-        byte? negative = null;
-        if (data.Length >= 3 && data[0] == 0x7F && data[1] == request[0])
-        {
-            status = ExchangeStatus.Rejected;
-            negative = data[2];
-        }
-        else if (data[0] != (byte)(request[0] + 0x40))
-        {
-            // Una respuesta de otro servicio (por ejemplo, rezagada) no se da por buena.
-            status = ExchangeStatus.CommError;
-        }
-
+        var rejected = data[0] == 0x7F;
         return new Exchange
         {
             Address = address,
             Request = request,
             Response = data,
-            Status = status,
-            NegativeResponseCode = negative,
+            Status = rejected ? ExchangeStatus.Rejected : ExchangeStatus.Ok,
+            NegativeResponseCode = rejected ? data[2] : null,
             StartedAt = started,
             Duration = watch.Elapsed,
         };

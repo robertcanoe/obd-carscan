@@ -28,6 +28,10 @@ export interface Store {
   controller: boolean;
   app: AppState | null;
   scan: ScanProgress | null;
+  /** El escaneo que ha pedido esta ventana. */
+  askedScan: { modules: string[] | null } | null;
+  /** Escaneo pendiente de que el usuario confirme que el coche está parado. */
+  stoppedQuestion: { modules: string[] | null } | null;
   /** Paso de la operación de escritura en curso. */
   operation: OperationProgress | null;
   sample: TelemetrySample | null;
@@ -52,6 +56,8 @@ const initial: Store = {
   controller: false,
   app: null,
   scan: null,
+  askedScan: null,
+  stoppedQuestion: null,
   operation: null,
   sample: null,
   recording: null,

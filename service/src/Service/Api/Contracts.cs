@@ -69,7 +69,8 @@ public sealed record ScanView(
 }
 
 /// <param name="Modules">Direcciones en hexadecimal de los módulos a reintentar; sin ellas, escaneo completo.</param>
-public sealed record ScanRequest(IReadOnlyList<string>? Modules);
+/// <param name="StoppedConfirmed">El usuario confirma que el coche está parado; solo cuenta si la DDE no lo dice.</param>
+public sealed record ScanRequest(IReadOnlyList<string>? Modules, bool StoppedConfirmed = false);
 
 public sealed record VinResponse(string Vin);
 

@@ -21,16 +21,30 @@ public enum Misbehaviour
 }
 
 /// <summary>Una petición que llegó al cable.</summary>
-public sealed record SimulatedRequest(byte Target, byte[] Data);
+/// <param name="At">Cuándo, desde que se creó el cable.</param>
+public sealed record SimulatedRequest(byte Target, byte[] Data, TimeSpan At);
+
+/// <summary>Un telegrama que llega por el cable al cabo de un tiempo.</summary>
+public sealed record SimulatedFrame(TimeSpan Delay, byte[] Bytes)
+{
+    /// <summary>Respuesta de una centralita, con cabecera y suma.</summary>
+    public static SimulatedFrame From(byte source, int delayMs, params byte[] data) =>
+        new(TimeSpan.FromMilliseconds(delayMs), BmwFastFrame.Response(source, data));
+}
 
 /// <summary>
 /// Un cable K+DCAN con un coche detrás. Devuelve el eco de cada telegrama, como el real, y después
 /// las respuestas de las centralitas. Se puede desenchufar y hacer fallar a voluntad.
 /// </summary>
+/// <remarks>
+/// Como en un puerto serie de verdad, vaciar la entrada solo tira lo que ya ha llegado: una respuesta tardía llega
+/// igualmente, y puede hacerlo en mitad de la petición siguiente.
+/// </remarks>
 public sealed class SimulatedCable : IVirtualSerialPort
 {
     private readonly object _lock = new();
-    private readonly Queue<(long AvailableAt, byte[] Bytes)> _pending = new();
+    private readonly List<(long AvailableAt, byte[] Bytes)> _pending = [];
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly List<byte> _input = [];
     private readonly List<SimulatedRequest> _requests = [];
 
@@ -49,6 +63,15 @@ public sealed class SimulatedCable : IVirtualSerialPort
 
     /// <summary>Decide cómo responde a cada petición (dirección y datos).</summary>
     public Func<byte, byte[], Misbehaviour>? Behaviour { get; set; }
+
+    /// <summary>
+    /// Decide exactamente qué llega tras cada petición, o devuelve null para el comportamiento normal. Sirve para las
+    /// respuestas tardías, repetidas o ajenas.
+    /// </summary>
+    public Func<byte, byte[], IReadOnlyList<SimulatedFrame>?>? Script { get; set; }
+
+    /// <summary>Tiempo que tarda en volver el eco: hasta entonces puede colarse una respuesta rezagada.</summary>
+    public TimeSpan EchoDelay { get; set; } = TimeSpan.Zero;
 
     /// <summary>Tiempo que tarda una centralita en contestar.</summary>
     public TimeSpan ResponseDelay { get; set; } = TimeSpan.Zero;
@@ -84,18 +107,38 @@ public sealed class SimulatedCable : IVirtualSerialPort
         }
 
         OpenCount++;
-        DiscardInput();
+        Forget();
         return true;
     }
 
-    public void Close() => DiscardInput();
+    public void Close() => Forget();
 
-    public void DiscardInput()
+    private void Forget()
     {
         lock (_lock)
         {
             _pending.Clear();
             _input.Clear();
+        }
+    }
+
+    public void DiscardInput()
+    {
+        lock (_lock)
+        {
+            Arrive();
+            _input.Clear();
+        }
+    }
+
+    /// <summary>Pasa a la entrada lo que ya debería haber llegado, en su orden.</summary>
+    private void Arrive()
+    {
+        var now = Stopwatch.GetTimestamp();
+        foreach (var arrived in _pending.Where(p => p.AvailableAt <= now).OrderBy(p => p.AvailableAt).ToList())
+        {
+            _input.AddRange(arrived.Bytes);
+            _pending.Remove(arrived);
         }
     }
 
@@ -108,10 +151,18 @@ public sealed class SimulatedCable : IVirtualSerialPort
 
         lock (_lock)
         {
+            Arrive();
             var now = Stopwatch.GetTimestamp();
             if (!NoVehicleSupply)
             {
-                _input.AddRange(data.ToArray());
+                if (EchoDelay == TimeSpan.Zero)
+                {
+                    _input.AddRange(data.ToArray());
+                }
+                else
+                {
+                    Enqueue(now + Ticks(EchoDelay), data.ToArray());
+                }
             }
 
             if (!TryReadRequest(data, out var target, out var request))
@@ -119,9 +170,19 @@ public sealed class SimulatedCable : IVirtualSerialPort
                 return true;
             }
 
-            _requests.Add(new SimulatedRequest(target, request));
+            _requests.Add(new SimulatedRequest(target, request, _clock.Elapsed));
             if (NoVehicleSupply || !IgnitionOn)
             {
+                return true;
+            }
+
+            if (Script?.Invoke(target, request) is { } frames)
+            {
+                foreach (var frame in frames)
+                {
+                    Enqueue(now + Ticks(frame.Delay), frame.Bytes);
+                }
+
                 return true;
             }
 
@@ -147,12 +208,7 @@ public sealed class SimulatedCable : IVirtualSerialPort
 
             lock (_lock)
             {
-                var now = Stopwatch.GetTimestamp();
-                while (_pending.Count > 0 && _pending.Peek().AvailableAt <= now)
-                {
-                    _input.AddRange(_pending.Dequeue().Bytes);
-                }
-
+                Arrive();
                 if (_input.Count >= buffer.Length)
                 {
                     for (var i = 0; i < buffer.Length; i++)
@@ -213,7 +269,7 @@ public sealed class SimulatedCable : IVirtualSerialPort
         Enqueue(at, frame);
     }
 
-    private void Enqueue(long availableAt, byte[] bytes) => _pending.Enqueue((availableAt, bytes));
+    private void Enqueue(long availableAt, byte[] bytes) => _pending.Add((availableAt, bytes));
 
     private static bool TryReadRequest(ReadOnlySpan<byte> frame, out byte target, out byte[] data)
     {

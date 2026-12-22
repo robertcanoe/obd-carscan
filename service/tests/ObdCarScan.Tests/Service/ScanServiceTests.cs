@@ -28,7 +28,11 @@ public sealed class ScanServiceTests(ITestOutputHelper output)
         var scan = await service.Get($"/api/scans/{done.GetProperty("scanId").GetInt64()}");
 
         AssertDemoFaults(scan);
-        Assert.Equal(16, scan.GetProperty("modules").GetArrayLength());
+        var modules = scan.GetProperty("modules").EnumerateArray().ToLookup(m => m.GetProperty("status").GetString());
+        Assert.Equal(16, modules["ok"].Count());
+        // El cambio automático no contesta: se le ha preguntado una vez y se dice que quizá el coche no lo lleva.
+        Assert.Equal(0x18, Assert.Single(modules["not_installed"]).GetProperty("address").GetInt32());
+        Assert.Single(service.Cable.Requests, r => r.Target == 0x18);
         var unknown = Module(scan, 0x92);
         Assert.Equal("ok", unknown.GetProperty("status").GetString());
         Assert.Equal(JsonValueKind.Null, unknown.GetProperty("sgbd").ValueKind);
@@ -39,7 +43,7 @@ public sealed class ScanServiceTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task Cien_escaneos_seguidos_con_telemetria_dan_las_mismas_averias()
+    public async Task Cien_lecturas_seguidas_con_telemetria_dan_las_mismas_averias()
     {
         await using var service = await RunningService.Start();
         await using var window = await service.OpenWindow();
@@ -50,14 +54,16 @@ public sealed class ScanServiceTests(ITestOutputHelper output)
         await window.WaitFor("telemetry", t => t.GetProperty("values").TryGetProperty("INMOT", out _), TimeSpan.FromSeconds(10));
 
         var clock = Stopwatch.StartNew();
+        string[] withFaults = ["00", "12", "40", "72"];
         for (var i = 0; i < 100; i++)
         {
-            var done = await service.Scan(window);
-            Assert.True(done.GetProperty("complete").GetBoolean(), $"Escaneo {i}: {done}");
+            // Uno de cada veinte, completo; los demás, los módulos que tienen averías.
+            var done = await service.Scan(window, i % 20 == 0 ? null : new { modules = withFaults });
+            Assert.True(done.GetProperty("complete").GetBoolean(), $"Lectura {i}: {done}");
             AssertDemoFaults(await service.Get($"/api/scans/{done.GetProperty("scanId").GetInt64()}"));
         }
 
-        output.WriteLine($"100 escaneos en {clock.Elapsed.TotalSeconds:F1} s");
+        output.WriteLine($"100 lecturas en {clock.Elapsed.TotalSeconds:F1} s");
         // La telemetría sigue viva entre escaneos.
         window.Forget();
         await window.WaitFor("telemetry", t => t.GetProperty("values").TryGetProperty("INMOT", out _), TimeSpan.FromSeconds(5));

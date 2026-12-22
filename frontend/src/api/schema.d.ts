@@ -3044,6 +3044,8 @@ export interface components {
         ResultStatus: "ok" | "rejected" | "no_response" | "comm_error" | "not_installed" | "not_requested";
         ScanRequest: {
             modules: null | string[];
+            /** @default false */
+            stoppedConfirmed: boolean;
         };
         ScanSummary: {
             /** Format: int64 */
@@ -3127,6 +3129,7 @@ export interface components {
             voltage: null | number;
             /** Format: date-time */
             voltageAt: null | string;
+            lowVoltage: boolean;
             /** Format: double */
             speed: null | number;
             /** Format: date-time */
@@ -3136,6 +3139,7 @@ export interface components {
             simulated: boolean;
             /** Format: date-time */
             nextRetryAt: null | string;
+            paused: boolean;
         };
         SettingsRequest: {
             bmwFolder: null | string;

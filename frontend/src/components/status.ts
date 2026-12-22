@@ -62,9 +62,13 @@ export function describeSession(session: Session | undefined): Appearance {
       };
     }
     case "car_silent":
-      return { icon: "circle", label: "El coche no contesta", tone: "text-medium" };
+      return {
+        icon: "circle",
+        label: session.paused ? "El coche no contesta · búsqueda en pausa" : "El coche no contesta",
+        tone: "text-medium",
+      };
     case "cable_ready":
-      return { icon: "circle", label: "Cable listo, sin respuesta aún", tone: "text-medium" };
+      return { icon: "circle", label: "Cable en el USB, sin respuesta del coche", tone: "text-medium" };
     default:
       return { icon: "dash", label: "Sin cable", tone: "text-muted" };
   }

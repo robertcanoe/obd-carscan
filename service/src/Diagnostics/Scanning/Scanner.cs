@@ -8,12 +8,14 @@ namespace ObdCarScan.Diagnostics.Scanning;
 
 /// <summary>
 /// Lee el coche módulo a módulo. Es un iterador: entrega el progreso después de cada petición para que
-/// el trabajador pueda atender antes algo más prioritario o cancelar.
+/// el trabajador pueda atender antes algo más prioritario o cancelar. A cada módulo solo se le pide lo que las tablas
+/// de BMW documentan para su variante.
 /// </summary>
 public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, TimeProvider? time = null)
 {
     private const string OdometerParameter = "ISKME";
     private const string NotRead = "No se llegaron a leer sus averías.";
+    private const string NotRecognized = "No se ha pedido: sin una variante reconocida no se sabe qué admite.";
 
     /// <summary>DDE, DSC, KOMBI e IHKA guardan los intervalos de servicio (F-41).</summary>
     public static readonly IReadOnlyList<byte> IntervalModules = [0x12, 0x29, 0x60, 0x78];
@@ -40,16 +42,39 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
         {
             var discovery = source.Discover();
             yield return new ScanProgress(0, 0, null, "Buscando centralitas");
-            if (!discovery.IsOk)
+            if (discovery.CableFailure)
             {
                 Finish(complete: false, discovery.Problem);
                 yield break;
             }
 
             _problem = discovery.Problem;
-            replies = discovery.Value!.ToDictionary(r => r.Address);
+            replies = (discovery.Value ?? []).ToDictionary(r => r.Address);
+            if (replies.Count == 0)
+            {
+                // Que nadie conteste a la búsqueda general no significa que no estén: se les pregunta de una en una. Pero
+                // si tampoco contestan ni el motor ni la pasarela, el coche duerme, y no se insiste con las demás.
+                foreach (var address in new[] { KwpRequests.EngineAddress, KwpRequests.GatewayAddress })
+                {
+                    var identification = source.Identify(address);
+                    replies[address] = new ModuleReply(address, identification);
+                    yield return new ScanProgress(0, 0, address, "Buscando centralitas");
+                    if (identification.CableFailure)
+                    {
+                        Finish(complete: false, identification.Problem);
+                        yield break;
+                    }
+                }
+
+                if (replies.Values.All(r => r.Identification.Status == ResultStatus.NoResponse))
+                {
+                    Finish(complete: false, "No contesta ninguna centralita. Comprueba que el contacto está puesto.");
+                    yield break;
+                }
+            }
+
             addresses = replies.Keys
-                .Union(E90Modules.All.Where(m => m.Core).Select(m => m.Address))
+                .Union(E90Modules.All.Where(m => m.Presence != ModulePresence.Rare).Select(m => m.Address))
                 .Union(knownAddresses)
                 .Order()
                 .ToList();
@@ -68,8 +93,9 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
 
             var identification = replies.TryGetValue(address, out var reply)
                 ? reply.Identification
-                : source.Identify(address);
-            if (!replies.ContainsKey(address))
+                : source.Identify(address, once: E90Modules.Find(address).Presence == ModulePresence.Optional
+                    && !knownAddresses.Contains(address));
+            if (reply is null)
             {
                 yield return Progress("identificación");
             }
@@ -92,9 +118,20 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
             _modules.Add(module);
             if (identification.Status == ResultStatus.NoResponse)
             {
+                if (only is null && !E90Modules.Find(address).Core && !knownAddresses.Contains(address))
+                {
+                    _modules[slot] = module with
+                    {
+                        Status = ResultStatus.NotInstalled,
+                        Problem = "No contesta: puede que tu coche no lo lleve.",
+                        FaultsProblem = null,
+                    };
+                }
+
                 continue;
             }
 
+            var variant = module.Sgbd is null ? null : profile?.Variant(module.Sgbd);
             var faults = source.ReadFaults(address);
             _modules[slot] = module = module with
             {
@@ -117,11 +154,21 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
             yield return Progress("averías");
             if (faults.IsOk)
             {
-                var variant = module.Sgbd is null ? null : profile?.Variant(module.Sgbd);
                 var scanned = module.Faults!.ToList();
                 for (var i = 0; i < faults.Value!.Count; i++)
                 {
                     var fault = faults.Value[i];
+                    if (variant?.Documents(DocumentedServices.FaultDetail) != true)
+                    {
+                        scanned[i] = new ScannedFault(fault.Code, fault.Status.Raw)
+                        {
+                            DetailStatus = ResultStatus.NotRequested,
+                            DetailProblem = NotRecognized,
+                        };
+                        _modules[slot] = module = module with { Faults = [.. scanned] };
+                        continue;
+                    }
+
                     scanned[i] = ReadDetail(address, fault, variant, out var cable);
                     _modules[slot] = module = module with { Faults = [.. scanned] };
                     if (cable)
@@ -134,20 +181,37 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
                 }
             }
 
-            var info = source.ReadInfoMemory(address);
-            _modules[slot] = module with { InfoStatus = info.Status, Info = info.IsOk ? info.Value : null };
-            if (info.CableFailure)
+            if (variant?.Documents(DocumentedServices.InfoMemory) == true)
             {
-                Finish(complete: false, info.Problem);
-                yield break;
-            }
+                var info = source.ReadInfoMemory(address);
+                _modules[slot] = module = module with { InfoStatus = info.Status, Info = info.IsOk ? info.Value : null };
+                if (info.CableFailure)
+                {
+                    Finish(complete: false, info.Problem);
+                    yield break;
+                }
 
-            yield return Progress("memoria de información");
+                yield return Progress("memoria de información");
+            }
+            else
+            {
+                _modules[slot] = module = module with { InfoStatus = ResultStatus.NotRequested };
+            }
 
             if (IntervalModules.Contains(address))
             {
+                if (variant?.Documents(DocumentedServices.ServiceIntervals) != true)
+                {
+                    _modules[slot] = module with
+                    {
+                        IntervalsStatus = ResultStatus.NotRequested,
+                        IntervalsProblem = NotRecognized,
+                    };
+                    continue;
+                }
+
                 var intervals = source.ReadServiceIntervals(address);
-                _modules[slot] = _modules[slot] with
+                _modules[slot] = module with
                 {
                     IntervalsStatus = intervals.Status,
                     IntervalsProblem = intervals.Problem,
@@ -236,10 +300,10 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
         return module with { Sgbd = variant?.Sgbd, Immature = variant?.IsImmature ?? false };
     }
 
-    private ScannedFault ReadDetail(byte address, FaultEntry fault, VariantData? variant, out bool cableFailure)
+    private ScannedFault ReadDetail(byte address, FaultEntry fault, VariantData variant, out bool cableFailure)
     {
-        // Sin variante fiable el detalle se pide igual, pero solo se guarda en bruto.
-        var reliable = variant is { IsImmature: false } ? variant : null;
+        // Con tablas inmaduras el detalle se pide igual, pero solo se guarda en bruto.
+        var reliable = variant.IsImmature ? null : variant;
         var result = source.ReadFaultDetail(address, fault.Code, reliable);
         cableFailure = result.CableFailure;
         return new ScannedFault(fault.Code, fault.Status.Raw)
@@ -253,26 +317,23 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
 
     private (string Sgbd, IReadOnlyList<ParameterDefinition> Parameters)? FilterFor(IEnumerable<ModuleScan> modules)
     {
-        var engine = modules.FirstOrDefault(m => m.Address == KwpRequests.EngineAddress);
-        if (engine is not { Status: ResultStatus.Ok, Sgbd: { } sgbd, Immature: false }
-            || profile?.Variant(sgbd) is not { } variant)
+        if (EngineVariant(modules) is not { } variant)
         {
             return null;
         }
 
         var parameters = FilterReading.Parameters.Select(variant.Parameter)
             .OfType<ParameterDefinition>().Where(p => p.Size > 0).ToList();
-        return parameters.Count > 0 ? (sgbd, parameters) : null;
+        return parameters.Count > 0 ? (variant.Sgbd, parameters) : null;
     }
 
-    private ParameterDefinition? OdometerFor(IEnumerable<ModuleScan> modules)
-    {
-        var engine = modules.FirstOrDefault(m => m.Address == KwpRequests.EngineAddress);
-        if (engine is not { Status: ResultStatus.Ok, Sgbd: { } sgbd, Immature: false })
-        {
-            return null;
-        }
+    private ParameterDefinition? OdometerFor(IEnumerable<ModuleScan> modules) =>
+        EngineVariant(modules)?.Parameter(OdometerParameter) is { Size: > 0 } parameter ? parameter : null;
 
-        return profile?.Variant(sgbd)?.Parameter(OdometerParameter) is { Size: > 0 } parameter ? parameter : null;
-    }
+    /// <summary>La variante de la DDE leída en este escaneo, si permite interpretar valores.</summary>
+    private VariantData? EngineVariant(IEnumerable<ModuleScan> modules) =>
+        modules.FirstOrDefault(m => m.Address == KwpRequests.EngineAddress)
+            is { Status: ResultStatus.Ok, Sgbd: { } sgbd, Immature: false }
+            ? profile?.Variant(sgbd)
+            : null;
 }

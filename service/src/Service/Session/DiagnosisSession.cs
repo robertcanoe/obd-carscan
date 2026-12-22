@@ -15,16 +15,44 @@ namespace ObdCarScan.Service.Session;
 /// Estado del cable y del coche, reconexión y sondeo en reposo. Salvo <see cref="Snapshot"/>, todo se
 /// llama desde el hilo de diagnosis.
 /// </summary>
-public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
+/// <remarks>
+/// Por su cuenta, la aplicación solo habla con la electrónica del motor: para saber cuál es y para leer la tensión y la
+/// velocidad. Buscar las demás centralitas lo pide siempre el usuario. Si el coche no contesta, cada vez se le pregunta
+/// menos y a los cinco minutos se deja de hacerlo: un coche con el contacto quitado tiene que poder dormirse.
+/// </remarks>
+public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, IDisposable
 {
     public const string VoltageParameter = "IUBAT2";
     public const string SpeedParameter = "OBD_PID0D_VehV_vSens";
     public const string EngineSpeedParameter = "INMOT";
+
+    /// <summary>Por debajo se avisa aunque solo se lea (criterio propio, sección 7.2 del roadmap).</summary>
+    public const double LowVoltage = 12.0;
+
     private const int UnansweredBeforeSilent = 3;
+
+    private const string NotReachingCar =
+        "El cable está en el USB, pero no llega nada del coche. Enchúfalo en la toma OBD.";
+
+    private const string StoppedAsking =
+        "El coche lleva 5 minutos sin contestar y se ha dejado de preguntarle, para no mantenerlo despierto. " +
+        "Pon el contacto y vuelve a buscarlo.";
+
+    /// <summary>Cuánto vale «está parado» desde que lo dice la DDE.</summary>
+    private static readonly TimeSpan StationaryFor = TimeSpan.FromSeconds(15);
+
+    /// <summary>Cuánto se recuerda que se movía, aunque la DDE haya dejado de contestar.</summary>
+    private static readonly TimeSpan MovingFor = TimeSpan.FromMinutes(2);
+
     private static readonly TimeSpan PresenceInterval = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan ProbeInterval = TimeSpan.FromSeconds(2);
-    private static readonly TimeSpan FirstRetry = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan LongestRetry = TimeSpan.FromSeconds(30);
+
+    /// <summary>Con una DDE que no permite leer valores, solo se comprueba que sigue ahí.</summary>
+    private static readonly TimeSpan AliveInterval = TimeSpan.FromSeconds(10);
+
+    /// <summary>Esperas entre preguntas a un coche que no contesta: suman cinco minutos, y después ninguna.</summary>
+    private static readonly TimeSpan[] SilentWaits =
+        [.. new[] { 2, 4, 8, 15, 30, 60, 60, 60, 60 }.Select(s => TimeSpan.FromSeconds(s))];
 
     private readonly ICableFactory _factory;
     private readonly ProfileManager _profile;
@@ -33,8 +61,9 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
     private readonly DiagnosisWorker _worker;
     private readonly TimeProvider _time;
     private readonly ILogger<DiagnosisSession> _logger;
-    // Lo escribe el hilo de diagnosis y lo leen las peticiones HTTP.
+    // Los escribe el hilo de diagnosis y los leen las peticiones HTTP.
     private readonly ConcurrentDictionary<byte, string?> _inventory = [];
+    private readonly Dictionary<byte, Identification> _identified = [];
     private readonly bool _simulated;
 
     private IEcuBus? _bus;
@@ -43,10 +72,11 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
     private DateTimeOffset _lastExchange;
     private DateTimeOffset _lastPresenceCheck;
     private DateTimeOffset _retryAt;
-    private TimeSpan _retryDelay = FirstRetry;
     private bool _wasPresent = true;
     private bool _probing;
     private int _unanswered;
+    private int _silentAsks;
+    private bool _paused;
     private string? _port;
     private string? _problem;
     private string? _activity;
@@ -54,6 +84,8 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
     private DateTimeOffset? _voltageAt;
     private double? _speed;
     private DateTimeOffset? _speedAt;
+    private (double Speed, DateTimeOffset At)? _lastSpeed;
+    private WorkerJob? _stoppedConfirmedFor;
     private volatile SessionSnapshot _snapshot;
 
     public DiagnosisSession(
@@ -86,6 +118,32 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
 
     public GuardedBus? Bus { get; private set; }
 
+    /// <summary>Lo que se sabe del movimiento, según la última velocidad que dio la DDE.</summary>
+    public Motion Motion
+    {
+        get
+        {
+            if (_lastSpeed is not { } last)
+            {
+                return Motion.Unknown;
+            }
+
+            var age = _time.GetUtcNow() - last.At;
+            return last.Speed > 0
+                ? age <= MovingFor ? Motion.Moving : Motion.Unknown
+                : age <= StationaryFor ? Motion.Stationary : Motion.Unknown;
+        }
+    }
+
+    string? IMotionInterlock.MotionProblem => Motion switch
+    {
+        Motion.Stationary => null,
+        Motion.Moving => "El coche se está moviendo.",
+        // El usuario ha confirmado que está parado, y solo para el trabajo que lo pidió.
+        _ when _stoppedConfirmedFor is { } job && _worker.Current == job => null,
+        _ => "No consta que el coche esté parado: la DDE no ha dado la velocidad.",
+    };
+
     public string? SgbdAt(byte address) => _inventory.GetValueOrDefault(address);
 
     public VariantData? VariantAt(byte address) =>
@@ -93,27 +151,29 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
 
     public IReadOnlyCollection<byte> KnownModules => (IReadOnlyCollection<byte>)_inventory.Keys;
 
+    /// <summary>Conecta a petición del usuario: también reanuda la búsqueda de un coche que no contestaba.</summary>
     public void Connect(string? port)
     {
         _port = port ?? _factory.DefaultPort
             ?? throw new ArgumentException("Elige un puerto.");
-        _retryDelay = FirstRetry;
+        AskAgain();
         Close(ConnectionState.NoCable, null);
         TryOpen();
     }
 
-    /// <summary>Vuelve a identificar los módulos (por ejemplo, con un perfil recién generado).</summary>
-    public void Rediscover()
+    /// <summary>Vuelve a buscar las variantes (con un perfil recién generado) sin preguntar nada al coche.</summary>
+    public void Reidentify()
     {
-        if (Source is not null)
+        foreach (var (address, identification) in _identified.ToList())
         {
-            Discover();
+            Remember(address, identification);
         }
     }
 
     public void Disconnect()
     {
         _port = null;
+        AskAgain();
         Close(ConnectionState.NoCable, null);
         _log.Audit("desconexión", new { motivo = "pedida por el usuario" });
     }
@@ -124,6 +184,12 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
         _activity = activity;
         Publish();
     }
+
+    /// <summary>
+    /// El usuario dice que el coche está parado, porque la DDE no da la velocidad. Vale solo para ese trabajo, y no
+    /// vale nada si la DDE dice que se mueve.
+    /// </summary>
+    public void ConfirmStopped(WorkerJob job) => _stoppedConfirmedFor = job;
 
     /// <summary>Recoge la tensión y la velocidad de una lectura: la velocidad decide el modo de conducción.</summary>
     public void Apply(IEnumerable<LiveValue> values)
@@ -141,6 +207,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
             {
                 _speed = value.Value;
                 _speedAt = _time.GetUtcNow();
+                _lastSpeed = (value.Value, _speedAt.Value);
                 changed = true;
             }
         }
@@ -152,8 +219,9 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
     }
 
     /// <summary>Lee ahora la tensión y la velocidad de la DDE, si la variante lo permite.</summary>
+    /// <param name="once">Sin repetir la petición si no contesta.</param>
     /// <returns>La velocidad en km/h, o null si no se ha podido leer.</returns>
-    public double? ReadEssentials()
+    public double? ReadEssentials(bool once = false)
     {
         var essentials = Essentials();
         if (Source is null || essentials.Count == 0)
@@ -161,14 +229,14 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
             return null;
         }
 
-        var values = Source.ReadEngineValues(essentials, define: false);
+        var values = Source.ReadEngineValues(essentials, define: false, once);
         if (!values.IsOk)
         {
             return null;
         }
 
         Apply(values.Value!);
-        return values.Value!.Any(v => v.Parameter.Name == SpeedParameter) ? _speed : null;
+        return values.Value!.FirstOrDefault(v => v.Parameter.Name == SpeedParameter)?.Value;
     }
 
     private List<ParameterDefinition> Essentials()
@@ -185,9 +253,14 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
     /// <summary>Apunta la variante de un módulo identificado.</summary>
     public void Remember(byte address, Identification? identification, string? sgbd = null)
     {
-        if (sgbd is null && identification is not null && _profile.Store is { } store)
+        if (identification is not null)
         {
-            sgbd = VariantResolver.Resolve(store.Routing, address, identification.VariantIndex, identification.Family).Sgbd;
+            _identified[address] = identification;
+            if (sgbd is null && _profile.Store is { } store)
+            {
+                sgbd = VariantResolver.Resolve(
+                    store.Routing, address, identification.VariantIndex, identification.Family).Sgbd;
+            }
         }
 
         _inventory[address] = sgbd;
@@ -206,18 +279,23 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
         {
             _lastPresenceCheck = now;
             var present = _factory.IsPresent(_port);
-            if (!present && _bus is not null)
+            if (!present && _state != ConnectionState.NoCable)
             {
-                Lose("Cable desconectado.");
+                Lose();
             }
-            else if (present && !_wasPresent && _bus is null)
+            else if (present && !_wasPresent)
             {
                 // Vuelve a estar enchufado: se reintenta ya.
+                AskAgain();
                 _retryAt = now;
-                _retryDelay = FirstRetry;
             }
 
             _wasPresent = present;
+        }
+
+        if (_paused || !HasClients())
+        {
+            return;
         }
 
         if (_bus is null)
@@ -227,33 +305,75 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
                 TryOpen();
             }
         }
-        else if (!_worker.Any(_ => true) && HasClients() && now - _lastExchange >= ProbeInterval)
+        // La telemetría no cuenta como ocupado: si el coche deja de contestar, ella tampoco pregunta.
+        else if (!_worker.IsBusy && now - _lastExchange >= NextAsk())
         {
             Probe();
         }
     }
 
+    /// <summary>Cuánto se espera para volver a preguntar si no hay nadie más usando el cable.</summary>
+    private TimeSpan NextAsk() => _state == ConnectionState.Connected
+        ? Essentials().Count > 0 ? ProbeInterval : AliveInterval
+        : SilentWaits[Math.Min(_silentAsks, SilentWaits.Length - 1)];
+
+    private void AskAgain()
+    {
+        _silentAsks = 0;
+        _paused = false;
+    }
+
+    /// <summary>
+    /// El coche no contesta: la próxima pregunta automática será más tarde, o ya no habrá más. Las que pide el usuario no
+    /// cuentan.
+    /// </summary>
+    private void AskLater()
+    {
+        if (_worker.Current is null && ++_silentAsks >= SilentWaits.Length)
+        {
+            _paused = true;
+            _problem = StoppedAsking;
+            _log.Audit("se deja de preguntar al coche", new { puerto = _port });
+        }
+
+        ScheduleRetry();
+    }
+
+    private void ScheduleRetry() =>
+        _retryAt = _time.GetUtcNow() + SilentWaits[Math.Min(_silentAsks, SilentWaits.Length - 1)];
+
     private void TryOpen()
     {
+        var reopening = _state == ConnectionState.CableReady;
+        // Podría ser otro coche: lo que se sabía de los módulos ya no vale.
+        _inventory.Clear();
+        _identified.Clear();
         try
         {
             _bus = _factory.Open(_port!);
         }
         catch (BusOpenException e)
         {
+            // Aquí no llega nada al coche: se puede seguir intentando, cada vez con más calma.
             _problem = e.Message;
+            _silentAsks = Math.Min(_silentAsks + 1, SilentWaits.Length - 1);
             ScheduleRetry();
             SetState(ConnectionState.NoCable);
             return;
         }
 
-        Bus = new GuardedBus(_bus, _policy, VariantAt, this, _time);
+        Bus = new GuardedBus(_bus, _policy, VariantAt, this, this, _time);
         Source = new DatabaseSource(Bus);
-        _problem = null;
         _unanswered = 0;
-        SetState(ConnectionState.CableReady);
-        _log.Audit("conexión abierta", new { puerto = _port });
-        Discover();
+        if (!reopening)
+        {
+            _problem = null;
+            SetState(ConnectionState.CableReady);
+            _log.Audit("conexión abierta", new { puerto = _port });
+        }
+
+        _probing = reopening;
+        IdentifyEngine();
     }
 
     /// <summary>
@@ -274,36 +394,37 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
         _bus = null;
     }
 
-    private void Discover()
+    /// <summary>
+    /// Una sola pregunta, y solo a la DDE: hace falta para leer la velocidad, y hasta conocerla no se pregunta a nadie más.
+    /// </summary>
+    private void IdentifyEngine()
     {
-        var discovery = Source!.Discover();
-        if (discovery.Value is { } modules)
+        try
         {
-            foreach (var module in modules)
+            var engine = Source!.Identify(KwpRequests.EngineAddress, once: true);
+            if (engine.IsOk)
             {
-                Remember(module.Address, module.Identification.Value);
+                Remember(KwpRequests.EngineAddress, engine.Value);
             }
+        }
+        finally
+        {
+            _probing = false;
         }
     }
 
     private void Probe()
     {
         _probing = true;
+        if (_state != ConnectionState.Connected || Essentials().Count == 0)
+        {
+            IdentifyEngine();
+            return;
+        }
+
         try
         {
-            var essentials = Essentials();
-            if (_state == ConnectionState.CarSilent || (essentials.Count == 0 && _inventory.Count == 0))
-            {
-                Discover();
-            }
-            else if (essentials.Count > 0)
-            {
-                ReadEssentials();
-            }
-            else
-            {
-                Source!.Identify(_inventory.Keys.Min());
-            }
+            ReadEssentials(once: true);
         }
         finally
         {
@@ -317,6 +438,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
     void IExchangeLog.Exchanged(Exchange exchange, Addressing addressing)
     {
         _lastExchange = _time.GetUtcNow();
+        // Las lecturas automáticas buenas no se anotan: serían miles.
         var job = _worker.Current;
         var routine = _probing || job is { Priority: JobPriority.Telemetry } && exchange.IsOk;
         if (!routine)
@@ -327,24 +449,33 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
         switch (exchange.Status)
         {
             case ExchangeStatus.CableError:
-                Lose("Cable desconectado.");
+                Lose();
                 break;
-            case ExchangeStatus.Ok or ExchangeStatus.Rejected:
+            case ExchangeStatus.Ok or ExchangeStatus.Rejected or ExchangeStatus.StillBusy:
                 _unanswered = 0;
-                _retryDelay = FirstRetry;
+                AskAgain();
                 _problem = null;
                 SetState(ConnectionState.Connected);
                 break;
-            case ExchangeStatus.NoResponse:
+            case ExchangeStatus.NoResponse when CountsAsSilence(exchange.Address):
                 _unanswered++;
-                if (_state == ConnectionState.CableReady || _unanswered >= UnansweredBeforeSilent)
+                if (_state != ConnectionState.Connected || _unanswered >= UnansweredBeforeSilent)
                 {
+                    _problem = null;
+                    AskLater();
                     SetState(ConnectionState.CarSilent);
                 }
 
                 break;
         }
     }
+
+    /// <summary>
+    /// Que calle un módulo que quizá el coche no lleva no dice nada. La DDE la llevan todos, y uno que ya había
+    /// contestado debería seguir haciéndolo.
+    /// </summary>
+    private bool CountsAsSilence(byte address) =>
+        address is KwpRequests.EngineAddress or BmwFastFrame.FunctionalAddress || _inventory.ContainsKey(address);
 
     void IExchangeLog.Denied(byte address, ReadOnlyMemory<byte> request, string reason)
     {
@@ -353,23 +484,25 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
             new { direccion = address.ToString("X2"), peticion = Convert.ToHexString(request.Span), motivo = reason });
     }
 
-    private void Lose(string reason)
+    /// <summary>
+    /// El cable no responde. Si sigue en el USB, lo que falta es el coche: no es lo mismo que haberlo desenchufado.
+    /// </summary>
+    private void Lose()
     {
-        if (_bus is null)
+        var present = _port is not null && _factory.IsPresent(_port);
+        var state = present ? ConnectionState.CableReady : ConnectionState.NoCable;
+        var problem = present ? NotReachingCar : "Cable desconectado.";
+        if (state != _state || problem != _problem)
         {
-            return;
+            _log.Audit("conexión perdida", new { puerto = _port, motivo = problem });
         }
 
-        _log.Audit("conexión perdida", new { puerto = _port, motivo = reason });
-        Close(ConnectionState.NoCable, reason);
-        ScheduleRetry();
-        Publish();
-    }
-
-    private void ScheduleRetry()
-    {
-        _retryAt = _time.GetUtcNow() + _retryDelay;
-        _retryDelay = _retryDelay * 2 > LongestRetry ? LongestRetry : _retryDelay * 2;
+        Close(state, problem);
+        if (present)
+        {
+            AskLater();
+            Publish();
+        }
     }
 
     private void Close(ConnectionState state, string? problem)
@@ -422,8 +555,9 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
 
     private SessionSnapshot Capture() => new(
         _state, _activity is not null, _activity, _port, _port is not null, _problem, _since, _voltage, _voltageAt,
-        _speed, _speedAt, _speed is > 0, _inventoryList = SameAs(_inventoryList, _inventory.Keys), _simulated,
-        _port is not null && _bus is null ? _retryAt : null);
+        _voltage < LowVoltage, _speed, _speedAt, _speed is > 0,
+        _inventoryList = SameAs(_inventoryList, _inventory.Keys), _simulated,
+        _port is not null && _bus is null && !_paused ? _retryAt : null, _paused);
 
     private IReadOnlyList<int> _inventoryList = [];
 
@@ -434,6 +568,6 @@ public sealed partial class DiagnosisSession : IExchangeLog, IDisposable
         return previous.SequenceEqual(next) ? previous : next;
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "La política ha rechazado una petición a {Address:X2}: {Reason}")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Petición parada a {Address:X2}: {Reason}")]
     private static partial void LogDenied(ILogger logger, byte address, string reason);
 }

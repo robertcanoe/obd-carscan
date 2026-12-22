@@ -216,7 +216,7 @@ export function Conexion() {
               disabled={!controller}
               onClick={() => act(() => request("POST", "/api/session/connect", { port: null }))}
             >
-              {session.wantsConnection ? "Reintentar ahora" : "Conectar"}
+              {!session.wantsConnection ? "Conectar" : session.paused ? "Volver a buscar el coche" : "Reintentar ahora"}
             </button>
           )}
           {session.wantsConnection && (

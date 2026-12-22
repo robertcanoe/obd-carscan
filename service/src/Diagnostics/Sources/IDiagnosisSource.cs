@@ -52,7 +52,8 @@ public interface IDiagnosisSource
     /// <summary>Identificación a todas las centralitas. Una entrada por cada una que contesta.</summary>
     SourceResult<IReadOnlyList<ModuleReply>> Discover();
 
-    SourceResult<Identification> Identify(byte address);
+    /// <param name="once">Sin repetir la petición si no contesta.</param>
+    SourceResult<Identification> Identify(byte address, bool once = false);
 
     SourceResult<IReadOnlyList<FaultEntry>> ReadFaults(byte address);
 
@@ -67,7 +68,9 @@ public interface IDiagnosisSource
     SourceResult<string> ReadVin();
 
     /// <param name="define">La primera petición define la lista; las siguientes solo la releen.</param>
-    SourceResult<IReadOnlyList<LiveValue>> ReadEngineValues(IReadOnlyList<ParameterDefinition> parameters, bool define);
+    /// <param name="once">Sin repetir la petición si no contesta.</param>
+    SourceResult<IReadOnlyList<LiveValue>> ReadEngineValues(
+        IReadOnlyList<ParameterDefinition> parameters, bool define, bool once = false);
 
     SourceResult<bool> ClearFaults(OperationGrant grant);
 }

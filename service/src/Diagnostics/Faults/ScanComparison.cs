@@ -33,6 +33,11 @@ public static class ScanComparison
                 continue;
             }
 
+            if (Absent(a) && Absent(b))
+            {
+                continue;
+            }
+
             var reason = Unreadable(a, "anterior") ?? Unreadable(b, "posterior");
             if (reason is not null)
             {
@@ -40,8 +45,8 @@ public static class ScanComparison
                 continue;
             }
 
-            var old = a!.Faults!.ToDictionary(f => f.Code, f => f.Status);
-            var now = b!.Faults!.ToDictionary(f => f.Code, f => f.Status);
+            var old = Statuses(a!);
+            var now = Statuses(b!);
             result.Add(new ModuleComparison(address, true, null,
                 now.Where(f => !old.ContainsKey(f.Key)).Select(f => new ComparedFault(f.Key, null, f.Value)).ToList(),
                 old.Where(f => !now.ContainsKey(f.Key)).Select(f => new ComparedFault(f.Key, f.Value, null)).ToList(),
@@ -51,6 +56,15 @@ public static class ScanComparison
 
         return result;
     }
+
+    /// <summary>No contestó, y no se sabe que el coche lo lleve: no hay nada que comparar.</summary>
+    private static bool Absent(ModuleScan? module) => module is null or { Status: ResultStatus.NotInstalled };
+
+    /// <summary>
+    /// Estado de cada avería. Si una centralita repite un código en su lista, cuentan juntos los dos estados.
+    /// </summary>
+    private static Dictionary<ushort, byte> Statuses(ModuleScan module) => module.Faults!
+        .GroupBy(f => f.Code).ToDictionary(g => g.Key, g => (byte)g.Aggregate(0, (all, f) => all | f.Status));
 
     private static string? Unreadable(ModuleScan? module, string which) => module switch
     {

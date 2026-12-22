@@ -15,12 +15,14 @@ export function session(change: Partial<Session> = {}): Session {
     since: "2026-01-02T10:00:00+00:00",
     voltage: 12.4,
     voltageAt: new Date().toISOString(),
+    lowVoltage: false,
     speed: 0,
     speedAt: new Date().toISOString(),
     moving: false,
     modules: [0x12, 0x29],
     simulated: false,
     nextRetryAt: null,
+    paused: false,
     ...change,
   };
 }

@@ -143,7 +143,8 @@ public sealed class CommunicationTests : IDisposable
 
         var only = Assert.Single(replies);
         Assert.Equal(ExchangeStatus.NoResponse, only.Status);
-        Assert.Equal(2, _cable.Requests.Count);
+        // Una sola pregunta: si alguna centralita contestara tarde a la primera, contestaría dos veces.
+        Assert.Single(_cable.Requests);
     }
 
     [Fact]

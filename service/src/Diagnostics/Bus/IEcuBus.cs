@@ -9,6 +9,11 @@ public enum ExchangeStatus
     Rejected,
     /// <summary>Nadie contestó.</summary>
     NoResponse,
+    /// <summary>
+    /// La centralita pidió tiempo (<c>7F xx 78</c>) y no llegó a dar la respuesta definitiva. No es un rechazo: puede
+    /// haber hecho lo que se le pidió.
+    /// </summary>
+    StillBusy,
     /// <summary>Llegó algo que no se puede dar por bueno: suma errónea o respuesta cortada.</summary>
     CommError,
     /// <summary>El cable o el puerto han fallado.</summary>
@@ -44,13 +49,22 @@ public sealed record Exchange
 /// <summary>Cómo enviar una petición.</summary>
 /// <param name="Retry">Permitir que el motor repita si no hay respuesta. Nunca en escrituras.</param>
 /// <param name="TimeoutMs">Espera máxima del primer byte de la respuesta.</param>
-public sealed record ExchangeOptions(bool Retry, int TimeoutMs)
+/// <param name="PatienceMs">Cuánto se sigue escuchando, sin repetir la petición, a una centralita que pide tiempo.</param>
+public sealed record ExchangeOptions(bool Retry, int TimeoutMs, int PatienceMs)
 {
-    public static ExchangeOptions Read { get; } = new(Retry: true, TimeoutMs: 1200);
+    public static ExchangeOptions Read { get; } = new(Retry: true, TimeoutMs: 1200, PatienceMs: 10_000);
 
-    public static ExchangeOptions Write { get; } = new(Retry: false, TimeoutMs: 1200);
+    /// <summary>Lo que la aplicación pregunta por su cuenta: una sola vez, sin insistir.</summary>
+    public static ExchangeOptions Unattended { get; } = new(Retry: false, TimeoutMs: 1200, PatienceMs: 5_000);
 
-    public static ExchangeOptions Functional { get; } = new(Retry: true, TimeoutMs: 400);
+    /// <summary>Nunca se repite; a cambio, se espera más: borrar puede tardar varios segundos.</summary>
+    public static ExchangeOptions Write { get; } = new(Retry: false, TimeoutMs: 5_000, PatienceMs: 30_000);
+
+    /// <summary>
+    /// Una sola pregunta a todas, y se escucha hasta que pasa un segundo sin que conteste ninguna. Repetirla haría
+    /// que contestaran dos veces.
+    /// </summary>
+    public static ExchangeOptions Functional { get; } = new(Retry: false, TimeoutMs: 1000, PatienceMs: 15_000);
 }
 
 /// <summary>Acceso a las centralitas. Lo implementa el motor; no decide si algo está permitido.</summary>

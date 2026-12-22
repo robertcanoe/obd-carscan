@@ -18,6 +18,7 @@ export function Header({ theme = "dark", onTheme, readOnly = false }: {
   const volts = session?.voltage ?? null;
   const seconds = age(session?.voltageAt, now);
   const stale = seconds === null || seconds > 5;
+  const low = session?.lowVoltage ?? false;
 
   return (
     <header className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line bg-surface px-4 py-3">
@@ -31,10 +32,11 @@ export function Header({ theme = "dark", onTheme, readOnly = false }: {
       </span>
       <span className="ml-auto flex items-center gap-4">
         <span
-          className={`text-sm ${stale ? "text-muted opacity-70" : ""}`}
+          className={`flex items-center gap-1 text-sm ${low ? "font-semibold text-medium" : stale ? "text-muted opacity-70" : ""}`}
           title={seconds === null ? "Tensión de la batería" : `Tensión de la batería, leída hace ${seconds} s`}
         >
-          <span className="sr-only">Tensión de la batería: </span>
+          {low && <Icon name="triangle" />}
+          <span className="sr-only">{low ? "Batería baja: " : "Tensión de la batería: "}</span>
           {volts === null ? "—" : `${number(volts, 1)} V`}
           {seconds !== null && <span className="ml-1 text-xs text-muted">hace {seconds} s</span>}
         </span>

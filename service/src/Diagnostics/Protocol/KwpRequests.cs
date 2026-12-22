@@ -41,6 +41,27 @@ public static class KwpRequests
         return request;
     }
 
+    /// <summary>
+    /// Si una respuesta positiva es de esa petición: servicio + <c>0x40</c> y, en los servicios que lo repiten, el mismo
+    /// identificador. Una rezagada de otra petición del mismo servicio no vale.
+    /// </summary>
+    public static bool IsAnswerTo(ReadOnlySpan<byte> request, ReadOnlySpan<byte> data)
+    {
+        if (data.IsEmpty || data[0] != (byte)(request[0] + 0x40))
+        {
+            return false;
+        }
+
+        return request[0] switch
+        {
+            0x1A or 0x2C => data.Length >= 2 && data[1] == request[1],
+            0x22 => data.Length >= 3 && data[1] == request[1] && data[2] == request[2],
+            // 57 00 es «sin detalle»: no repite el código.
+            0x17 => data.Length >= 2 && (data[1] == 0 || (data.Length >= 4 && data[2] == request[1] && data[3] == request[2])),
+            _ => true,
+        };
+    }
+
     /// <summary>Máximo de parámetros por petición (T-302).</summary>
     public const int MaxLiveParameters = 24;
 
@@ -49,4 +70,7 @@ public static class KwpRequests
 
     /// <summary>Dirección de la electrónica del motor.</summary>
     public const byte EngineAddress = 0x12;
+
+    /// <summary>La JBE: por ella pasa la diagnosis hacia las demás.</summary>
+    public const byte GatewayAddress = 0x00;
 }
