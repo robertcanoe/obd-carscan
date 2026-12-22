@@ -1,12 +1,16 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
 /** Un diálogo modal del navegador: el foco queda dentro y Escape cancela. */
-export function ConfirmDialog({ title, children, confirm, disabled = false, onConfirm, onCancel }: {
+export function ConfirmDialog({ title, children, confirm, cancel = "Cancelar", disabled = false, busy = false, onConfirm, onCancel }: {
   title: string;
   children: ReactNode;
-  confirm: string;
+  /** Sin acción, el diálogo solo se puede cerrar. */
+  confirm?: string;
+  cancel?: string;
   disabled?: boolean;
-  onConfirm: () => void;
+  /** Mientras se envía no se puede cancelar. */
+  busy?: boolean;
+  onConfirm?: () => void;
   onCancel: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -24,7 +28,7 @@ export function ConfirmDialog({ title, children, confirm, disabled = false, onCo
       className="m-auto max-w-lg rounded-xl border border-line bg-surface p-5 text-ink backdrop:bg-black/60"
       onCancel={(e) => {
         e.preventDefault();
-        onCancel();
+        if (!busy) onCancel();
       }}
     >
       <h2 id="confirm-title" className="mb-3 text-lg font-bold">
@@ -32,12 +36,14 @@ export function ConfirmDialog({ title, children, confirm, disabled = false, onCo
       </h2>
       <div className="flex flex-col gap-2 text-sm">{children}</div>
       <div className="mt-4 flex justify-end gap-2">
-        <button type="button" className="button" onClick={onCancel}>
-          Cancelar
+        <button type="button" className="button" disabled={busy} onClick={onCancel}>
+          {cancel}
         </button>
-        <button type="button" className="button button-primary" disabled={disabled} onClick={onConfirm}>
-          {confirm}
-        </button>
+        {confirm && (
+          <button type="button" className="button button-primary" disabled={disabled || busy} onClick={onConfirm}>
+            {confirm}
+          </button>
+        )}
       </div>
     </dialog>
   );

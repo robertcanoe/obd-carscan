@@ -3,6 +3,7 @@ import { Notice, Tag } from "../components/Badges";
 import { FaultCard } from "../components/FaultCard";
 import { Icon } from "../components/Icon";
 import { ModuleTile } from "../components/ModuleTile";
+import { ClearFaults } from "../components/operations/ClearFaults";
 import { ScanControls } from "../components/ScanControls";
 import { moduleAppearance, presence } from "../components/status";
 import { hex, when } from "../lib/format";
@@ -149,6 +150,7 @@ export function Centralita({ address }: { address: string }) {
           Averías
         </h3>
         <Faults detail={data} />
+        <ClearFaults address={address} hasFaults={(data.faults?.length ?? 0) > 0} />
       </section>
       {data.info && data.info.length > 0 && (
         <details className="card">

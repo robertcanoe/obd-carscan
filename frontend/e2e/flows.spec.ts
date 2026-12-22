@@ -138,3 +138,41 @@ test("vehículo y mantenimiento: tarjetas de inicio, intervalos, filtro y libro"
 
   expect(problems).toEqual([]);
 });
+
+test("borrar averías: con el motor simulado parado, confirmar y ver qué ha vuelto", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  page.on("response", (r) => {
+    if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`);
+  });
+
+  await page.goto(process.env.OBDCS_URL!);
+  await expect(page.getByText(/Conectado ·/).first()).toBeVisible({ timeout: 30_000 });
+  const take = page.getByRole("button", { name: "Tomar el control" });
+  if (await take.isVisible()) await take.click();
+  await page.getByRole("button", { name: "Escanear" }).click();
+  await expect(page.getByText("Escaneo terminado.")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Parar el motor simulado" }).click();
+
+  await page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Centralitas" }).click();
+  await page.getByRole("link", { name: "DDE", exact: true }).click();
+  await page.getByRole("button", { name: "Borrar averías…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Borrar averías de DDE" });
+  await expect(dialog).toBeVisible({ timeout: 30_000 });
+  await expect(dialog).toContainText("estable 10 s");
+  await expect(dialog.getByRole("button", { name: "Borrar" })).toBeDisabled();
+  for (const box of await dialog.getByRole("checkbox").all()) await box.check();
+  await dialog.getByRole("textbox", { name: /Escribe DDE/ }).fill("DDE");
+  await dialog.getByRole("button", { name: "Borrar" }).click();
+
+  const result = page.getByRole("region", { name: "Resultado del borrado" });
+  await expect(result).toContainText("Borrado y comprobado", { timeout: 30_000 });
+  await expect(result).toContainText("ha vuelto");
+  await expect(result).toContainText("borrada");
+  await page.getByRole("button", { name: "Arrancar el motor simulado" }).click();
+
+  await page.getByRole("link", { name: "Actividad", exact: true }).click();
+  await expect(page.getByRole("cell", { name: "borrado de averías", exact: true })).toBeVisible();
+
+  expect(problems).toEqual([]);
+});

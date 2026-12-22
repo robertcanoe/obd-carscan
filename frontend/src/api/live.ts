@@ -23,7 +23,7 @@ export function connectLive(): void {
   socket = new WebSocket(url, ["obdcs.v1", `obdcs.key.${key}`]);
   socket.onmessage = (event) => handle(JSON.parse(event.data as string) as ServerMessage);
   socket.onclose = () => {
-    update({ online: false, controller: false, clientId: null, scan: null });
+    update({ online: false, controller: false, clientId: null, scan: null, operation: null });
     timer = window.setTimeout(reconnect, retry);
     retry = Math.min(retry * 2, 10_000);
   };
@@ -109,6 +109,12 @@ export function handle(message: ServerMessage): void {
       update((s) => ({ recording: current, version: current ? s.version : s.version + 1 }));
       return;
     }
+    case "operation.progress":
+      update({ operation: message.data });
+      return;
+    case "operation.done":
+      update((s) => ({ operation: null, version: s.version + 1 }));
+      return;
     case "scan.progress":
       update({ scan: message.data });
       return;

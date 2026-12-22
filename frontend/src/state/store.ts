@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { AppState, RecordingStatus, ScanProgress, TelemetrySample } from "../api/types";
+import type { AppState, OperationProgress, RecordingStatus, ScanProgress, TelemetrySample } from "../api/types";
 
 export interface Toast {
   id: number;
@@ -28,6 +28,8 @@ export interface Store {
   controller: boolean;
   app: AppState | null;
   scan: ScanProgress | null;
+  /** Paso de la operación de escritura en curso. */
+  operation: OperationProgress | null;
   sample: TelemetrySample | null;
   /** La grabación en marcha, según el servicio. */
   recording: RecordingStatus | null;
@@ -50,6 +52,7 @@ const initial: Store = {
   controller: false,
   app: null,
   scan: null,
+  operation: null,
   sample: null,
   recording: null,
   version: 0,
