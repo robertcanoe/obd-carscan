@@ -16,6 +16,10 @@ Diagnóstico para un **BMW 320d E90 LCI (2009), motor N47**, desde un portátil 
 - **En vivo:** los parámetros de la DDE de tu variante (más de mil), con su antigüedad, paneles de
   motor, turbo y filtro de partículas, gráficas, grabación con marcas y exportación a CSV, límites de
   aviso puestos por ti y un modo de conducción que solo muestra y graba.
+- **Mantenimiento:** los intervalos de servicio que guardan DDE, DSC, cuadro y climatizador; el filtro de
+  partículas (hollín, regeneraciones y distancias; todavía no puede decir si hay una en curso); un libro
+  con recordatorios por kilómetros o fecha, que se exporta e importa, y la ficha del vehículo con el
+  bastidor oculto.
 - Registra cada operación y telegrama.
 - **Solo lee.** No escribe nada en el coche.
 

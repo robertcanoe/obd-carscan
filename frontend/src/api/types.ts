@@ -29,6 +29,16 @@ export type RecordingStatus = Schema<"RecordingStatus">;
 export type RecordingSummary = Schema<"RecordingSummary">;
 export type RecordingDetail = Schema<"RecordingDetail">;
 export type RecordingData = Schema<"RecordingData">;
+export type VehicleCard = Schema<"VehicleCard">;
+export type ServiceView = Schema<"ServiceView">;
+export type ServiceItem = Schema<"ServiceItem">;
+export type FilterView = Schema<"FilterView">;
+export type MaintenanceView = Schema<"MaintenanceView">;
+export type MaintenanceEntry = Schema<"MaintenanceEntry">;
+export type EntryInput = Schema<"EntryInput">;
+export type ReminderView = Schema<"ReminderView">;
+export type ReminderState = Schema<"ReminderState">;
+export type ImportResult = Schema<"ImportResult">;
 
 /** Muestra de telemetría que llega por el WebSocket. */
 export interface TelemetrySample {

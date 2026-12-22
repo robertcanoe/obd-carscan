@@ -28,3 +28,9 @@ alemán, la traducción deja de aplicarse en lugar de describir otra cosa.
 
 Redacción propia a partir de conocimientos generales de motores diésel. No se han contrastado con
 documentación de BMW ni las ha revisado una persona; cada ficha lo indica en pantalla.
+
+## Nombres de los intervalos de servicio (`data/service`)
+
+Nombres en español, propios, para los tipos de intervalo que declara cada variante (aceite, frenos,
+filtro de partículas…). Las cifras (lo que queda, el porcentaje, los reinicios) salen de las centralitas
+del coche; la aplicación no las calcula ni las cambia.

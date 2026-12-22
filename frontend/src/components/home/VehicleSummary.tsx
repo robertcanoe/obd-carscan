@@ -1,0 +1,59 @@
+import { useState } from "react";
+import { act, get } from "../../api/client";
+import type { VehicleCard } from "../../api/types";
+import { date, km, when } from "../../lib/format";
+import { href } from "../../lib/router";
+import { useResource } from "../../state/useResource";
+import { Notice } from "../Badges";
+
+/** La ficha del vehículo (F-40): el bastidor no se pide hasta que se quiere ver. */
+export function VehicleSummary() {
+  const { data, error } = useResource<VehicleCard>("/api/vehicle");
+  const [vin, setVin] = useState<string | null>(null);
+
+  return (
+    <section className="card flex flex-col gap-2" aria-labelledby="vehiculo">
+      <h2 id="vehiculo" className="label">
+        Vehículo
+      </h2>
+      {error && <Notice tone="text-high">{error}</Notice>}
+      {data && (
+        <>
+          {data.vinMasked ? (
+            <p className="flex flex-wrap items-center gap-2 text-sm">
+              Bastidor <span className="font-mono">{vin ?? data.vinMasked}</span>
+              <button
+                type="button"
+                className="button px-2 py-0.5 text-xs"
+                onClick={() =>
+                  vin ? setVin(null) : void act(async () => setVin((await get<{ vin: string }>("/api/vehicle/vin")).vin))
+                }
+              >
+                {vin ? "Ocultar" : "Mostrar"}
+              </button>
+            </p>
+          ) : (
+            <p className="text-sm text-muted">Bastidor sin leer.</p>
+          )}
+          <p className="text-lg font-semibold">{data.odometerKm === null ? "Kilometraje sin leer" : km(data.odometerKm)}</p>
+          {data.engineSgbd && (
+            <p className="text-sm text-muted">
+              DDE {data.engineSgbd}
+              {data.enginePartNumber && ` · pieza ${data.enginePartNumber}`}
+              {data.engineProductionDate && ` · fabricada el ${date(data.engineProductionDate)}`}
+            </p>
+          )}
+          <p className="text-xs text-muted">
+            {data.odometerAt ? `Kilometraje leído ${when(data.odometerAt)}. ` : ""}
+            El equipamiento de fábrica necesita ficheros de BMW.
+          </p>
+          <p className="text-sm">
+            <a className="underline" href={href("centralitas")}>
+              Centralitas
+            </a>
+          </p>
+        </>
+      )}
+    </section>
+  );
+}

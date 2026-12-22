@@ -14,6 +14,7 @@ import { EnVivo } from "./pages/EnVivo";
 import { Grabacion } from "./pages/Grabacion";
 import { Grabaciones } from "./pages/Grabaciones";
 import { Inicio } from "./pages/Inicio";
+import { Mantenimiento } from "./pages/Mantenimiento";
 import { useNow } from "./lib/useNow";
 import { useStore } from "./state/store";
 import { useTheme } from "./state/theme";
@@ -23,6 +24,7 @@ const PAGES = [
   ["averias", "Averías"],
   ["centralitas", "Centralitas"],
   ["vivo", "En vivo"],
+  ["mantenimiento", "Mantenimiento"],
   ["actividad", "Actividad"],
   ["conexion", "Conexión"],
   ["ajustes", "Ajustes"],
@@ -57,6 +59,8 @@ function Page({ route, theme, onTheme }: { route: string[] } & Parameters<typeof
       if (route[1] === "grabaciones") return <Grabaciones />;
       if (route[1] === "grabacion" && route[2]) return <Grabacion key={route[2]} id={route[2]} />;
       return <EnVivo view={route[1] === "ver" && route[2] ? route[2].split(",") : null} />;
+    case "mantenimiento":
+      return <Mantenimiento />;
     case "actividad":
       return <Actividad />;
     case "conexion":

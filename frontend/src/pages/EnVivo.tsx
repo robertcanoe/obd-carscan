@@ -124,7 +124,7 @@ export function EnVivo({ view }: { view: string[] | null }) {
         <>
           {view ? (
             <p className="text-sm">
-              Comprobación de una avería.{" "}
+              Vista de comprobación.{" "}
               <a className="underline" href={href("vivo")}>
                 Volver a los paneles
               </a>

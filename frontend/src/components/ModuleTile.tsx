@@ -38,7 +38,9 @@ export function ModuleTile({ module, detailed = false }: { module: ModuleSummary
         <Icon name={look.icon} className="mt-0.5 size-4" />
         {look.label}
       </span>
-      {module.state === "no_faults" && <span className="text-xs text-muted">Leído {when(module.readAt)}</span>}
+      {(module.state === "no_faults" || module.state === "faults") && (
+        <span className="text-xs text-muted">Leído {when(module.readAt)}</span>
+      )}
       {(module.state === "no_response" || module.state === "unreadable") && (
         <Retry address={module.address} name={module.shortName} />
       )}

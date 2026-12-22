@@ -1,4 +1,7 @@
 import type { Inventory, ModuleSummary } from "../api/types";
+import { FilterSummary } from "../components/home/FilterSummary";
+import { NextServices } from "../components/home/NextServices";
+import { VehicleSummary } from "../components/home/VehicleSummary";
 import { ModuleTile } from "../components/ModuleTile";
 import { ScanControls } from "../components/ScanControls";
 import { Notice } from "../components/Badges";
@@ -41,6 +44,12 @@ export function Inicio() {
             Estado general
           </h2>
           <Totals modules={data.modules} />
+          <p className="mt-2 text-sm">
+            <a className="underline" href={href("averias")}>
+              Ver las averías
+            </a>
+            {scan && <span className="text-muted"> · según el escaneo de {when(scan.startedAt)}</span>}
+          </p>
         </section>
         <section className="card flex flex-col gap-2" aria-labelledby="escaneo">
           <h2 id="escaneo" className="label">
@@ -68,6 +77,11 @@ export function Inicio() {
           )}
           <ScanControls />
         </section>
+      </div>
+      <div className="grid gap-4 md:grid-cols-3">
+        <VehicleSummary />
+        <NextServices />
+        <FilterSummary />
       </div>
       <section aria-labelledby="modulos">
         <h2 id="modulos" className="label mb-2">

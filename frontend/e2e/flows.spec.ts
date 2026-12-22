@@ -82,3 +82,59 @@ test("en vivo: cifras y gráficas, grabar, marcar, reproducir y modo de conducci
 
   expect(problems).toEqual([]);
 });
+
+test("vehículo y mantenimiento: tarjetas de inicio, intervalos, filtro y libro", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  page.on("response", (r) => {
+    if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`);
+  });
+
+  await page.goto(process.env.OBDCS_URL!);
+  await expect(page.getByText(/Conectado ·/).first()).toBeVisible({ timeout: 30_000 });
+  const take = page.getByRole("button", { name: "Tomar el control" });
+  if (await take.isVisible()) await take.click();
+  await page.getByRole("button", { name: "Escanear" }).click();
+  await expect(page.getByText("Escaneo terminado.")).toBeVisible({ timeout: 60_000 });
+
+  const vehicle = page.getByRole("region", { name: "Vehículo" });
+  await expect(vehicle).toContainText("187.654 km");
+  await expect(vehicle).not.toContainText("VINDEPRUEBA");
+  await vehicle.getByRole("button", { name: "Mostrar" }).click();
+  await expect(vehicle).toContainText("VINDEPRUEBA000001");
+  await expect(page.getByRole("region", { name: "Próximos servicios" })).toContainText(/Quedan/);
+  await expect(page.getByRole("region", { name: "Filtro de partículas" })).toContainText("sin validar");
+
+  await page.getByRole("link", { name: "Mantenimiento", exact: true }).first().click();
+  const intervals = page.getByRole("region", { name: "Intervalos de servicio" });
+  await expect(intervals).toContainText("Aceite de motor");
+  await expect(intervals).toContainText("Quedan 12.000 km");
+  await expect(page.getByRole("region", { name: "Filtro de partículas" })).toContainText("171 km");
+
+  const entry = page.getByRole("form", { name: "Nueva entrada" });
+  await entry.getByLabel("Qué se hizo").fill("Cambio de aceite de prueba");
+  await entry.getByLabel("Kilómetros").fill("187600");
+  await entry.getByRole("button", { name: "Añadir" }).click();
+  await expect(page.getByRole("region", { name: "Libro de mantenimiento" })).toContainText("Cambio de aceite de prueba");
+
+  const reminder = page.getByRole("form", { name: "Nuevo recordatorio" });
+  await reminder.getByLabel("Qué recordar").fill("Filtro de gasóleo de prueba");
+  await reminder.getByLabel("A los km").fill("188000");
+  await reminder.getByRole("button", { name: "Añadir" }).click();
+  await expect(page.getByRole("region", { name: "Recordatorios" })).toContainText("faltan 346 km");
+
+  const [copy] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Exportar copia" }).click(),
+  ]);
+  const exported = JSON.parse(readFileSync(await copy.path(), "utf8"));
+  expect(exported.entries[0].title).toBe("Cambio de aceite de prueba");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "libro.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(exported)),
+  });
+  await expect(page.getByText("Importadas 0 entradas y 0 recordatorios; 2 ya estaban.")).toBeVisible();
+
+  expect(problems).toEqual([]);
+});

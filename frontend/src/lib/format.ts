@@ -39,6 +39,19 @@ export function day(value: string, now = new Date()): string {
   return sameDay(date, now) ? "hoy" : DAY.format(date);
 }
 
+const FULL_DAY = new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" });
+
+/** Una fecha sin hora (<c>2026-11-03</c>), en hora local: «03/11/2026». */
+export function date(value: string): string {
+  return FULL_DAY.format(new Date(`${value}T00:00:00`));
+}
+
+/** La fecha de hoy como la esperan los campos de fecha y el servicio. */
+export function today(now = new Date()): string {
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
 export function age(value: string | null | undefined, now: number): number | null {
   return value ? Math.max(0, Math.round((now - new Date(value).getTime()) / 1000)) : null;
 }

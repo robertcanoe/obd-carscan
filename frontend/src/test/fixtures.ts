@@ -1,5 +1,6 @@
 import type {
-  AppState, Catalog, CatalogEntry, Inventory, ModuleSummary, PanelSet, Session, TelemetrySample,
+  AppState, Catalog, CatalogEntry, FilterView, Inventory, MaintenanceView, ModuleSummary, PanelSet, ServiceView,
+  Session, TelemetrySample, VehicleCard,
 } from "../api/types";
 
 /** Datos inventados para las pruebas de la interfaz. */
@@ -108,3 +109,56 @@ export const panels: PanelSet = { custom: false, panels: [{ name: "Motor", param
 export function sample(values: Record<string, number>, rate: number | null = 8.3): TelemetrySample {
   return { at: new Date().toISOString(), values, rate, problem: null };
 }
+
+export const vehicle: VehicleCard = {
+  vinMasked: "··········1234", odometerKm: 187_654, odometerAt: "2026-12-20T18:00:00Z", engineSgbd: "d71n47c0",
+  enginePartNumber: "9999003", engineProductionDate: "2009-03-12", lastScanAt: "2026-12-20T18:00:00Z", modules: 15,
+};
+
+export const service: ServiceView = {
+  items: [
+    {
+      address: 0x60, module: "KOMBI", kind: 3, label: "Líquido de frenos", short: "Brfl", unit: "time", remaining: -12,
+      percentAvailable: 0, resetCount: 3, totalThousandKm: 0, dueMonth: 12, dueYear: 2026, readAt: "2026-12-20T18:00:00Z",
+    },
+    {
+      address: 0x12, module: "DDE", kind: 1, label: "Aceite de motor", short: "Oel", unit: "distance", remaining: 12_000,
+      percentAvailable: 40, resetCount: 5, totalThousandKm: 30, dueMonth: null, dueYear: null, readAt: "2026-12-20T18:00:00Z",
+    },
+  ],
+  sources: [
+    { address: 0x12, module: "DDE", readAt: "2026-12-20T18:00:00Z", problem: null },
+    { address: 0x29, module: "DSC", readAt: null, problem: "No contestó al escanear." },
+  ],
+};
+
+const filterValue = (name: string, label: string, value: number, unit: string, digits = 0) =>
+  ({ name, label, value, unit, digits, validated: false });
+
+export const filter: FilterView = {
+  readAt: "2026-12-20T18:00:00Z", sgbd: "d71n47c0", problem: null,
+  values: [
+    filterValue("IMRUP", "Hollín en el filtro (medido)", 12.5, "g", 1),
+    filterValue("IDSLRE", "Distancia desde la última regeneración", 170.7, "km"),
+  ],
+  lastRegenerationsKm: [187_483, 187_110],
+  request: 0, block: 1, statusRegister: "0x00000000",
+};
+
+export const book: MaintenanceView = {
+  entries: [
+    { id: 4, date: "2026-11-02", km: 180_000, title: "Cambio de aceite", parts: "Filtro y aceite", cost: 89.5, notes: null, serviceKind: null },
+  ],
+  reminders: [
+    {
+      reminder: { id: 1, title: "Filtro de gasóleo", dueKm: 187_000, dueDate: null, intervalKm: 60_000, intervalMonths: null, doneAt: null },
+      state: "overdue", kmLeft: -654, daysLeft: null,
+    },
+    {
+      reminder: { id: 2, title: "ITV", dueKm: null, dueDate: "2027-01-01", intervalKm: null, intervalMonths: 12, doneAt: null },
+      state: "soon", kmLeft: null, daysLeft: 10,
+    },
+  ],
+  odometerKm: 187_654,
+  odometerAt: "2026-12-20T18:00:00Z",
+};
