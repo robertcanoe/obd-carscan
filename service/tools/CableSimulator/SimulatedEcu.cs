@@ -40,8 +40,10 @@ public sealed class SimulatedEcu(byte address, byte[]? identification)
 
     public string? Vin { get; set; }
 
-    /// <summary>Variante usada para sintetizar detalles y datos en vivo.</summary>
-    public VariantData? Variant { get; set; }
+    /// <summary>Variante con la que sintetizar detalles y datos en vivo (el perfil puede llegar después).</summary>
+    public Func<VariantData?>? VariantSource { get; set; }
+
+    public VariantData? Variant => VariantSource?.Invoke();
 
     /// <summary>Valores en bruto fijos por identificador (tienen prioridad).</summary>
     public Dictionary<ushort, byte[]> LiveRaw { get; } = [];

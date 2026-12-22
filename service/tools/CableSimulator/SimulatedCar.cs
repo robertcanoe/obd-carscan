@@ -29,7 +29,7 @@ public sealed class SimulatedCar
         SimulatedEcu Module(byte address, string sgbd, ushort index, string family, int part, byte supplier = 0x05) =>
             new(address, Identification(part, index, family, new DateOnly(2009, 3, 12), supplier))
             {
-                Variant = variants?.Invoke(sgbd),
+                VariantSource = () => variants?.Invoke(sgbd),
             };
 
         var jbe = Module(0x00, "jbbf87", 0x08C0, "JB", 9_999_001);
