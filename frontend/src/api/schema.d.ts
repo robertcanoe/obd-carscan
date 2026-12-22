@@ -925,6 +925,223 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VehicleCard"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle/vin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VinResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/service": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ServiceView"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/filter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FilterView"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MaintenanceView"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/maintenance/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MaintenanceExport"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/audit": {
         parameters: {
             query?: never;
@@ -1390,6 +1607,367 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/maintenance/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EntryInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MaintenanceEntry"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/maintenance/entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EntryInput"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/maintenance/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReminderInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Reminder"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/maintenance/reminders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReminderInput"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/maintenance/reminders/{id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReminderDoneRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/maintenance/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MaintenanceExport"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ImportResult"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1453,6 +2031,19 @@ export interface components {
             toAt: string;
             modules: components["schemas"]["ModuleDiffView"][];
         };
+        EntryInput: {
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            km: null | number;
+            title: string;
+            parts: null | string;
+            /** Format: double */
+            cost: null | number;
+            notes: null | string;
+            /** Format: int32 */
+            serviceKind: null | number;
+        };
         EnvironmentReading: {
             name: string;
             original: string;
@@ -1465,6 +2056,19 @@ export interface components {
         };
         ErrorResponse: {
             error: string;
+        };
+        ExportedReminder: {
+            title: string;
+            /** Format: int32 */
+            dueKm: null | number;
+            /** Format: date */
+            dueDate: null | string;
+            /** Format: int32 */
+            intervalKm: null | number;
+            /** Format: int32 */
+            intervalMonths: null | number;
+            /** Format: date */
+            doneAt: null | string;
         };
         ExportedTelegram: {
             /** Format: date-time */
@@ -1527,6 +2131,29 @@ export interface components {
             rawDetail: null | string;
             history: null | components["schemas"]["FaultHistoryView"][];
         };
+        FilterValue: {
+            name: string;
+            label: string;
+            /** Format: double */
+            value: number;
+            unit: null | string;
+            /** Format: int32 */
+            digits: number;
+            validated: boolean;
+        };
+        FilterView: {
+            /** Format: date-time */
+            readAt: null | string;
+            sgbd: null | string;
+            problem: null | string;
+            values: components["schemas"]["FilterValue"][];
+            lastRegenerationsKm: number[];
+            /** Format: int32 */
+            request: null | number;
+            /** Format: int32 */
+            block: null | number;
+            statusRegister: null | string;
+        };
         Identification: {
             partNumber: null | string;
             /** Format: uint8 */
@@ -1542,6 +2169,14 @@ export interface components {
             supplier: number;
             softwareVersions: string[];
         };
+        ImportResult: {
+            /** Format: int32 */
+            entries: number;
+            /** Format: int32 */
+            reminders: number;
+            /** Format: int32 */
+            skipped: number;
+        };
         InfoEntryView: {
             /** Format: int32 */
             code: number;
@@ -1549,6 +2184,8 @@ export interface components {
             status: components["schemas"]["FaultStatusView"];
             original: null | string;
         };
+        /** @enum {unknown} */
+        IntervalUnit: "unknown" | "distance" | "time";
         InventoryView: {
             lastScan: null | components["schemas"]["ScanSummary"];
             modules: components["schemas"]["ModuleSummary"][];
@@ -1567,6 +2204,37 @@ export interface components {
             /** Format: date */
             date: string;
             reviewer: string;
+        };
+        MaintenanceEntry: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            km: null | number;
+            title: string;
+            parts: null | string;
+            /** Format: double */
+            cost: null | number;
+            notes: null | string;
+            /** Format: int32 */
+            serviceKind: null | number;
+        };
+        MaintenanceExport: {
+            /** Format: int32 */
+            version: number;
+            /** Format: date-time */
+            exportedAt: string;
+            entries: components["schemas"]["EntryInput"][];
+            reminders: components["schemas"]["ExportedReminder"][];
+        };
+        MaintenanceView: {
+            entries: components["schemas"]["MaintenanceEntry"][];
+            reminders: components["schemas"]["ReminderView"][];
+            /** Format: int32 */
+            odometerKm: null | number;
+            /** Format: date-time */
+            odometerAt: null | string;
         };
         MarkerRequest: {
             label: null | string;
@@ -1749,6 +2417,49 @@ export interface components {
             /** Format: int32 */
             markers: number;
         };
+        Reminder: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            /** Format: int32 */
+            dueKm: null | number;
+            /** Format: date */
+            dueDate: null | string;
+            /** Format: int32 */
+            intervalKm: null | number;
+            /** Format: int32 */
+            intervalMonths: null | number;
+            /** Format: date */
+            doneAt: null | string;
+        };
+        ReminderDoneRequest: {
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            km: null | number;
+            addEntry: boolean;
+        };
+        ReminderInput: {
+            title: string;
+            /** Format: int32 */
+            dueKm: null | number;
+            /** Format: date */
+            dueDate: null | string;
+            /** Format: int32 */
+            intervalKm: null | number;
+            /** Format: int32 */
+            intervalMonths: null | number;
+        };
+        /** @enum {unknown} */
+        ReminderState: "ok" | "soon" | "overdue" | "unknown" | "done";
+        ReminderView: {
+            reminder: components["schemas"]["Reminder"];
+            state: components["schemas"]["ReminderState"];
+            /** Format: int32 */
+            kmLeft: null | number;
+            /** Format: int32 */
+            daysLeft: null | number;
+        };
         /** @enum {unknown} */
         ResultStatus: "ok" | "rejected" | "no_response" | "comm_error" | "not_installed";
         ScanRequest: {
@@ -1786,6 +2497,42 @@ export interface components {
             odometerKm: null | number;
             scope: null | number[];
             modules: components["schemas"]["ModuleView"][];
+        };
+        ServiceItem: {
+            /** Format: uint8 */
+            address: number;
+            module: string;
+            /** Format: uint8 */
+            kind: number;
+            label: string;
+            short: null | string;
+            unit: components["schemas"]["IntervalUnit"];
+            /** Format: int32 */
+            remaining: number;
+            /** Format: int32 */
+            percentAvailable: number;
+            /** Format: int32 */
+            resetCount: number;
+            /** Format: int32 */
+            totalThousandKm: number;
+            /** Format: int32 */
+            dueMonth: null | number;
+            /** Format: int32 */
+            dueYear: null | number;
+            /** Format: date-time */
+            readAt: string;
+        };
+        ServiceSource: {
+            /** Format: uint8 */
+            address: number;
+            module: string;
+            /** Format: date-time */
+            readAt: null | string;
+            problem: null | string;
+        };
+        ServiceView: {
+            items: components["schemas"]["ServiceItem"][];
+            sources: components["schemas"]["ServiceSource"][];
         };
         SessionSnapshot: {
             state: components["schemas"]["ConnectionState"];
@@ -1846,6 +2593,24 @@ export interface components {
         };
         ValidationRequest: {
             validated: boolean;
+        };
+        VehicleCard: {
+            vinMasked: null | string;
+            /** Format: int32 */
+            odometerKm: null | number;
+            /** Format: date-time */
+            odometerAt: null | string;
+            engineSgbd: null | string;
+            enginePartNumber: null | string;
+            /** Format: date */
+            engineProductionDate: null | string;
+            /** Format: date-time */
+            lastScanAt: null | string;
+            /** Format: int32 */
+            modules: number;
+        };
+        VinResponse: {
+            vin: string;
         };
     };
     responses: never;

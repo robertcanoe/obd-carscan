@@ -57,6 +57,10 @@ public sealed class CatalogService(DiagnosisSession session, SettingsStore setti
         return new(true, null, engine.Sgbd, entries);
     }
 
+    /// <summary>Los parámetros contrastados en el coche con una variante, con su fecha.</summary>
+    public IReadOnlyDictionary<string, DateTimeOffset> Validated(string sgbd) =>
+        Validations().GetValueOrDefault(sgbd) ?? [];
+
     /// <summary>Apunta o retira que un parámetro se ha contrastado en el coche con esta variante.</summary>
     /// <returns>False si el parámetro no existe.</returns>
     public bool Validate(string name, bool validated)

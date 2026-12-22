@@ -160,6 +160,7 @@ public static class ApiEndpoints
         });
 
         app.MapLiveApi(api, control);
+        VehicleEndpoints.MapVehicleApi(api, control);
 
         api.MapGet("/audit", (LogStore log, int? limit) =>
             TypedResults.Ok(log.RecentAudit(Math.Clamp(limit ?? 200, 1, 1000))));

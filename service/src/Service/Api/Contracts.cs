@@ -70,3 +70,8 @@ public sealed record ScanView(
 
 /// <param name="Modules">Direcciones en hexadecimal de los módulos a reintentar; sin ellas, escaneo completo.</param>
 public sealed record ScanRequest(IReadOnlyList<string>? Modules);
+
+public sealed record VinResponse(string Vin);
+
+/// <param name="AddEntry">Anotarlo también en el libro.</param>
+public sealed record ReminderDoneRequest(DateOnly Date, int? Km, bool AddEntry);

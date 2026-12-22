@@ -6,6 +6,7 @@ using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Service.Api;
 using ObdCarScan.Service.Faults;
 using ObdCarScan.Service.Live;
+using ObdCarScan.Service.Maintenance;
 using ObdCarScan.Service.Ports;
 using ObdCarScan.Service.Profiles;
 using ObdCarScan.Service.Realtime;
@@ -15,6 +16,7 @@ using ObdCarScan.Service.Session;
 using ObdCarScan.Service.Settings;
 using ObdCarScan.Service.Storage;
 using ObdCarScan.Service.Telemetry;
+using ObdCarScan.Service.Vehicle;
 using ObdCarScan.Service.Worker;
 
 namespace ObdCarScan.Service;
@@ -56,6 +58,8 @@ public static class ServiceHost
         services.AddSingleton<ScanService>();
         services.AddSingleton<TelemetryService>();
         services.AddSingleton<CatalogService>();
+        services.AddSingleton<VehicleViews>();
+        services.AddSingleton<MaintenanceStore>();
         services.AddSingleton<PanelStore>();
         services.AddSingleton<ThresholdStore>();
         services.AddSingleton<RecordingStore>();
