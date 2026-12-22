@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Data.Sqlite;
 using ObdCarScan.Diagnostics.Bus;
 using ObdCarScan.Diagnostics.Policy;
 
@@ -10,11 +11,16 @@ public sealed record TelegramRecord(
     long Id, DateTimeOffset At, string? JobId, string? JobKind, int Address, string Addressing, string Request,
     string? Response, string Status, int? Nrc, double DurationMs, string? Error);
 
-/// <summary>Telegramas, auditoría y operaciones (T-108). Solo se insertan.</summary>
-public sealed class LogStore(Database database, TimeProvider time)
+/// <summary>Telegramas y auditoría (T-108). Solo se insertan.</summary>
+/// <remarks>
+/// Que no se pueda anotar algo (disco lleno, base bloqueada) no interrumpe lo que se está haciendo: cortar una escritura a
+/// medias, o perder su resultado, sería peor. Se dice en la consola. Lo que sí impide escribir en el coche es no poder
+/// anotar antes que se va a hacer, y de eso se encarga <see cref="Operations.OperationLog"/>.
+/// </remarks>
+public sealed partial class LogStore(Database database, TimeProvider time, ILogger<LogStore> logger)
 {
     public void Telegram(Exchange exchange, Addressing addressing, string? jobId, string? jobKind) =>
-        database.Write(c => c.Execute(
+        Write(c => c.Execute(
             """
             INSERT INTO telegram(at, job_id, job_kind, address, addressing, request_hex, response_hex, status, nrc,
                 duration_ms, error)
@@ -28,9 +34,24 @@ public sealed class LogStore(Database database, TimeProvider time)
             ("$duration", exchange.Duration.TotalMilliseconds), ("$error", exchange.Error)));
 
     public void Audit(string kind, object detail) =>
-        database.Write(c => c.Execute(
+        Write(c => c.Execute(
             "INSERT INTO audit(at, kind, detail) VALUES ($at, $kind, $detail)",
             ("$at", time.GetUtcNow().Stamp()), ("$kind", kind), ("$detail", JsonSerializer.Serialize(detail, JsonOptions))));
+
+    private void Write(Action<SqliteConnection> change)
+    {
+        try
+        {
+            database.Write(change);
+        }
+        catch (SqliteException e)
+        {
+            LogNotWritten(logger, e.Message);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "No se ha podido anotar en el registro: {Reason}")]
+    private static partial void LogNotWritten(ILogger logger, string reason);
 
     public IReadOnlyList<AuditEntry> RecentAudit(int limit) => database.Read(c => c.Query(
         "SELECT id, at, kind, detail FROM audit ORDER BY id DESC LIMIT $limit",

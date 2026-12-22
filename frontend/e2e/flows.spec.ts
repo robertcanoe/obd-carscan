@@ -153,6 +153,7 @@ test("borrar averías: con el motor simulado parado, confirmar y ver qué ha vue
   await page.getByRole("button", { name: "Escanear" }).click();
   await expect(page.getByText("Escaneo terminado.")).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Parar el motor simulado" }).click();
+  await page.getByRole("button", { name: "Conectar el cargador simulado" }).click();
 
   await page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Centralitas" }).click();
   await page.getByRole("link", { name: "DDE", exact: true }).click();
@@ -169,6 +170,7 @@ test("borrar averías: con el motor simulado parado, confirmar y ver qué ha vue
   await expect(result).toContainText("Borrado y comprobado", { timeout: 30_000 });
   await expect(result).toContainText("ha vuelto");
   await expect(result).toContainText("borrada");
+  await page.getByRole("button", { name: "Quitar el cargador simulado" }).click();
   await page.getByRole("button", { name: "Arrancar el motor simulado" }).click();
 
   await page.getByRole("link", { name: "Actividad", exact: true }).click();
@@ -200,7 +202,7 @@ test("copia de seguridad: descargarla, desconectar y restaurarla", async ({ page
   await card.locator('input[type="file"]').setInputFiles(await copy.path());
   await page.getByRole("dialog").getByRole("button", { name: "Restaurar" }).click();
   await expect(card.getByRole("status")).toContainText(/Restaurado: \d+ escaneos/, { timeout: 30_000 });
-  await page.getByRole("button", { name: "Conectar" }).click();
+  await page.getByRole("button", { name: "Conectar", exact: true }).click();
   await expect(page.getByText(/Conectado ·/).first()).toBeVisible({ timeout: 30_000 });
 
   expect(problems).toEqual([]);

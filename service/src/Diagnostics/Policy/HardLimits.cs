@@ -21,8 +21,18 @@ public enum Addressing
 /// </summary>
 public static class HardLimits
 {
-    /// <summary>Direcciones en las que nunca se escribe: airbag, DSC, EPS y CAS (sección 7.5).</summary>
-    public static IReadOnlySet<byte> NeverWritten { get; } = new HashSet<byte> { 0x01, 0x29, 0x30, 0x40 };
+    /// <summary>
+    /// Las únicas direcciones en las que se puede llegar a escribir: motor, bomba de combustible, cambio, teléfono, techo,
+    /// radio y climatización. Las demás son de seguridad, hacen de pasarela, son delicadas o no se ha comprobado cómo se
+    /// borran; el motivo de cada una está en <see cref="Modules.E90Modules"/>.
+    /// </summary>
+    public static IReadOnlySet<byte> Writable { get; } = new HashSet<byte> { 0x12, 0x17, 0x18, 0x55, 0x56, 0x63, 0x78 };
+
+    /// <summary>
+    /// De ellas, las de confort: si algo saliera mal, el coche seguiría circulando igual. El primer borrado en un coche se
+    /// hace en una de estas.
+    /// </summary>
+    public static IReadOnlySet<byte> Comfort { get; } = new HashSet<byte> { 0x55, 0x56, 0x63, 0x78 };
 
     /// <summary>La clase de las únicas peticiones que la fuente de base de datos sabe construir, o null.</summary>
     public static OperationClass? Shape(ReadOnlySpan<byte> request) => request switch

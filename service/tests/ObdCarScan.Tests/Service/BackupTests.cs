@@ -95,7 +95,7 @@ public sealed class BackupTests
             await old.Service.Scan(old.Window);
             await old.Note("Aceite");
             await old.Ok(HttpMethod.Put, "/api/milestones/hito2",
-                new { intervalsMatch = true, lampTestMatch = true, scanMatches = true, engineCodesMatch = true });
+                new { intervalsMatch = true, lampTestMatch = false, scanMatches = true, engineCodesMatch = false });
             await old.Disconnect();
             scans = await old.Scans();
             copy = await old.Export();
@@ -118,7 +118,9 @@ public sealed class BackupTests
         Assert.Contains("4CE0", faults.GetRawText());
         // Las declaraciones sobre el coche no viajan en la copia; las de esta instalación se conservan.
         var milestones = await next.Service.Get("/api/milestones");
-        Assert.Equal(JsonValueKind.Null, milestones.GetProperty("hito2").ValueKind);
+        Assert.Equal(JsonValueKind.Null, milestones.GetProperty("hito2At").ValueKind);
+        Assert.All(milestones.GetProperty("checks").EnumerateArray(),
+            c => Assert.Equal(JsonValueKind.Null, c.GetProperty("declared").ValueKind));
         Assert.True(milestones.GetProperty("charger").GetBoolean());
         // Lo que había antes queda guardado.
         var previous = summary.GetProperty("previousCopy").GetString()!;

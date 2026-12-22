@@ -331,9 +331,26 @@ public sealed class LiveTests
         await using var service = await RunningService.Start();
         await using var window = await service.OpenWindow();
         await service.Connect(window);
+        Task<HttpResponseMessage> Validate() =>
+            service.Send(HttpMethod.Put, "/api/parameters/INMOT/validation", window, new { validated = true });
 
-        (await service.Send(HttpMethod.Put, "/api/parameters/INMOT/validation", window, new { validated = true }))
-            .EnsureSuccessStatusCode();
+        // Se apunta a un coche, y del régimen hay que haber visto algo más que un cero.
+        var anonymous = await Validate();
+        Assert.Equal(HttpStatusCode.Conflict, anonymous.StatusCode);
+        Assert.Contains("bastidor", await anonymous.Content.ReadAsStringAsync());
+        service.Cable.Car.EngineRunning = false;
+        await service.Scan(window);
+        await Subscribe(service, window, "INMOT");
+        await Sample(window, "INMOT");
+        var stopped = await Validate();
+        Assert.Equal(HttpStatusCode.Conflict, stopped.StatusCode);
+        Assert.Contains("motor en marcha", await stopped.Content.ReadAsStringAsync());
+
+        service.Cable.Car.EngineRunning = true;
+        window.Forget();
+        await window.WaitFor("telemetry", t => t.GetProperty("values").TryGetProperty("INMOT", out var rpm) && rpm.GetDouble() > 500,
+            TimeSpan.FromSeconds(10));
+        (await Validate()).EnsureSuccessStatusCode();
         var catalog = await service.Get("/api/parameters");
         var rpm = catalog.GetProperty("parameters").EnumerateArray().Single(p => p.GetProperty("name").GetString() == "INMOT");
         Assert.Equal(JsonValueKind.String, rpm.GetProperty("validatedAt").ValueKind);

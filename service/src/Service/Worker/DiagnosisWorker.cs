@@ -122,7 +122,7 @@ public sealed partial class DiagnosisWorker : IDisposable
             catch (Exception e)
             {
                 LogJobFailed(_logger, job.Kind, e);
-                job.Failed(e);
+                Fail(job, e);
             }
             finally
             {
@@ -158,6 +158,21 @@ public sealed partial class DiagnosisWorker : IDisposable
         catch (Exception e)
         {
             LogUpkeepFailed(_logger, e);
+        }
+    }
+
+    /// <summary>
+    /// Avisa al trabajo de que ha fallado. Si eso también falla no se lleva por delante este hilo, y con él el servicio.
+    /// </summary>
+    private void Fail(WorkerJob job, Exception error)
+    {
+        try
+        {
+            job.Failed(error);
+        }
+        catch (Exception e)
+        {
+            LogJobFailed(_logger, job.Kind, e);
         }
     }
 

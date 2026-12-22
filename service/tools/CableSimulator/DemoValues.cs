@@ -5,7 +5,8 @@ namespace ObdCarScan.CableSimulator;
 /// <summary>Valores inventados pero verosímiles, codificados con las escalas de la variante.</summary>
 internal static class DemoValues
 {
-    public static byte[]? Live(VariantData? variant, ushort id, double seconds, bool engineRunning)
+    public static byte[]? Live(
+        VariantData? variant, ushort id, double seconds, bool engineRunning, bool chargerConnected)
     {
         var parameter = variant?.Parameters.FirstOrDefault(p => p.Id == id && p.Size > 0);
         if (parameter is null)
@@ -18,15 +19,18 @@ internal static class DemoValues
             ? null
             : parameter.Name switch
             {
-                "INMOT" or "IPRDR" or "SPRDR" or "ILMMG" or "SLMMG" or "IMEIA" or "IMOAK" => 0,
-                "IUBAT2" => 12_520 + (10 * wave),
+                "INMOT" or "OBD_PID0C_Epm_nEngRaw" or "IPRDR" or "SPRDR" or "ILMMG" or "SLMMG" or "IMEIA" or "IMOAK" => 0,
+                // Con el motor parado, los 13 V o más solo salen de un cargador.
+                "IUBAT2" => (chargerConnected ? 13_600 : 12_520) + (10 * wave),
+                "IUBAT" => (chargerConnected ? 13.6 : 12.52) + (0.01 * wave),
                 "IPLAD" or "SPLAD" or "IPUMG" => 1008,
                 _ => null,
             };
         double physical = stopped ?? parameter.Name switch
         {
-            "INMOT" => 830 + (25 * wave),
-            "OBD_PID0D_VehV_vSens" => 0,
+            "INMOT" or "OBD_PID0C_Epm_nEngRaw" => 830 + (25 * wave),
+            "OBD_PID0D_VehV_vSens" or "IVKMH" => 0,
+            "T15_stRaw" => 1,
             "OBD_PID05_CEngDsT_tSens" => 84,
             "ITMOT" => 86,
             "ITOEL" => 91,
@@ -34,6 +38,7 @@ internal static class DemoValues
             "ITLAL" => 39,
             "ITUMG" => 14,
             "IUBAT2" => 13_900 + (40 * wave),
+            "IUBAT" => 13.9 + (0.04 * wave),
             "IIBAT" => 8,
             "IPLAD" => 1045 + (6 * wave),
             "SPLAD" => 1024,
@@ -96,7 +101,7 @@ internal static class DemoValues
 
         if (layout.Frequency)
         {
-            answer.Add(3);
+            answer.Add(fault.Frequency);
         }
 
         if (layout.Counter)

@@ -18,6 +18,9 @@ public sealed class SimulatedFault(ushort code, byte status)
     public bool ReturnsAfterClear { get; set; }
 
     public int MileageKm { get; set; } = 182_000;
+
+    /// <summary>Cuántas veces ha aparecido.</summary>
+    public byte Frequency { get; set; } = 3;
 }
 
 /// <summary>
@@ -54,6 +57,12 @@ public sealed class SimulatedEcu(byte address, byte[]? identification)
 
     /// <summary>Lo marca <see cref="SimulatedCar.EngineRunning"/>.</summary>
     internal volatile bool EngineRunning = true;
+
+    /// <summary>Lo marca <see cref="SimulatedCar.ChargerConnected"/>.</summary>
+    internal volatile bool ChargerConnected;
+
+    /// <summary>Dice que ha borrado, pero no borra nada.</summary>
+    public bool IgnoresClear { get; set; }
 
     public int ClearCount { get; private set; }
 
@@ -127,7 +136,7 @@ public sealed class SimulatedEcu(byte address, byte[]? identification)
             {
                 answer.AddRange(raw);
             }
-            else if (DemoValues.Live(Variant, id, Clock(), EngineRunning) is { } synthesized)
+            else if (DemoValues.Live(Variant, id, Clock(), EngineRunning, ChargerConnected) is { } synthesized)
             {
                 answer.AddRange(synthesized);
             }
@@ -144,8 +153,19 @@ public sealed class SimulatedEcu(byte address, byte[]? identification)
     private byte[] Clear()
     {
         ClearCount++;
-        Faults.RemoveAll(f => !f.ReturnsAfterClear);
-        InfoMemory.Clear();
+        if (!IgnoresClear)
+        {
+            Faults.RemoveAll(f => !f.ReturnsAfterClear);
+            InfoMemory.Clear();
+            foreach (var fault in Faults)
+            {
+                // Vuelve como nueva: lo que tenía guardado se ha perdido.
+                fault.Frequency = 1;
+                fault.MileageKm = 187_648;
+                fault.Detail = null;
+            }
+        }
+
         return [0x54, 0xFF, 0xFF];
     }
 }

@@ -58,6 +58,7 @@ test("cada pantalla y el diálogo de borrado cumplen WCAG AA en los dos temas", 
   await page.getByRole("button", { name: "Escanear" }).click();
   await expect(page.getByText("Escaneo terminado.")).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Parar el motor simulado" }).click();
+  await page.getByRole("button", { name: "Conectar el cargador simulado" }).click();
 
   const found: string[] = [];
   for (const theme of ["Oscuro", "Claro, para usar el portátil al sol"]) {
@@ -77,6 +78,7 @@ test("cada pantalla y el diálogo de borrado cumplen WCAG AA en los dos temas", 
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
 
+  await page.getByRole("button", { name: "Quitar el cargador simulado" }).click();
   await page.getByRole("button", { name: "Arrancar el motor simulado" }).click();
   await page.evaluate(() => (location.hash = "#/ajustes"));
   await page.getByRole("radio", { name: "Oscuro" }).check();
@@ -116,6 +118,7 @@ test("solo con el teclado: saltar al contenido, escanear y borrar las averías d
   await use(page, page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Centralitas" }));
   await use(page, page.getByRole("link", { name: "DDE", exact: true }));
   await use(page, page.getByRole("button", { name: "Parar el motor simulado" }), "Space");
+  await use(page, page.getByRole("button", { name: "Conectar el cargador simulado" }), "Space");
 
   const trigger = page.getByRole("button", { name: "Borrar averías…" });
   await use(page, trigger);
@@ -137,4 +140,5 @@ test("solo con el teclado: saltar al contenido, escanear y borrar las averías d
   const result = page.getByRole("region", { name: "Resultado del borrado" });
   await expect(result).toBeFocused({ timeout: 30_000 });
   await use(page, page.getByRole("button", { name: "Arrancar el motor simulado" }), "Space");
+  await use(page, page.getByRole("button", { name: "Quitar el cargador simulado" }), "Space");
 });

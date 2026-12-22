@@ -58,11 +58,13 @@ public enum ModuleState
     Faults,
 }
 
+/// <param name="NoWriteReason">Por qué la aplicación no escribe nunca en este módulo; null si puede llegar a hacerlo.</param>
 public sealed record ModuleSummary(
     int Address,
     string ShortName,
     string Name,
     bool SafetyProtected,
+    string? NoWriteReason,
     ModuleState State,
     bool Identified,
     string? Sgbd,

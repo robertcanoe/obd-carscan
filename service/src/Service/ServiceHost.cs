@@ -55,7 +55,10 @@ public static class ServiceHost
         services.AddSingleton<LogStore>();
         services.AddSingleton<SettingsStore>();
         services.AddSingleton<ScanStore>();
+        services.AddSingleton<CarChecks>();
         services.AddSingleton<Milestones>();
+        services.AddSingleton<OperationLog>();
+        services.AddSingleton<MilestoneViews>();
         services.AddSingleton<BackupService>();
         services.AddSingleton<DiagnosisViews>();
         services.AddSingleton<ProfileManager>();
@@ -170,6 +173,7 @@ public static class ServiceHost
         };
 
         var lifetime = app.Lifetime;
+        services.GetRequiredService<OperationService>().CloseInterrupted();
         lifetime.ApplicationStarted.Register(() =>
         {
             worker.Start();

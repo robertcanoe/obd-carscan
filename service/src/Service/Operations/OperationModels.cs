@@ -38,6 +38,8 @@ public enum OperationOutcome
 {
     /// <summary>La centralita la aceptó y la relectura lo confirma.</summary>
     Verified,
+    /// <summary>La centralita dijo que sí, pero al releer hay averías que no se han borrado.</summary>
+    Incomplete,
     /// <summary>La centralita dijo que no.</summary>
     Rejected,
     /// <summary>No se sabe si se hizo. No se repite.</summary>
@@ -50,7 +52,11 @@ public enum FaultOutcome
 {
     /// <summary>Ya no aparece al releer.</summary>
     Cleared,
-    /// <summary>Sigue apareciendo (ha vuelto o no se borró).</summary>
+    /// <summary>Se borró y ha vuelto: lo que guarda ha empezado de nuevo.</summary>
+    Returned,
+    /// <summary>Sigue exactamente igual que antes: no se ha borrado.</summary>
+    Unchanged,
+    /// <summary>Sigue en la lista y no se sabe si ha vuelto o no se borró.</summary>
     Present,
     /// <summary>No estaba antes.</summary>
     New,

@@ -167,11 +167,12 @@ public sealed class EdiabasBus : IEcuBus
                         continue;
                     }
 
+                    // Tras pedir tiempo, un silencio y una respuesta dañada son lo mismo: no hubo respuesta definitiva.
                     return Fail(
-                        status != ExchangeStatus.NoResponse ? status
+                        status == ExchangeStatus.CableError ? status
                         : busyAt is not null ? ExchangeStatus.StillBusy
                         : foreign > 0 ? ExchangeStatus.CommError
-                        : ExchangeStatus.NoResponse,
+                        : status,
                         e.ErrorCode.ToString());
                 }
 

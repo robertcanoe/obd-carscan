@@ -61,37 +61,31 @@ public static class OperationEndpoints
             return TypedResults.NoContent();
         });
 
-        api.MapGet("/milestones", (Milestones milestones, ServiceOptions options) =>
-            TypedResults.Ok(State(milestones, options)));
+        api.MapGet("/operations/{address}/last", Results<Ok<LastOperation>, NoContent, BadRequest<ErrorResponse>> (
+            string address, OperationService operations) =>
+            Address(address) is not { } value
+                ? TypedResults.BadRequest(new ErrorResponse("Dirección de módulo no válida."))
+                : operations.Last(value) is { } last ? TypedResults.Ok(last) : TypedResults.NoContent());
 
-        control.MapPut("/milestones/hito2", (
-            Hito2Request request, Milestones milestones, ServiceOptions options, LogStore log, TimeProvider time) =>
-        {
-            var milestone = new Milestone2(time.GetUtcNow(), request.IntervalsMatch, request.LampTestMatch,
-                request.ScanMatches, request.EngineCodesMatch);
-            milestones.Declare(milestone);
-            log.Audit("hito 2 declarado", new
-            {
-                intervalos = request.IntervalsMatch,
-                bombilla = request.LampTestMatch,
-                escaneo = request.ScanMatches,
-                codigosP = request.EngineCodesMatch,
-                superado = milestone.Passed,
-            });
-            return TypedResults.Ok(State(milestones, options));
-        });
+        api.MapGet("/milestones", (MilestoneViews milestones) => TypedResults.Ok(milestones.State()));
+
+        control.MapPut("/milestones/hito2", Results<Ok<MilestonesResponse>, Conflict<ErrorResponse>> (
+            Hito2Request request, MilestoneViews milestones) =>
+            milestones.Declare(request) is { } problem
+                ? TypedResults.Conflict(new ErrorResponse(problem))
+                : TypedResults.Ok(milestones.State()));
 
         control.MapPut("/milestones/charger", (
-            ChargerRequest request, Milestones milestones, ServiceOptions options, LogStore log, TimeProvider time) =>
+            ChargerRequest request, Milestones milestones, MilestoneViews views, LogStore log, TimeProvider time) =>
         {
             milestones.Declare(new ChargerDeclaration(time.GetUtcNow(), request.Available));
             log.Audit("cargador declarado", new { disponible = request.Available });
-            return TypedResults.Ok(State(milestones, options));
+            return TypedResults.Ok(views.State());
         });
 
         api.MapGet("/simulator", Results<Ok<SimulatorState>, NotFound> (ICableFactory cable, ServiceOptions options) =>
             Simulator(cable, options) is { } car
-                ? TypedResults.Ok(new SimulatorState(car.EngineRunning))
+                ? TypedResults.Ok(new SimulatorState(car.EngineRunning, car.ChargerConnected))
                 : TypedResults.NotFound());
 
         control.MapPut("/simulator", Results<Ok<SimulatorState>, NotFound> (
@@ -103,12 +97,10 @@ public static class OperationEndpoints
             }
 
             car.EngineRunning = request.EngineRunning;
+            car.ChargerConnected = request.ChargerConnected;
             return TypedResults.Ok(request);
         });
     }
-
-    private static MilestonesResponse State(Milestones milestones, ServiceOptions options) =>
-        new(milestones.Hito2, milestones.Hito2Passed, milestones.ChargerAvailable, options.Simulate);
 
     private static CableSimulator.SimulatedCar? Simulator(ICableFactory cable, ServiceOptions options) =>
         options.Simulate && cable is SimulatorCableFactory simulator ? simulator.Cable.Car : null;
@@ -117,11 +109,7 @@ public static class OperationEndpoints
         byte.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var address) ? address : null;
 }
 
-/// <param name="Simulated">Con el simulador no hace falta declarar nada: no hay coche.</param>
-public sealed record MilestonesResponse(Milestone2? Hito2, bool Hito2Passed, bool Charger, bool Simulated);
-
-public sealed record Hito2Request(bool IntervalsMatch, bool LampTestMatch, bool ScanMatches, bool EngineCodesMatch);
-
 public sealed record ChargerRequest(bool Available);
 
-public sealed record SimulatorState(bool EngineRunning);
+/// <param name="ChargerConnected">Con el motor parado, los 13 V de una escritura solo salen de un cargador.</param>
+public sealed record SimulatorState(bool EngineRunning, bool ChargerConnected);

@@ -10,27 +10,38 @@ export function SimulatorBanner() {
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-medium px-3 py-2 text-sm text-medium">
       <p className="font-semibold">MODO SIMULADOR: estos datos son inventados, no vienen de tu coche.</p>
-      <EngineSwitch />
+      <CarSwitches />
     </div>
   );
 }
 
-/** Las escrituras exigen el motor parado: en el simulador se puede parar y arrancar. */
-function EngineSwitch() {
+/** Las escrituras exigen el motor parado y un cargador: en el simulador se ponen y se quitan. */
+function CarSwitches() {
   const controller = useStore((s) => s.controller);
   const { data } = useResource<SimulatorState>("/api/simulator");
   if (!data) return null;
+  const change = (part: Partial<SimulatorState>) => void act(async () => {
+    await request("PUT", "/api/simulator", { ...data, ...part });
+    update((s) => ({ version: s.version + 1 }));
+  });
   return (
-    <button
-      type="button"
-      className="button px-2 py-1 text-xs"
-      disabled={!controller}
-      onClick={() => void act(async () => {
-        await request("PUT", "/api/simulator", { engineRunning: !data.engineRunning });
-        update((s) => ({ version: s.version + 1 }));
-      })}
-    >
-      {data.engineRunning ? "Parar el motor simulado" : "Arrancar el motor simulado"}
-    </button>
+    <>
+      <button
+        type="button"
+        className="button px-2 py-1 text-xs"
+        disabled={!controller}
+        onClick={() => change({ engineRunning: !data.engineRunning })}
+      >
+        {data.engineRunning ? "Parar el motor simulado" : "Arrancar el motor simulado"}
+      </button>
+      <button
+        type="button"
+        className="button px-2 py-1 text-xs"
+        disabled={!controller}
+        onClick={() => change({ chargerConnected: !data.chargerConnected })}
+      >
+        {data.chargerConnected ? "Quitar el cargador simulado" : "Conectar el cargador simulado"}
+      </button>
+    </>
   );
 }

@@ -1188,6 +1188,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/operations/{address}/last": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    address: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LastOperation"];
+                    };
+                };
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/milestones": {
         parameters: {
             query?: never;
@@ -1664,6 +1717,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
                 };
             };
         };
@@ -2331,6 +2393,15 @@ export interface paths {
                         "application/json": components["schemas"]["MilestonesResponse"];
                     };
                 };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
             };
         };
         post?: never;
@@ -2464,6 +2535,13 @@ export interface components {
             translation: null | components["schemas"]["Translation"];
             text?: null | string;
         };
+        CarCheck: {
+            id: string;
+            text: string;
+            declared: null | components["schemas"]["Evidence"];
+            evidence: null | components["schemas"]["Evidence"];
+            missing: null | string;
+        };
         CatalogEntry: {
             name: string;
             /** Format: int32 */
@@ -2534,6 +2612,13 @@ export interface components {
         ErrorResponse: {
             error: string;
         };
+        Evidence: {
+            /** Format: int64 */
+            scanId: number;
+            /** Format: date-time */
+            at: string;
+            detail: string;
+        };
         ExecuteRequest: {
             key: string;
             confirmations: string[];
@@ -2577,7 +2662,7 @@ export interface components {
             status: null | components["schemas"]["FaultStatusView"];
         };
         /** @enum {unknown} */
-        FaultOutcome: "cleared" | "present" | "new" | "unread";
+        FaultOutcome: "cleared" | "returned" | "unchanged" | "present" | "new" | "unread";
         /** @enum {unknown} */
         FaultPresence: "not_occurred" | "stored" | "pending" | "active";
         FaultReading: {
@@ -2642,6 +2727,11 @@ export interface components {
             block: null | number;
             statusRegister: null | string;
         };
+        FirstClear: {
+            /** Format: date-time */
+            at: string;
+            module: string;
+        };
         Hito2Request: {
             intervalsMatch: boolean;
             lampTestMatch: boolean;
@@ -2678,6 +2768,12 @@ export interface components {
             status: components["schemas"]["FaultStatusView"];
             text: null | components["schemas"]["BmwText"];
         };
+        InterlockValue: {
+            name: string;
+            label: string;
+            /** Format: date-time */
+            validatedAt: null | string;
+        };
         /** @enum {unknown} */
         IntervalUnit: "unknown" | "distance" | "time";
         InventoryView: {
@@ -2698,6 +2794,14 @@ export interface components {
             /** Format: date */
             date: string;
             reviewer: string;
+        };
+        LastOperation: {
+            id: string;
+            /** Format: date-time */
+            at: string;
+            /** Format: int32 */
+            address: number;
+            result: components["schemas"]["OperationResult"];
         };
         MaintenanceEntry: {
             /** Format: int64 */
@@ -2734,18 +2838,14 @@ export interface components {
         MarkerRequest: {
             label: null | string;
         };
-        Milestone2: {
-            /** Format: date-time */
-            at: string;
-            intervalsMatch: boolean;
-            lampTestMatch: boolean;
-            scanMatches: boolean;
-            engineCodesMatch: boolean;
-            passed?: boolean;
-        };
         MilestonesResponse: {
-            hito2: null | components["schemas"]["Milestone2"];
+            vehicle: null | string;
+            /** Format: date-time */
+            hito2At: null | string;
             hito2Passed: boolean;
+            checks: components["schemas"]["CarCheck"][];
+            values: components["schemas"]["InterlockValue"][];
+            firstClear: null | components["schemas"]["FirstClear"];
             charger: boolean;
             simulated: boolean;
         };
@@ -2787,6 +2887,7 @@ export interface components {
             shortName: string;
             name: string;
             safetyProtected: boolean;
+            noWriteReason: null | string;
             state: components["schemas"]["ModuleState"];
             identified: boolean;
             sgbd: null | string;
@@ -2857,7 +2958,7 @@ export interface components {
             result: components["schemas"]["FaultOutcome"];
         };
         /** @enum {unknown} */
-        OperationOutcome: "verified" | "rejected" | "unknown" | "aborted";
+        OperationOutcome: "verified" | "incomplete" | "rejected" | "unknown" | "aborted";
         OperationResult: {
             outcome: components["schemas"]["OperationOutcome"];
             message: string;
@@ -3174,6 +3275,7 @@ export interface components {
         };
         SimulatorState: {
             engineRunning: boolean;
+            chargerConnected: boolean;
         };
         SymptomReading: {
             original: string;

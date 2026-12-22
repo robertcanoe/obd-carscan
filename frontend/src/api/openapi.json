@@ -901,6 +901,48 @@
         }
       }
     },
+    "/api/operations/{address}/last": {
+      "get": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "parameters": [
+          {
+            "name": "address",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LastOperation"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/milestones": {
       "get": {
         "tags": [
@@ -1203,6 +1245,16 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1710,6 +1762,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -1902,6 +1964,50 @@
             ]
           },
           "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CarCheck": {
+        "required": [
+          "id",
+          "text",
+          "declared",
+          "evidence",
+          "missing"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "declared": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Evidence"
+              }
+            ]
+          },
+          "evidence": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Evidence"
+              }
+            ]
+          },
+          "missing": {
             "type": [
               "null",
               "string"
@@ -2207,6 +2313,27 @@
           }
         }
       },
+      "Evidence": {
+        "required": [
+          "scanId",
+          "at",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "scanId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
       "ExecuteRequest": {
         "required": [
           "key",
@@ -2384,6 +2511,8 @@
       "FaultOutcome": {
         "enum": [
           "cleared",
+          "returned",
+          "unchanged",
           "present",
           "new",
           "unread"
@@ -2699,6 +2828,22 @@
           }
         }
       },
+      "FirstClear": {
+        "required": [
+          "at",
+          "module"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "module": {
+            "type": "string"
+          }
+        }
+      },
       "Hito2Request": {
         "required": [
           "intervalsMatch",
@@ -2831,6 +2976,29 @@
           }
         }
       },
+      "InterlockValue": {
+        "required": [
+          "name",
+          "label",
+          "validatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "validatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "IntervalUnit": {
         "enum": [
           "unknown",
@@ -2924,6 +3092,31 @@
           },
           "reviewer": {
             "type": "string"
+          }
+        }
+      },
+      "LastOperation": {
+        "required": [
+          "id",
+          "at",
+          "address",
+          "result"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "address": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "result": {
+            "$ref": "#/components/schemas/OperationResult"
           }
         }
       },
@@ -3079,58 +3272,56 @@
           }
         }
       },
-      "Milestone2": {
-        "required": [
-          "at",
-          "intervalsMatch",
-          "lampTestMatch",
-          "scanMatches",
-          "engineCodesMatch"
-        ],
-        "type": "object",
-        "properties": {
-          "at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "intervalsMatch": {
-            "type": "boolean"
-          },
-          "lampTestMatch": {
-            "type": "boolean"
-          },
-          "scanMatches": {
-            "type": "boolean"
-          },
-          "engineCodesMatch": {
-            "type": "boolean"
-          },
-          "passed": {
-            "type": "boolean"
-          }
-        }
-      },
       "MilestonesResponse": {
         "required": [
-          "hito2",
+          "vehicle",
+          "hito2At",
           "hito2Passed",
+          "checks",
+          "values",
+          "firstClear",
           "charger",
           "simulated"
         ],
         "type": "object",
         "properties": {
-          "hito2": {
+          "vehicle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hito2At": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "hito2Passed": {
+            "type": "boolean"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CarCheck"
+            }
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InterlockValue"
+            }
+          },
+          "firstClear": {
             "oneOf": [
               {
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/Milestone2"
+                "$ref": "#/components/schemas/FirstClear"
               }
             ]
-          },
-          "hito2Passed": {
-            "type": "boolean"
           },
           "charger": {
             "type": "boolean"
@@ -3297,6 +3488,7 @@
           "shortName",
           "name",
           "safetyProtected",
+          "noWriteReason",
           "state",
           "identified",
           "sgbd",
@@ -3325,6 +3517,12 @@
           },
           "safetyProtected": {
             "type": "boolean"
+          },
+          "noWriteReason": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "state": {
             "$ref": "#/components/schemas/ModuleState"
@@ -3610,6 +3808,7 @@
       "OperationOutcome": {
         "enum": [
           "verified",
+          "incomplete",
           "rejected",
           "unknown",
           "aborted"
@@ -4901,11 +5100,15 @@
       },
       "SimulatorState": {
         "required": [
-          "engineRunning"
+          "engineRunning",
+          "chargerConnected"
         ],
         "type": "object",
         "properties": {
           "engineRunning": {
+            "type": "boolean"
+          },
+          "chargerConnected": {
             "type": "boolean"
           }
         }

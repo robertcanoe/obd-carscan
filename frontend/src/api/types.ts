@@ -44,7 +44,9 @@ export type ImportResult = Schema<"ImportResult">;
 export type OperationAvailability = Schema<"OperationAvailability">;
 export type PreparedOperation = Schema<"PreparedOperation">;
 export type OperationResult = Schema<"OperationResult">;
+export type LastOperation = Schema<"LastOperation">;
 export type Milestones = Schema<"MilestonesResponse">;
+export type CarCheck = Schema<"CarCheck">;
 export type SimulatorState = Schema<"SimulatorState">;
 export type RestoreSummary = Schema<"RestoreSummary">;
 

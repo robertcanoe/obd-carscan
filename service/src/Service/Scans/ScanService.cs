@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Diagnostics.Scanning;
 using ObdCarScan.Diagnostics.Sources;
@@ -247,16 +248,32 @@ public sealed class ScanService(
     /// <param name="needsConfirmation">Se puede escanear si el usuario confirma que el coche está parado.</param>
     private void Completed(string jobId, ScanResult? result, string? problem, bool needsConfirmation)
     {
-        var scanId = Save(result)?.Id;
+        long? scanId = null;
+        string? lost = null;
+        try
+        {
+            scanId = Save(result)?.Id;
+        }
+        catch (SqliteException e)
+        {
+            lost = $"No se ha podido guardar lo leído: {e.Message}";
+        }
+
         session.SetActivity(null);
         log.Audit("escaneo terminado",
-            new { trabajo = jobId, escaneo = scanId, completo = result?.Complete ?? false, motivo = problem ?? result?.Problem });
+            new
+            {
+                trabajo = jobId,
+                escaneo = scanId,
+                completo = result?.Complete ?? false,
+                motivo = lost ?? problem ?? result?.Problem,
+            });
         hub.Publish("scan.done", new
         {
             jobId,
             scanId,
-            complete = result?.Complete ?? false,
-            problem = problem ?? result?.Problem,
+            complete = lost is null && (result?.Complete ?? false),
+            problem = lost ?? problem ?? result?.Problem,
             needsStoppedConfirmation = needsConfirmation,
         });
     }

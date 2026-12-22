@@ -24,7 +24,7 @@ internal sealed class SessionHarness : ICableFactory, IEcuBus
         var options = new ServiceOptions { DataDirectory = _directory, ProfilePath = DemoProfile.Path };
         var database = new Database(options.Database, options.Origin);
         database.Initialize();
-        Log = new LogStore(database, Time);
+        Log = new LogStore(database, Time, NullLogger<LogStore>.Instance);
         var profile = new ProfileManager(options, Log, NullLogger<ProfileManager>.Instance);
         profile.Load();
         Worker = new DiagnosisWorker(NullLogger<DiagnosisWorker>.Instance, Time);

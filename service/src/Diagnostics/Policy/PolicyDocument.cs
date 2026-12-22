@@ -36,9 +36,13 @@ public sealed record PolicyRule(
 }
 
 /// <summary>Las reglas cargadas y las que se descartaron por incumplir los límites del código.</summary>
+/// <param name="DocumentedVariants">
+/// Variante → huella de las tablas en las que se comprobó que BMW documenta el borrado. No dice que se haya probado en un
+/// coche.
+/// </param>
 public sealed record PolicyDocument(
     IReadOnlyList<PolicyRule> Rules,
-    IReadOnlyDictionary<string, string> ReviewedVariants,
+    IReadOnlyDictionary<string, string> DocumentedVariants,
     IReadOnlyList<string> Discarded)
 {
     private const string ResourceName = "policy/database-source.json";
@@ -76,16 +80,16 @@ public sealed record PolicyDocument(
             }
         }
 
-        var reviewed = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (root.TryGetProperty("reviewedVariants", out var variants))
+        var documented = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (root.TryGetProperty("documentedVariants", out var variants))
         {
             foreach (var property in variants.EnumerateObject().Where(p => p.Name != "comment"))
             {
-                reviewed[property.Name] = property.Value.GetString()!;
+                documented[property.Name] = property.Value.GetString()!;
             }
         }
 
-        return new PolicyDocument(rules, reviewed, discarded);
+        return new PolicyDocument(rules, documented, discarded);
     }
 
     private static bool TryReadRule(JsonElement element, string id, out PolicyRule? rule, out string? reason)
@@ -130,9 +134,9 @@ public sealed record PolicyDocument(
         }
 
         if (operationClass != OperationClass.Read
-            && (functional || addresses is null || addresses.Any(HardLimits.NeverWritten.Contains)))
+            && (functional || addresses is null || !addresses.All(HardLimits.Writable.Contains)))
         {
-            reason = "una escritura exige direcciones concretas, nunca airbag, DSC, EPS ni CAS";
+            reason = "una escritura exige direcciones concretas, de las que el código admite";
             return false;
         }
 

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "comment": "Peticiones permitidas con la fuente de base de datos (anexo E). El código impide ampliar esto a otras peticiones, a escrituras en airbag, DSC, EPS o CAS, o a las operaciones prohibidas.",
+  "comment": "Peticiones permitidas con la fuente de base de datos (anexo E). El código impide ampliar esto a otras peticiones, a escrituras fuera de la lista de módulos en los que se puede escribir o a las operaciones prohibidas.",
   "rules": [
     { "id": "identification", "title": "Identificación", "class": 0, "request": "1A 80", "addressing": "any" },
     { "id": "faults", "title": "Lista de averías", "class": 0, "request": "18 02 FF FF" },
@@ -10,29 +10,17 @@
     { "id": "live-reread", "title": "Datos en vivo (relectura)", "class": 0, "request": "2C 10", "addresses": ["12"] },
     { "id": "service-intervals", "title": "Intervalos de servicio", "class": 0, "request": "22 10 01" },
     { "id": "vin", "title": "Número de bastidor", "class": 0, "request": "22 10 10", "addresses": ["40"] },
-    { "id": "clear-faults", "title": "Borrar averías", "class": 2, "request": "14 FF FF", "addresses": ["00", "12", "17", "18", "55", "56", "60", "62", "63", "64", "72", "78"] }
+    { "id": "clear-faults", "title": "Borrar averías", "class": 2, "request": "14 FF FF", "addresses": ["12", "17", "18", "55", "56", "63", "78"] }
   ],
-  "reviewedVariants": {
-    "comment": "Huellas de las tablas (bmw-unified-db db586d1dab56…) de las variantes en las que se permite escribir. Ninguna escritura se ha validado todavía en un coche.",
-    "jbbf87": "cc1bbd2c7bd4e5b166a7282a8f731c92ddf4ca4f082cf0d8acc509efd7a33f65",
-    "jbbf70": "1277160b6e057fdf3e905bec130f1c7a0369daecdf9495587aba814007ee1605",
-    "d71n47c0": "695180d2a6023e7dfdbc62aae1b9cadf609335477e79579e6330341a6d30449e",
-    "ekpm60_2": "99d9180c8de9a89ce0765b5cd98cdfedb683cf3f25bccc861b40b485ee68c45e",
-    "ekpm60_3": "607e19457c6fc1dc7f10ad03a33c804f158671db16957fb0f71a252512aaf22d",
-    "gs19d": "475e311996b796c1e8def62bca96ce75ea4f57c38a1b183dd6f9674c90f3d477",
-    "gs19b": "72039bbfb99fb91171e58e412930a78e2e53e4da1494898667c9a7346a295e4a",
-    "ulf2_hi": "e3bbd9c42e5d78638db75ffa74a6e531bcb04f524e1e24d044e001af2d69b810",
-    "rls_87": "81174ef7bd0b84c99bde2c004a9a904ae405541ae56bfdce15b0746e4574226c",
-    "fzd_87": "d02a1597f50ad34bc334d8985444211a1e1c522e606921c25248cbfe0834edfe",
-    "komb87": "f64460a3e0585795f15699981c7f334c1e26663ee40ab5130395da6fa02b069e",
-    "cccg60": "a9d17ba7033cf4a0ac1fbc80b87dfb4acf351bfaf17ada13c6e063d3280cc470",
-    "ccc_60": "3b72f692d0ce7f09060864350dff38986162fcf2186c8a3b851a912ad8101060",
-    "cicr": "d41135bd9eabceba79c2ef65e387d72f1cade181ccd7d4e0c31fedac9b5628af",
-    "rad2": "6f12c1f85aa1bea5471bcfbd1a87a79bf9d22fa1c6460e925c68c7695d9d7f65",
-    "rad2_gw": "e34e45813fd50e4dd813c4ae00e74bbbeee6a3701146a10829996a85b8621eaa",
-    "pdc_87": "b919042af6f779b45a774f6d184d100592085b6cc6dd484d4e37314e805e1e3e",
-    "frm_70": "687bff7039aeb43f173a0901c163d41af1c047956689c0f9aad02d7217b5ad73",
-    "frm_87": "9f6902c18fa445237f835a617ed66ba74326d7fbe944239050ba792c03fce5c6",
-    "ihka87": "5465ed782b4feea2eee80db3795015173e1ce597f17c70802a611814e4785c91"
+  "documentedVariants": {
+    "comment": "Huellas de las tablas (bmw-unified-db v1.2.0) de las variantes para las que BMW documenta el borrado de todas las averías con 14 FF FF. Se leyó la documentación de cada una; no se ha probado ninguna en un coche. La de la DDE se exige también para comprobar que el motor y el coche están parados.",
+    "d71n47c0": "ce91803c3b25af3dbe5741c3830ae4b94ad3a41562ab42034940d8c715e04ced",
+    "ekpm60_3": "e9bc4b9253c4a67f64238c3fbe3c5adfea690ed210fceaee77a293dd1f62e476",
+    "gs19d": "035ae20646664491f25277170f7e02218c3aefa97f09ebc4c8bc3c5639814f43",
+    "ulf2_hi": "19d554152ee6f71f0b53a55039d25ddd98649a962c6b71861c38d2946ab4738a",
+    "fzd_87": "93dd89d2a4253c25f3fffb0906b6f272c646ad046cdae963ec943596f3a4e102",
+    "cicr": "29e41f2e064bd0b288fb763027a13fa6758442fff7a0f3f45aeac880f9e76acb",
+    "rad12r": "4e9a283b2bf89db03e1bbeeb5c51cd6f878f1ecd7cca646b96b145eb28d53a71",
+    "ihka87": "e4a7a3a53dd110204fbd39b858422da74d7ebb0a98af9d3aa9567ddb64d5872d"
   }
 }

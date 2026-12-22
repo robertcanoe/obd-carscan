@@ -23,6 +23,19 @@ public sealed class SimulatedCar
         }
     }
 
+    /// <summary>Con el motor parado, los 13 V que exige una escritura solo los da un cargador.</summary>
+    public bool ChargerConnected
+    {
+        get => Ecus.All(e => e.ChargerConnected);
+        set
+        {
+            foreach (var ecu in Ecus)
+            {
+                ecu.ChargerConnected = value;
+            }
+        }
+    }
+
     public SimulatedEcu Ecu(byte address) => Ecus.First(e => e.Address == address);
 
     public IEnumerable<SimulatedEcu> Targets(byte target) =>

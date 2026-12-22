@@ -214,8 +214,10 @@ public sealed class DataOriginTests
         {
             await using var window = await old.OpenWindow();
             await old.Connect(window);
-            (await old.Send(HttpMethod.Put, "/api/parameters/INMOT/validation", window, new { validated = true }))
+            await old.Scan(window);
+            (await old.Send(HttpMethod.Put, "/api/parameters/IUBAT2/validation", window, new { validated = true }))
                 .EnsureSuccessStatusCode();
+            Assert.NotEqual(JsonValueKind.Null, (await Validated(old)).ValueKind);
             copy = await old.Http.GetByteArrayAsync("/api/backup");
         }
 
@@ -224,10 +226,13 @@ public sealed class DataOriginTests
         await next.Connect(target);
         Assert.True((await Restore(next, target, copy)).IsSuccessStatusCode);
         await next.Connect(target);
+        await next.Scan(target);
 
-        var rpm = (await next.Get("/api/parameters")).GetProperty("parameters").EnumerateArray()
-            .Single(p => p.GetProperty("name").GetString() == "INMOT");
-        Assert.Equal(JsonValueKind.Null, rpm.GetProperty("validatedAt").ValueKind);
+        Assert.Equal(JsonValueKind.Null, (await Validated(next)).ValueKind);
+
+        static async Task<JsonElement> Validated(RunningService service) => (await service.Get("/api/parameters"))
+            .GetProperty("parameters").EnumerateArray().Single(p => p.GetProperty("name").GetString() == "IUBAT2")
+            .GetProperty("validatedAt");
     }
 
     [Fact]

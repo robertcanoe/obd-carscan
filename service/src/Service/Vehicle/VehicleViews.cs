@@ -123,7 +123,7 @@ public sealed class VehicleViews(ScanStore store, ProfileManager profile, Catalo
 
         var reading = good.Reading;
         var engine = profile.Store?.Variant(reading.Sgbd);
-        var validated = catalog.Validated(reading.Sgbd);
+        var validated = catalog.Validated(vehicle?.Vin, reading.Sgbd);
         var byName = reading.Values.ToDictionary(v => v.Name, StringComparer.Ordinal);
         var values = FilterReading.Parameters
             .Where(n => byName.ContainsKey(n) && !MileageNames.Contains(n)

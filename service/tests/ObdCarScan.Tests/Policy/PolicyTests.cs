@@ -1,4 +1,5 @@
 using ObdCarScan.Diagnostics.Bus;
+using ObdCarScan.Diagnostics.Modules;
 using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Diagnostics.Profile;
 using ObdCarScan.Engine;
@@ -11,15 +12,15 @@ public sealed class PolicyTests
 {
     private static readonly VariantData Engine = DemoProfile.Variant("d71n47c0");
 
-    private static OperationPolicy Reviewed(params VariantData[] variants)
+    private static OperationPolicy Documented(params VariantData[] variants)
     {
-        var reviewed = string.Join(',', variants.Select(v => $"\"{v.Sgbd}\":\"{v.Fingerprint}\""));
+        var documented = string.Join(',', variants.Select(v => $"\"{v.Sgbd}\":\"{v.Fingerprint}\""));
         var json = $$"""
             {"version":1,"rules":[
               {"id":"faults","title":"Lista","class":0,"request":"18 02 FF FF"},
               {"id":"live","title":"Datos","class":0,"request":"2C 10 *","addresses":["12"]},
-              {"id":"clear","title":"Borrar averías","class":2,"request":"14 FF FF","addresses":["12","72"]}
-            ],"reviewedVariants":{ {{reviewed}} }
+              {"id":"clear","title":"Borrar averías","class":2,"request":"14 FF FF","addresses":["12","55"]}
+            ],"documentedVariants":{ {{documented}} }
             }
             """;
         return new OperationPolicy(PolicyDocument.Parse(json));
@@ -71,6 +72,7 @@ public sealed class PolicyTests
               {"id":"flash","title":"x","class":2,"request":"14 FF FF","addresses":["12"],"job":"FLASH_LOESCHEN"},
               {"id":"ews","title":"x","class":0,"request":"18 02 FF FF","job":"EWS_STARTWERT"},
               {"id":"brake","title":"x","class":2,"request":"14 FF FF","addresses":["29"]},
+              {"id":"lights","title":"x","class":2,"request":"14 FF FF","addresses":["12","72"]},
               {"id":"routine","title":"x","class":0,"request":"31 01 ??"},
               {"id":"everywhere","title":"x","class":2,"request":"14 FF FF"},
               {"id":"lying","title":"x","class":0,"request":"14 FF FF","addresses":["12"]},
@@ -79,7 +81,7 @@ public sealed class PolicyTests
             """);
 
         Assert.Equal("ok", Assert.Single(document.Rules).Id);
-        Assert.Equal(6, document.Discarded.Count);
+        Assert.Equal(7, document.Discarded.Count);
     }
 
     [Theory]
@@ -103,28 +105,59 @@ public sealed class PolicyTests
     public void Leer_y_borrar_averias_no_estan_prohibidos(string job) => Assert.False(HardLimits.IsProhibitedJob(job));
 
     [Fact]
-    public void Escribir_exige_variante_madura_y_tablas_revisadas()
+    public void Escribir_exige_variante_madura_y_las_tablas_que_se_comprobaron()
     {
         var clear = Bytes("14 FF FF");
-        var policy = Reviewed(Engine);
+        var policy = Documented(Engine);
 
         Assert.True(policy.Check(0x12, clear, Addressing.Physical, Engine).Allowed);
         Assert.False(policy.Check(0x12, clear, Addressing.Physical, null).Allowed);
         Assert.False(policy.Check(0x12, clear, Addressing.Physical, DemoProfile.Variant("d71n47a0")).Allowed);
-        // Huella distinta de la revisada: la variante queda en solo lectura.
+        // Otra huella: la variante queda en solo lectura.
         var changed = OperationPolicy.Default().Check(0x12, clear, Addressing.Physical, Engine);
         Assert.False(changed.Allowed);
         Assert.Contains("solo lectura", changed.Reason, StringComparison.Ordinal);
         Assert.True(OperationPolicy.Default().Check(0x12, Bytes("18 02 FF FF"), Addressing.Physical, Engine).Allowed);
     }
 
-    [Theory]
-    [InlineData(0x01)]
-    [InlineData(0x29)]
-    [InlineData(0x30)]
-    [InlineData(0x40)]
-    public void Nunca_se_escribe_en_airbag_DSC_EPS_ni_CAS(int address) =>
-        Assert.False(Reviewed(Engine).Check((byte)address, Bytes("14 FF FF"), Addressing.Physical, Engine).Allowed);
+    /// <summary>
+    /// Regresión: solo estaban prohibidos airbag, DSC, EPS y CAS, y se ofrecía borrar en la pasarela, el cuadro y el módulo
+    /// de luces, que BMW reconoce que puede averiarse durante una diagnosis.
+    /// </summary>
+    [Fact]
+    public void Solo_se_escribe_en_una_lista_cerrada_de_modulos_diga_lo_que_diga_el_fichero()
+    {
+        var everywhere = new PolicyDocument(
+            [new PolicyRule("clear", "Borrar", OperationClass.ServiceWrite, [0x14, 0xFF, 0xFF], false,
+                [.. Enumerable.Range(0, 256).Select(a => (byte)a)], false)],
+            new Dictionary<string, string> { [Engine.Sgbd] = Engine.Fingerprint }, []);
+        var policy = new OperationPolicy(everywhere);
+
+        var written = Enumerable.Range(0, 256)
+            .Where(a => policy.Check((byte)a, Bytes("14 FF FF"), Addressing.Physical, Engine).Allowed);
+
+        Assert.Equal([0x12, 0x17, 0x18, 0x55, 0x56, 0x63, 0x78], written);
+        // Y coincide con lo que se explica de cada módulo y con la lista que viaja en el programa.
+        Assert.Equal(HardLimits.Writable.Order(), E90Modules.All.Where(m => m.NoWriteReason is null).Select(m => m.Address).Order());
+        var embedded = PolicyDocument.LoadEmbedded();
+        Assert.Empty(embedded.Discarded);
+        Assert.Equal(HardLimits.Writable.Order(),
+            embedded.Rules.Single(r => r.Class == OperationClass.ServiceWrite).Addresses!.Order());
+        Assert.Subset(HardLimits.Writable.ToHashSet(), HardLimits.Comfort.ToHashSet());
+    }
+
+    /// <summary>Ni con el cable simulado: si BMW no documenta la petición para esa variante, no se envía.</summary>
+    [Fact]
+    public void Sin_documentacion_del_borrado_no_se_borra()
+    {
+        var radio = DemoProfile.Variant("rad2");
+        foreach (var policy in new[] { Documented(radio), OperationPolicy.Default(simulatedCable: true) })
+        {
+            var decision = policy.Check(0x55, Bytes("14 FF FF"), Addressing.Physical, radio);
+            Assert.False(decision.Allowed);
+            Assert.Contains("no documenta", decision.Reason, StringComparison.Ordinal);
+        }
+    }
 
     [Fact]
     public void En_vivo_solo_parametros_del_catalogo_y_como_mucho_24()
@@ -150,7 +183,7 @@ public sealed class PolicyTests
     public void Una_autorizacion_sirve_una_vez_y_caduca()
     {
         var time = new ManualTime();
-        var policy = Reviewed(Engine);
+        var policy = Documented(Engine);
         var cable = new SimulatedCable(DemoProfile.CreateCar());
         var log = new RecordingLog();
         using var bus = EdiabasBus.OpenVirtual(cable);
@@ -176,7 +209,7 @@ public sealed class PolicyTests
         var cable = new SimulatedCable(DemoProfile.CreateCar());
         var log = new RecordingLog();
         using var bus = EdiabasBus.OpenVirtual(cable);
-        var guarded = new GuardedBus(bus, Reviewed(Engine), _ => Engine, log, Parked.Yes);
+        var guarded = new GuardedBus(bus, Documented(Engine), _ => Engine, log, Parked.Yes);
 
         Assert.Throws<PolicyViolationException>(() => guarded.Read(0x12, Bytes("14 FF FF")));
         Assert.Throws<PolicyViolationException>(() => guarded.Read(0x12, Bytes("31 01 0F")));
@@ -195,7 +228,7 @@ public sealed class PolicyTests
         var cable = new SimulatedCable(DemoProfile.CreateCar());
         var log = new RecordingLog();
         var time = new ManualTime();
-        var policy = Reviewed(Engine);
+        var policy = Documented(Engine);
         using var bus = EdiabasBus.OpenVirtual(cable);
         var guarded = new GuardedBus(bus, policy, _ => Engine, log, new Parked("se mueve"), time);
         var rpm = Engine.Parameter("INMOT")!.Id;

@@ -190,9 +190,18 @@ public sealed class FaultViewTests
         Assert.True(before.GetProperty("withheld").GetBoolean());
         Assert.Equal(JsonValueKind.Null, before.GetProperty("pCode").ValueKind);
 
-        service.Service<Milestones>().Declare(new Milestone2(DateTimeOffset.UnixEpoch, true, true, true, EngineCodesMatch: true));
+        (await service.Send(HttpMethod.Put, "/api/milestones/hito2", window,
+            new { intervalsMatch = false, lampTestMatch = false, scanMatches = false, engineCodesMatch = true }))
+            .EnsureSuccessStatusCode();
         var after = (await service.Get("/api/faults"))[0].GetProperty("fault");
         Assert.Equal("P2002", after.GetProperty("pCode").GetProperty("code").GetString());
+
+        // En otro coche no se ha contrastado nada.
+        service.Cable.Car.Ecu(0x40).Vin = "VINDEPRUEBA00000B";
+        window.Forget();
+        await service.Scan(window);
+        var other = (await service.Get("/api/faults"))[0].GetProperty("fault");
+        Assert.True(other.GetProperty("withheld").GetBoolean());
     }
 
     private static JsonElement Module(JsonElement inventory, int address) =>

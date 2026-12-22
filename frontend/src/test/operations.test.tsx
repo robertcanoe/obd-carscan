@@ -4,7 +4,7 @@ import { act } from "react";
 import { describe, expect, it } from "vitest";
 import App from "../App";
 import { handle } from "../api/live";
-import type { ModuleDetail, OperationResult, PreparedOperation } from "../api/types";
+import type { LastOperation, Milestones, ModuleDetail, OperationResult, PreparedOperation } from "../api/types";
 import { appState, fault, module, session } from "./fixtures";
 import { fakeService, type Call } from "./server";
 
@@ -35,11 +35,12 @@ const prepared: PreparedOperation = {
   effect: "Borra la memoria de averías. No se puede deshacer.",
   conditions: [
     { id: "engine", text: "Motor parado", met: true },
-    { id: "voltage", text: "Batería a 12,5 V, estable 10 s", met: true },
+    { id: "voltage", text: "Batería a 13,6 V, estable 10 s", met: true },
   ],
   confirmations: [
     { id: "ignition", text: "El contacto está puesto y el motor parado." },
     { id: "parked", text: "El coche está detenido, con el freno de mano puesto." },
+    { id: "charger", text: "El cargador o la fuente está conectado a la batería y encendido." },
   ],
   faults: [{ code: 0x4ce0, codeHex: "4CE0", text: "Filtro de partículas", original: false, present: true }],
   copyScanId: 7,
@@ -48,7 +49,7 @@ const prepared: PreparedOperation = {
 const result: OperationResult = {
   outcome: "verified",
   message: "Borrado y comprobado: 0 borradas y 1 ha vuelto, señal de que su causa sigue presente.",
-  faults: [{ code: 0x4ce0, codeHex: "4CE0", text: "Filtro de partículas", original: false, result: "present" }],
+  faults: [{ code: 0x4ce0, codeHex: "4CE0", text: "Filtro de partículas", original: false, result: "returned" }],
   copyScanId: 7,
   afterScanId: 8,
 };
@@ -89,7 +90,7 @@ describe("borrado de averías", () => {
     expect(outcome).toHaveTextContent("Borrado y comprobado");
     expect(outcome).toHaveTextContent("4CE0 Filtro de partículas · ha vuelto");
     const sent = calls.find((c) => c.path === "/api/operations/execute")!;
-    expect(sent.body).toEqual({ key: "CLAVE1", confirmations: ["ignition", "parked"], typedName: "dde" });
+    expect(sent.body).toEqual({ key: "CLAVE1", confirmations: ["ignition", "parked", "charger"], typedName: "dde" });
     expect(sent.headers["X-Client-Id"]).toBe("ventana-1");
     expect(calls.filter((c) => c.path === "/api/operations/execute")).toHaveLength(1);
   });
@@ -125,30 +126,100 @@ describe("borrado de averías", () => {
     expect(screen.queryByRole("button", { name: "Borrar averías…" })).not.toBeInTheDocument();
   });
 
-  it("en un módulo de seguridad no se ofrece nada", async () => {
+  it("si no lo ha borrado todo no se presenta como un éxito", async () => {
+    open("#/centralitas/12", {
+      "GET /api/modules/12": withFault,
+      "GET /api/operations/12": offered,
+      "GET /api/operations/12/last": {
+        id: "a", at: new Date().toISOString(), address: 0x12,
+        result: {
+          ...result, outcome: "incomplete", message: "La centralita contestó que sí, pero no ha borrado nada.",
+          faults: [{ ...result.faults[0], result: "unchanged" }],
+        },
+      } satisfies LastOperation,
+    });
+
+    // Tras recargar la página, el último borrado sigue ahí, abierto por ser reciente.
+    const last = (await screen.findByText(/Último borrado/)).closest("details")!;
+    expect(last).toHaveAttribute("open");
+    expect(last).toHaveTextContent("no lo ha borrado todo");
+    expect(last).toHaveTextContent("4CE0 Filtro de partículas · sigue igual que antes");
+    expect(last).not.toHaveTextContent("comprobado");
+  });
+
+  it("uno antiguo queda plegado, y sin ninguno no se dice nada", async () => {
+    open("#/centralitas/12", {
+      "GET /api/modules/12": withFault,
+      "GET /api/operations/12": [],
+      "GET /api/operations/12/last": { id: "a", at: "2026-01-02T10:00:00+00:00", address: 0x12, result } satisfies LastOperation,
+    });
+    expect((await screen.findByText(/Último borrado/)).closest("details")).not.toHaveAttribute("open");
+  });
+
+  it("si se recarga a mitad se ve por dónde va", async () => {
+    open("#/centralitas/12", { "GET /api/modules/12": withFault, "GET /api/operations/12": offered });
+    await screen.findByRole("button", { name: "Borrar averías…" });
+
+    act(() => handle({ type: "operation.progress", data: { operation: "clear-faults", address: 0x12, step: "Releyendo las averías" } }));
+
+    expect(screen.getByText("Releyendo las averías…")).toBeInTheDocument();
+  });
+
+  it("donde no se escribe nunca se explica por qué", async () => {
     const calls = open("#/centralitas/40", {
-      "GET /api/modules/40": { ...withFault, summary: module({ address: 0x40, shortName: "CAS", safetyProtected: true, state: "faults" }) },
+      "GET /api/modules/40": {
+        ...withFault,
+        summary: module({ address: 0x40, shortName: "CAS", safetyProtected: true, noWriteReason: "Es el inmovilizador.", state: "faults" }),
+      },
       "GET /api/operations/40": [],
     });
-    expect(await screen.findByText("La aplicación solo lo lee.")).toBeInTheDocument();
+    expect(await screen.findByText(/no escribe en este módulo. Es el inmovilizador\./)).toBeInTheDocument();
     await waitFor(() => expect(calls.some((c) => c.path === "/api/operations/40")).toBe(true));
     expect(screen.queryByText(/Borrar averías/)).not.toBeInTheDocument();
   });
 });
 
 describe("comprobaciones en el coche", () => {
-  const nothing = { hito2: null, hito2Passed: false, charger: false, simulated: false };
+  const read = { scanId: 7, at: "2026-01-02T10:00:00+00:00", detail: "16 módulos y 8 averías" };
+  const nothing: Milestones = {
+    vehicle: null, hito2At: null, hito2Passed: false, values: [], firstClear: null, charger: false, simulated: false,
+    checks: ["intervalsMatch", "lampTestMatch", "scanMatches", "engineCodesMatch"].map((id) => ({
+      id, text: `Comprobación ${id}`, declared: null, evidence: null, missing: "Falta escanear el coche y leer su bastidor.",
+    })),
+  };
+  const ready: Milestones = {
+    ...nothing, vehicle: "VIN··········1234",
+    checks: nothing.checks.map((c) => (c.id === "engineCodesMatch" ? { ...c, missing: "Falta una avería con código P." } : { ...c, evidence: read, missing: null })),
+    values: [
+      { name: "IUBAT2", label: "Tensión de la batería", validatedAt: "2026-01-02T10:00:00+00:00" },
+      { name: "INMOT", label: "Régimen del motor", validatedAt: null },
+    ],
+  };
+  const routes = (state: Milestones) => ({
+    "GET /api/milestones": state,
+    "PUT /api/milestones/hito2": { ...state, hito2Passed: true },
+    "GET /api/thresholds": [],
+    "GET /api/parameters": { sgbd: null, parameters: [] },
+  });
 
-  it("habilitar las escrituras pide confirmación antes de guardar", async () => {
-    const calls = open("#/ajustes", {
-      "GET /api/milestones": nothing,
-      "PUT /api/milestones/hito2": { ...nothing, hito2Passed: true },
-      "GET /api/thresholds": [],
-      "GET /api/parameters": { sgbd: null, parameters: [] },
-    });
+  it("sin una lectura guardada no se puede declarar nada, y dice qué falta", async () => {
+    open("#/ajustes", routes(nothing));
 
     const group = await screen.findByRole("group", { name: "Comprobaciones en tu coche" });
-    for (const name of [/intervalos/, /bombilla/, /otra herramienta/]) {
+    for (const box of within(group).getAllByRole("checkbox", { name: /Comprobación/ })) expect(box).toBeDisabled();
+    expect(within(group).getAllByText(/Falta escanear el coche/)).toHaveLength(4);
+    expect(within(group).getByRole("button", { name: "Guardar comprobaciones" })).toBeDisabled();
+  });
+
+  it("enseña en qué lectura se apoya cada una y habilitar las escrituras pide confirmación", async () => {
+    const calls = open("#/ajustes", routes(ready));
+
+    const group = await screen.findByRole("group", { name: "Comprobaciones en tu coche" });
+    expect(within(group).getAllByText(/lectura n.º 7.*16 módulos y 8 averías/)).toHaveLength(3);
+    expect(within(group).getByRole("checkbox", { name: /engineCodesMatch/ })).toBeDisabled();
+    expect(group).toHaveTextContent("Régimen del motor: sin contrastar en este coche");
+    expect(group).toHaveTextContent("El primer borrado en este coche se hace, si tiene averías, en un módulo de confort");
+    for (const name of [/intervalsMatch/, /lampTestMatch/, /scanMatches/]) {
       await userEvent.click(within(group).getByRole("checkbox", { name }));
     }
     await userEvent.click(within(group).getByRole("button", { name: "Guardar comprobaciones" }));
@@ -164,7 +235,9 @@ describe("comprobaciones en el coche", () => {
 describe("copia de seguridad", () => {
   it("restaurar pide confirmación, envía el fichero tal cual y dice dónde quedó lo anterior", async () => {
     const calls = open("#/ajustes", {
-      "GET /api/milestones": { hito2: null, hito2Passed: false, charger: false, simulated: false },
+      "GET /api/milestones": {
+        vehicle: null, hito2At: null, hito2Passed: false, checks: [], values: [], firstClear: null, charger: false, simulated: false,
+      } satisfies Milestones,
       "GET /api/thresholds": [],
       "GET /api/parameters": { sgbd: null, parameters: [] },
       "POST /api/backup/restore": { scans: 2, entries: 3, reminders: 0, recordings: 1, previousCopy: "/datos/antes.sqlite" },

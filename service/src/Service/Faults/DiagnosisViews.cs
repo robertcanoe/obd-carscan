@@ -13,14 +13,23 @@ namespace ObdCarScan.Service.Faults;
 /// <summary>Convierte lo guardado en lo que ve el usuario. No lee del coche.</summary>
 public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Milestones milestones)
 {
-    private FaultInterpreter Interpreter() => new(profile.Store, Translations.Embedded, KnowledgeBase.Embedded);
+    /// <summary>Interpreta averías de un coche; los códigos P de la DDE solo se enseñan si se contrastaron en él.</summary>
+    private sealed class Reader(FaultInterpreter interpreter, bool engineCodes)
+    {
+        public FaultDescription Describe(ModuleScan module, ScannedFault fault) =>
+            interpreter.Describe(module, fault, engineCodes);
+    }
+
+    private Reader ReaderFor(VehicleRecord? vehicle) => new(
+        new FaultInterpreter(profile.Store, Translations.Embedded, KnowledgeBase.Embedded),
+        milestones.EngineCodesValidated(vehicle?.Vin));
 
     public InventoryView Inventory()
     {
         var vehicle = store.CurrentVehicle();
         var reads = vehicle is null ? [] : store.LatestReads(vehicle.Id);
         var answered = vehicle is null ? [] : store.Modules(vehicle.Id).ToDictionary(m => (byte)m.Address);
-        var interpreter = Interpreter();
+        var reader = ReaderFor(vehicle);
         var addresses = reads.Select(r => r.Module.Address)
             .Union(E90Modules.All.Where(m => m.Core).Select(m => m.Address))
             .Order();
@@ -33,7 +42,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
                 continue;
             }
 
-            modules.Add(Summarize(address, read, answered.GetValueOrDefault(address), interpreter));
+            modules.Add(Summarize(address, read, answered.GetValueOrDefault(address), reader));
         }
 
         return new InventoryView(vehicle is null ? null : store.LatestFullScan(vehicle.Id), modules);
@@ -49,8 +58,8 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
         }
 
         var remembered = vehicle is null ? null : store.Modules(vehicle.Id).FirstOrDefault(m => m.Address == address);
-        var interpreter = Interpreter();
-        var summary = Summarize(address, read, remembered, interpreter);
+        var reader = ReaderFor(vehicle);
+        var summary = Summarize(address, read, remembered, reader);
         var module = read?.Module;
         var variant = module is null or { Immature: true } or { Sgbd: null } ? null : profile.Store?.Variant(module.Sgbd!);
         return new ModuleDetailView(
@@ -59,7 +68,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
             Hex(module?.RawIdentification),
             module?.FaultsStatus ?? ResultStatus.Ok,
             module?.FaultsProblem,
-            module?.Faults?.Select(f => Fault(interpreter, module, f, History(vehicle!.Id, address, f.Code))).ToList(),
+            module?.Faults?.Select(f => Fault(reader, module, f, History(vehicle!.Id, address, f.Code))).ToList(),
             module?.InfoStatus ?? ResultStatus.Ok,
             module?.Info?.Select(e => new InfoEntryView(e.Code, e.Code.ToString("X4"), FaultStatusView.From(e.Status.Raw),
                 variant?.InfoTexts.GetValueOrDefault(e.Code) is { } text
@@ -70,7 +79,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
     /// <summary>Cómo se llama una avería: en español si hay traducción; si no, como la describe la base de datos.</summary>
     public (string Text, bool Original) FaultName(ModuleScan module, ScannedFault fault)
     {
-        var description = Interpreter().Describe(module, fault, milestones.EngineCodesValidated);
+        var description = ReaderFor(null).Describe(module, fault);
         return (description.Title, description.TitleUntranslated);
     }
 
@@ -82,7 +91,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
             return [];
         }
 
-        var interpreter = Interpreter();
+        var reader = ReaderFor(vehicle);
         return store.LatestReads(vehicle.Id)
             .Where(r => r.Module is { Status: ResultStatus.Ok, Faults: not null })
             .SelectMany(r => r.Module.Faults!.Select(f => new ModuleFaultView(
@@ -90,7 +99,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
                 E90Modules.Find(r.Module.Address).ShortName,
                 r.ScanId,
                 r.At,
-                Fault(interpreter, r.Module, f, History(vehicle.Id, r.Module.Address, f.Code)))))
+                Fault(reader, r.Module, f, History(vehicle.Id, r.Module.Address, f.Code)))))
             .OrderByDescending(f => f.Fault.Severity.Level)
             .ThenBy(f => f.Address)
             .ThenBy(f => f.Fault.Code)
@@ -104,8 +113,8 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
             return null;
         }
 
-        var interpreter = Interpreter();
-        return ScanView.From(scan, (module, fault) => Fault(interpreter, module, fault, null));
+        var reader = ReaderFor(store.Vehicle(scan.VehicleId));
+        return ScanView.From(scan, (module, fault) => Fault(reader, module, fault, null));
     }
 
     public DiffView? Diff(long from, long to)
@@ -121,7 +130,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
                 "Son lecturas de dos coches distintos: no se comparan.", []);
         }
 
-        var interpreter = Interpreter();
+        var reader = ReaderFor(store.Vehicle(first.VehicleId));
         var modules = ScanComparison.Compare(first.Result, second.Result).Select(comparison =>
         {
             var before = first.Result.Modules.FirstOrDefault(m => m.Address == comparison.Address);
@@ -131,7 +140,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
             {
                 var module = fault.After is null ? before! : after!;
                 var scanned = module.Faults!.First(f => f.Code == fault.Code);
-                var description = interpreter.Describe(module, scanned, milestones.EngineCodesValidated);
+                var description = reader.Describe(module, scanned);
                 return new DiffFaultView(fault.Code, fault.Code.ToString("X4"),
                     description.Title,
                     fault.Before is { } b ? FaultStatusView.From(b) : null,
@@ -146,7 +155,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
         return new DiffView(from, to, first.Result.StartedAt, second.Result.StartedAt, null, modules);
     }
 
-    private ModuleSummary Summarize(byte address, ModuleRead? read, ModuleRecord? remembered, FaultInterpreter interpreter)
+    private ModuleSummary Summarize(byte address, ModuleRead? read, ModuleRecord? remembered, Reader reader)
     {
         var info = E90Modules.Find(address);
         var module = read?.Module;
@@ -159,7 +168,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
             _ => ModuleState.Faults,
         };
         var severities = module?.Faults?
-            .Select(f => interpreter.Describe(module, f, milestones.EngineCodesValidated).Severity.Level)
+            .Select(f => reader.Describe(module, f).Severity.Level)
             .ToList() ?? [];
         var sgbd = module?.Status == ResultStatus.Ok ? module.Sgbd : remembered?.Sgbd;
         return new ModuleSummary(
@@ -167,6 +176,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
             info.ShortName,
             info.Name,
             info.SafetyProtected,
+            info.NoWriteReason,
             state,
             Identified: sgbd is not null,
             sgbd,
@@ -183,9 +193,9 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
     }
 
     private FaultView Fault(
-        FaultInterpreter interpreter, ModuleScan module, ScannedFault fault, IReadOnlyList<FaultHistoryView>? history)
+        Reader reader, ModuleScan module, ScannedFault fault, IReadOnlyList<FaultHistoryView>? history)
     {
-        var description = interpreter.Describe(module, fault, milestones.EngineCodesValidated);
+        var description = reader.Describe(module, fault);
         return new FaultView(
             fault.Code,
             fault.Code.ToString("X4"),

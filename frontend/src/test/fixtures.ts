@@ -52,6 +52,7 @@ export function module(change: Partial<ModuleSummary> = {}): ModuleSummary {
     shortName: "DDE",
     name: "Motor",
     safetyProtected: false,
+    noWriteReason: null,
     state: "no_faults",
     identified: true,
     sgbd: "prueba",

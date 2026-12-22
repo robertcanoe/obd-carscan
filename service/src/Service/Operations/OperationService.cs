@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.Data.Sqlite;
 using ObdCarScan.Diagnostics.Modules;
 using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Diagnostics.Profile;
@@ -7,6 +8,7 @@ using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Diagnostics.Scanning;
 using ObdCarScan.Diagnostics.Sources;
 using ObdCarScan.Service.Faults;
+using ObdCarScan.Service.Live;
 using ObdCarScan.Service.Profiles;
 using ObdCarScan.Service.Realtime;
 using ObdCarScan.Service.Scans;
@@ -23,17 +25,15 @@ namespace ObdCarScan.Service.Operations;
 /// condiciones y guarda la copia previa; ejecutar envía una sola petición, una sola vez, y relee. Hoy la única
 /// operación es borrar averías (T-502).
 /// </summary>
+/// <remarks>
+/// Ninguna condición se da por buena por falta de datos: lo que no se puede leer, contrastar o reconocer bloquea la
+/// operación.
+/// </remarks>
 public sealed class OperationService
 {
     public const string ClearFaults = "clear-faults";
 
     private const string ClearFaultsTitle = "Borrar averías";
-
-    /// <summary>Tensión mínima de una escritura de servicio (criterio propio y conservador, sección 7.2).</summary>
-    private const double MinimumVoltage = 12.4;
-
-    /// <summary>Variación máxima durante la observación para considerarla estable (criterio propio).</summary>
-    private const double VoltageTolerance = 0.3;
 
     private const string ClearEffect =
         "Borra la memoria de averías de esta centralita, con los datos que guardó al aparecer cada una, y reinicia " +
@@ -44,7 +44,12 @@ public sealed class OperationService
     [
         new("ignition", "El contacto está puesto y el motor parado."),
         new("parked", "El coche está detenido, con el freno de mano puesto."),
+        new("charger", "El cargador o la fuente está conectado a la batería y encendido."),
     ];
+
+    private static readonly OperationConfirmation FirstOnImportantModule = new("first",
+        "Es el primer borrado en este coche y este módulo hace falta para circular. Ninguno de confort tiene averías con las " +
+        "que probar antes, y acepto empezar por este.");
 
     private readonly DiagnosisWorker _worker;
     private readonly DiagnosisSession _session;
@@ -53,8 +58,10 @@ public sealed class OperationService
     private readonly ProfileManager _profile;
     private readonly TelemetryService _telemetry;
     private readonly DiagnosisViews _views;
+    private readonly CatalogService _catalog;
     private readonly OperationPolicy _policy;
     private readonly Milestones _milestones;
+    private readonly OperationLog _operations;
     private readonly ClientHub _hub;
     private readonly LogStore _log;
     private readonly ServiceOptions _options;
@@ -65,8 +72,8 @@ public sealed class OperationService
 
     public OperationService(
         DiagnosisWorker worker, DiagnosisSession session, ScanService scans, ScanStore store, ProfileManager profile,
-        TelemetryService telemetry, DiagnosisViews views, OperationPolicy policy, Milestones milestones, ClientHub hub,
-        LogStore log, ServiceOptions options, TimeProvider time)
+        TelemetryService telemetry, DiagnosisViews views, CatalogService catalog, OperationPolicy policy,
+        Milestones milestones, OperationLog operations, ClientHub hub, LogStore log, ServiceOptions options, TimeProvider time)
     {
         _worker = worker;
         _session = session;
@@ -75,8 +82,10 @@ public sealed class OperationService
         _profile = profile;
         _telemetry = telemetry;
         _views = views;
+        _catalog = catalog;
         _policy = policy;
         _milestones = milestones;
+        _operations = operations;
         _hub = hub;
         _log = log;
         _options = options;
@@ -85,12 +94,13 @@ public sealed class OperationService
 
     /// <summary>Lo preparado, a la espera de la confirmación.</summary>
     /// <param name="Source">La conexión con la que se preparó: si se vuelve a conectar, no vale.</param>
-    /// <param name="Identification">Cómo se identificó el módulo, para comprobar que sigue siendo el mismo.</param>
+    /// <param name="Copy">El módulo tal como se leyó y guardó antes de borrar.</param>
     private sealed record Pending(
-        string Key, DateTimeOffset ExpiresAt, IDiagnosisSource Source, byte Address, string Sgbd, byte[] Identification,
-        long CopyScanId, IReadOnlyList<OperationFault> Faults);
-
-    private sealed record CarState(double Voltage, double Speed, double Rpm);
+        string Key, DateTimeOffset ExpiresAt, IDiagnosisSource Source, string Vin, ModuleScan Copy, long CopyScanId,
+        IReadOnlyList<OperationFault> Faults, IReadOnlyList<OperationConfirmation> Confirmations)
+    {
+        public byte Address => Copy.Address;
+    }
 
     public bool Busy
     {
@@ -113,6 +123,20 @@ public sealed class OperationService
 
         var reason = Unavailable(address);
         return [new(ClearFaults, ClearFaultsTitle, (int)OperationClass.ServiceWrite, reason is null, reason)];
+    }
+
+    /// <summary>Cómo acabó el último borrado de un módulo.</summary>
+    public LastOperation? Last(byte address) => _operations.Last(address);
+
+    /// <summary>
+    /// Al arrancar: lo que se envió y no llegó a terminar porque el programa se cerró queda como desconocido, y se dice.
+    /// </summary>
+    public void CloseInterrupted()
+    {
+        foreach (var module in _operations.CloseInterrupted())
+        {
+            _log.Audit("borrado de averías interrumpido", new { modulo = module, motivo = "el programa se cerró" });
+        }
     }
 
     /// <summary>Comprueba las condiciones, guarda la copia previa y devuelve la clave de un solo uso.</summary>
@@ -162,7 +186,7 @@ public sealed class OperationService
             }
 
             // Un error al confirmar no gasta la clave: todavía no se ha enviado nada.
-            if (ClearConfirmations.Any(c => request.Confirmations?.Contains(c.Id) != true))
+            if (pending.Confirmations.Any(c => request.Confirmations?.Contains(c.Id) != true))
             {
                 throw new OperationInputException("Marca todas las casillas.");
             }
@@ -200,8 +224,8 @@ public sealed class OperationService
     /// no hay coche que comprobar.
     /// </summary>
     private bool Offered(byte address) =>
-        (_options.Simulate || _milestones.Hito2Passed)
-        && !HardLimits.NeverWritten.Contains(address)
+        (_options.Simulate || _milestones.Hito2((_session.Vehicle ?? _store.CurrentVehicle())?.Vin)?.Passed == true)
+        && HardLimits.Writable.Contains(address)
         && _policy.Document.Rules.Any(r => r.Class == OperationClass.ServiceWrite
             && r.Matches(KwpRequests.ClearFaults) && r.Addresses?.Contains(address) == true);
 
@@ -212,15 +236,29 @@ public sealed class OperationService
             return "Antes confirma en Ajustes que tienes un cargador o fuente para el coche.";
         }
 
-        var snapshot = _session.Snapshot;
-        if (snapshot.State != ConnectionState.Connected)
+        if (_session.Snapshot.State != ConnectionState.Connected)
         {
             return "El coche no está conectado.";
         }
 
-        if (snapshot.Moving)
+        if (_session.Motion == Motion.Moving)
         {
             return "El coche se está moviendo.";
+        }
+
+        if (_session.Vehicle?.Vin is not { } vin)
+        {
+            return "Escanea antes el coche: sin leer su bastidor no se sabe cuál es.";
+        }
+
+        if (EngineProblem() is { } engine)
+        {
+            return engine;
+        }
+
+        if (!_options.Simulate && CarProblem(vin, address) is { } car)
+        {
+            return car;
         }
 
         var decision = _policy.Check(address, KwpRequests.ClearFaults, Addressing.Physical, _session.VariantAt(address));
@@ -229,9 +267,8 @@ public sealed class OperationService
             return decision.Reason;
         }
 
-        var faults = _store.CurrentVehicle() is { } vehicle
-            ? _store.LatestReads(vehicle.Id).FirstOrDefault(r => r.Module.Address == address)?.Module.Faults
-            : null;
+        var faults = _store.LatestReads(_session.Vehicle.Id)
+            .FirstOrDefault(r => r.Module.Address == address)?.Module.Faults;
         return faults switch
         {
             null => "Primero lee las averías de este módulo.",
@@ -239,6 +276,60 @@ public sealed class OperationService
             _ => null,
         };
     }
+
+    /// <summary>
+    /// Que el motor y el coche están parados y la batería aguanta lo dice la DDE: si sus tablas no son las comprobadas, o le
+    /// falta algún dato, no se sabe.
+    /// </summary>
+    private string? EngineProblem()
+    {
+        if (_session.VariantAt(KwpRequests.EngineAddress) is not { IsImmature: false } engine)
+        {
+            return "La DDE no está identificada: no se puede comprobar si el motor está parado ni la batería.";
+        }
+
+        if (!_policy.IsDocumented(engine))
+        {
+            return $"Las tablas de la DDE ({engine.Sgbd}) no son las que se comprobaron: no se puede saber con ellas si el " +
+                "motor está parado ni la batería.";
+        }
+
+        var missing = CarState.Parameters.Where(p => engine.Parameter(p) is not { Size: > 0 }).ToList();
+        return missing.Count == 0
+            ? null
+            : $"La DDE no tiene los valores con los que se comprueba que se puede escribir: {string.Join(", ", missing)}.";
+    }
+
+    /// <summary>Lo que tiene que haberse comprobado antes en este mismo coche.</summary>
+    private string? CarProblem(string vin, byte address)
+    {
+        var engine = _session.VariantAt(KwpRequests.EngineAddress)!;
+        var validated = _catalog.Validated(vin, engine.Sgbd);
+        var pending = CarState.Validated.Where(p => !validated.ContainsKey(p))
+            .Select(p => CatalogService.Label(engine, engine.Parameter(p)!)).ToList();
+        if (pending.Count > 0)
+        {
+            return $"Falta contrastar en este coche, en «En vivo»: {string.Join(", ", pending)}. De esos valores depende " +
+                "saber que está parado y con batería.";
+        }
+
+        return FirstOnImportant(vin, address) && ComfortWithFaults() is { Count: > 0 } better
+            ? $"Es el primer borrado en este coche: empieza por {string.Join(" o ", better)}, que no afecta a la marcha. Este " +
+                "se habilita cuando uno haya salido bien."
+            : null;
+    }
+
+    /// <summary>Si sería el primer borrado en ese coche y en un módulo que hace falta para circular.</summary>
+    private bool FirstOnImportant(string vin, byte address) =>
+        !_options.Simulate && _milestones.Hito3(vin) is null && !HardLimits.Comfort.Contains(address);
+
+    /// <summary>Los módulos de confort con averías que se podrían borrar: si hay alguno, se empieza por él.</summary>
+    private List<string> ComfortWithFaults() => _store.LatestReads(_session.Vehicle!.Id)
+        .Where(r => HardLimits.Comfort.Contains(r.Module.Address) && r.Module.Faults is { Count: > 0 }
+            && _policy.Check(r.Module.Address, KwpRequests.ClearFaults, Addressing.Physical,
+                _session.VariantAt(r.Module.Address)).Allowed)
+        .Select(r => E90Modules.Find(r.Module.Address).ShortName)
+        .ToList();
 
     private void CheckIdle()
     {
@@ -262,72 +353,32 @@ public sealed class OperationService
     private static bool SameKey(string expected, string? given) =>
         CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(given ?? ""));
 
-    /// <summary>Tensión, velocidad y régimen tal como los da la DDE ahora.</summary>
+    /// <summary>Lo que dice la DDE ahora del estado del coche.</summary>
     private (CarState? State, string? Problem) ReadState(IDiagnosisSource source)
     {
-        var engine = _session.VariantAt(KwpRequests.EngineAddress);
-        var parameters = engine is null or { IsImmature: true }
-            ? []
-            : new[]
-                {
-                    DiagnosisSession.VoltageParameter, DiagnosisSession.SpeedParameter,
-                    DiagnosisSession.EngineSpeedParameter,
-                }
-                .Select(engine.Parameter)
-                .OfType<ParameterDefinition>()
-                .Where(p => p.Size > 0)
-                .ToList();
-        if (parameters.Count != 3)
+        if (EngineProblem() is { } problem)
         {
-            return (null, "La DDE no está identificada: no se pueden comprobar la tensión, la velocidad ni el motor.");
+            return (null, problem);
         }
 
-        var values = source.ReadEngineValues(parameters, define: false);
+        var engine = _session.VariantAt(KwpRequests.EngineAddress)!;
+        var values = source.ReadEngineValues([.. CarState.Parameters.Select(p => engine.Parameter(p)!)], define: false);
         if (!values.IsOk)
         {
-            return (null, $"No se han podido leer la tensión y el motor: {values.Problem}");
+            return (null, $"No se han podido leer la tensión, la velocidad y el motor: {values.Problem}");
         }
 
         _session.Apply(values.Value!);
-        var read = values.Value!.ToDictionary(v => v.Parameter.Name);
-        return (new CarState(
-            DiagnosisSession.Volts(read[DiagnosisSession.VoltageParameter]),
-            read[DiagnosisSession.SpeedParameter].Value,
-            read[DiagnosisSession.EngineSpeedParameter].Value), null);
+        return (CarState.From(values.Value!), null);
     }
 
-    private static string? Unmet(CarState state) =>
-        state.Speed > 0 ? "El coche se está moviendo."
-        : state.Rpm >= 1 ? "El motor está en marcha: páralo y deja el contacto puesto."
-        : state.Voltage < MinimumVoltage ? $"La batería está a {Volts(state.Voltage)} V y hacen falta " +
-            $"{Volts(MinimumVoltage)} V o más."
-        : null;
-
-    /// <param name="observed">Si la tensión se ha observado durante todo el tiempo previsto.</param>
-    private List<OperationCondition> Conditions(CarState state, double spread, bool observed, long copyScanId) =>
-    [
-        new("copy", $"Copia de las averías guardada (lectura n.º {copyScanId})", true),
-        new("speed", state.Speed > 0 ? "El coche se está moviendo" : "Coche detenido (0 km/h)", state.Speed <= 0),
-        new("engine", state.Rpm >= 1
-            ? $"Motor en marcha ({state.Rpm:0} rpm): páralo y deja el contacto puesto"
-            : "Motor parado", state.Rpm < 1),
-        state.Voltage < MinimumVoltage
-            ? new("voltage", $"Batería a {Volts(state.Voltage)} V: hacen falta {Volts(MinimumVoltage)} V o más", false)
-            : spread > VoltageTolerance
-                ? new("voltage", $"Tensión inestable: ha variado {Volts(spread)} V", false)
-                : new("voltage", observed
-                    ? $"Batería a {Volts(state.Voltage)} V, estable {_options.VoltageWindow.TotalSeconds:0} s"
-                    : $"Batería a {Volts(state.Voltage)} V", true),
-    ];
-
-    private static string Volts(double value) => value.ToString("0.0#", SpanishCulture.Value);
-
     /// <summary>Relee un módulo como un reintento de escaneo, petición a petición, y lo guarda.</summary>
-    private sealed class ModuleReread(OperationService service, IDiagnosisSource source, byte address)
+    private sealed class ModuleReread(OperationService service, IDiagnosisSource source, string vin, byte address)
     {
         private readonly Scanner _scanner = new(source, service._profile.Store, service._time);
         private IEnumerator<ScanProgress>? _steps;
 
+        /// <summary>Null si no se ha podido guardar.</summary>
         public long? ScanId { get; private set; }
 
         public ModuleScan? Module { get; private set; }
@@ -341,9 +392,17 @@ public sealed class OperationService
                 return false;
             }
 
-            var result = _scanner.Result!;
-            ScanId = service._scans.Save(result)?.Id;
+            var result = _scanner.Result! with { Vin = vin, Voltage = service._session.Snapshot.Voltage };
             Module = result.Modules.FirstOrDefault(m => m.Address == address);
+            try
+            {
+                ScanId = service._scans.Save(result)?.Id;
+            }
+            catch (SqliteException)
+            {
+                // Lo leído vale igual para decir en qué quedó; quien necesite la copia mira si se guardó.
+            }
+
             return true;
         }
     }
@@ -391,7 +450,8 @@ public sealed class OperationService
     {
         private readonly TaskCompletionSource<PreparedOperation> _completion =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly List<double> _voltages = [];
+        private readonly List<CarState> _observed = [];
+        private string? _vin;
         private ModuleReread? _copy;
         private ModuleScan? _module;
         private DateTimeOffset _windowStart;
@@ -400,14 +460,9 @@ public sealed class OperationService
 
         public override bool Step()
         {
-            if (_copy is null)
+            if (Source is null && !Start("Preparando el borrado de averías"))
             {
-                if (!Start("Preparando el borrado de averías"))
-                {
-                    return Fail("No hay conexión con el cable.");
-                }
-
-                _copy = new ModuleReread(Service, Source!, address);
+                return Fail("No hay conexión con el cable.");
             }
 
             if (!SameConnection)
@@ -415,12 +470,33 @@ public sealed class OperationService
                 return Fail("Se cerró la conexión.");
             }
 
-            return _module is null ? Copy() : Observe();
+            return _vin is null ? Identify() : _module is null ? Copy() : Observe();
         }
 
         public override void Cancelled() => Fail("Se ha cancelado la preparación.");
 
-        public override void Failed(Exception error) => Fail($"Error interno: {error.Message}");
+        public override void Failed(Exception error) => Fail(
+            error is PolicyViolationException ? error.Message : $"Error interno: {error.Message}");
+
+        /// <summary>Que sea el coche que se cree: el bastidor se lee otra vez, ahora.</summary>
+        private bool Identify()
+        {
+            Progress(address, "Comprobando qué coche es");
+            var vin = Source!.ReadVin();
+            if (!vin.IsOk)
+            {
+                return Fail($"No se ha podido leer el bastidor: sin saber qué coche es no se borra nada. {vin.Problem}");
+            }
+
+            if (vin.Value != Service._session.Vehicle?.Vin)
+            {
+                return Fail("El bastidor no es el del coche escaneado. Vuelve a escanear.");
+            }
+
+            _vin = vin.Value;
+            _copy = new ModuleReread(Service, Source!, _vin!, address);
+            return false;
+        }
 
         /// <summary>La lectura previa que exige T-502, guardada como un reintento del módulo.</summary>
         private bool Copy()
@@ -431,14 +507,27 @@ public sealed class OperationService
                 return false;
             }
 
-            if (_copy.Module is not { Status: ResultStatus.Ok, Faults: { } faults } || _copy.ScanId is null)
+            if (_copy.Module is not { Status: ResultStatus.Ok, Faults: { } faults, RawIdentification: not null } module)
             {
                 return Fail("No se han podido leer las averías: sin copia previa no se borra nada.");
+            }
+
+            if (_copy.ScanId is null)
+            {
+                return Fail("No se ha podido guardar la copia de las averías: sin ella no se borra nada.");
             }
 
             if (faults.Count == 0)
             {
                 return Fail("No hay averías que borrar.");
+            }
+
+            // Lo que se borra no se recupera: la copia tiene que llevar también el detalle de cada una.
+            if (faults.Where(f => f.DetailStatus != ResultStatus.Ok).Select(f => f.Code.ToString("X4")).ToList()
+                is { Count: > 0 } incomplete)
+            {
+                return Fail($"No se ha podido leer el detalle de {string.Join(", ", incomplete)}: la copia estaría incompleta " +
+                    "y no se borra nada.");
             }
 
             var decision = Service._policy.Check(
@@ -448,7 +537,7 @@ public sealed class OperationService
                 return Fail(decision.Reason);
             }
 
-            _module = _copy.Module;
+            _module = module;
             _windowStart = Service._time.GetUtcNow();
             return false;
         }
@@ -462,22 +551,23 @@ public sealed class OperationService
                 return Fail(problem!);
             }
 
-            _voltages.Add(state.Voltage);
+            _observed.Add(state);
             var elapsed = Service._time.GetUtcNow() - _windowStart;
             var window = Service._options.VoltageWindow;
-            var spread = _voltages.Max() - _voltages.Min();
-            var ready = Unmet(state) is null && spread <= VoltageTolerance;
-            if (ready && elapsed < window)
+            var done = elapsed >= window;
+            var conditions = CarConditions.Evaluate(_observed, done ? window : null);
+            var met = conditions.All(c => c.Met);
+            if (met && !done)
             {
                 Progress(address, $"Comprobando la tensión ({(int)elapsed.TotalSeconds} de {window.TotalSeconds:0} s)");
                 NotBefore = Service._time.GetUtcNow() + Service._options.VoltageSampling;
                 return false;
             }
 
-            return Complete(state, spread, ready, elapsed >= window);
+            return Complete(conditions, met);
         }
 
-        private bool Complete(CarState state, double spread, bool ready, bool observed)
+        private bool Complete(IReadOnlyList<OperationCondition> car, bool ready)
         {
             if (CancelRequested)
             {
@@ -490,7 +580,15 @@ public sealed class OperationService
                 var (text, original) = Service._views.FaultName(_module, f);
                 return new OperationFault(f.Code, f.Code.ToString("X4"), text, original, new FaultStatus(f.Status).IsPresent);
             }).ToList();
-            var conditions = Service.Conditions(state, spread, observed, copyId);
+            IReadOnlyList<OperationCondition> conditions =
+            [
+                new("car", $"Es el coche escaneado (bastidor {Vin.Mask(_vin!)})", true),
+                new("copy", $"Copia de las averías y de su detalle guardada (lectura n.º {copyId})", true),
+                .. car,
+            ];
+            var confirmations = Service.FirstOnImportant(_vin!, address)
+                ? [.. ClearConfirmations, FirstOnImportantModule]
+                : ClearConfirmations;
             string? key = null;
             DateTimeOffset? expires = null;
             if (ready)
@@ -502,8 +600,8 @@ public sealed class OperationService
                     // Cancel() marca el trabajo con este mismo cerrojo: una clave cancelada no llega a guardarse.
                     if (!CancelRequested)
                     {
-                        Service._pending = new Pending(key, expires.Value, Source!, address, _module.Sgbd!,
-                            _module.RawIdentification!, copyId, faults);
+                        Service._pending =
+                            new Pending(key, expires.Value, Source!, _vin!, _module, copyId, faults, confirmations);
                     }
                 }
             }
@@ -517,7 +615,7 @@ public sealed class OperationService
             });
             _completion.TrySetResult(new PreparedOperation(
                 key, expires, ClearFaults, ClearFaultsTitle, address, E90Modules.Find(address).ShortName, ClearEffect,
-                conditions, ClearConfirmations, faults, copyId));
+                conditions, confirmations, faults, copyId));
             return true;
         }
 
@@ -536,61 +634,94 @@ public sealed class OperationService
             new(TaskCreationOptions.RunContinuationsAsynchronously);
         private Phase _phase;
         private bool _sent;
+        private bool _reported;
         private SourceResult<bool>? _write;
         private ModuleReread? _after;
 
         private enum Phase
         {
-            CheckConditions,
             CheckModule,
+            CheckFaults,
+            CheckConditions,
             Write,
             Reread,
         }
 
         public Task<OperationResult> Completion => _completion.Task;
 
-        public override bool Step() => _phase switch
+        public override bool Step()
         {
-            Phase.CheckConditions => CheckConditions(),
-            Phase.CheckModule => CheckModule(),
-            Phase.Write => Write(),
-            _ => Reread(),
-        };
-
-        public override void Cancelled() => Interrupted("Se ha cancelado.");
-
-        public override void Failed(Exception error) => Interrupted($"Error interno: {error.Message}");
-
-        /// <summary>Se comprueban otra vez: desde la preparación han podido pasar hasta 60 segundos.</summary>
-        private bool CheckConditions()
-        {
-            _phase = Phase.CheckModule;
-            if (!Start("Borrando averías") || Source != pending.Source)
+            if (Source is null && (!Start("Borrando averías") || Source != pending.Source))
             {
                 return Abort("La conexión ha cambiado desde la preparación: vuelve a empezar.");
             }
 
+            if (!_sent && !SameConnection)
+            {
+                return Abort("Se cerró la conexión.");
+            }
+
+            return _phase switch
+            {
+                Phase.CheckModule => CheckModule(),
+                Phase.CheckFaults => CheckFaults(),
+                Phase.CheckConditions => CheckConditions(),
+                Phase.Write => Write(),
+                _ => Reread(),
+            };
+        }
+
+        public override void Cancelled() => Interrupted("Se ha cancelado.");
+
+        public override void Failed(Exception error) => Interrupted(
+            error is PolicyViolationException ? error.Message : $"Error interno: {error.Message}");
+
+        /// <summary>Que siga siendo la misma centralita: el cable podría estar ya en otro coche.</summary>
+        private bool CheckModule()
+        {
+            var identification = Source!.Identify(pending.Address);
+            if (identification.Raw?.AsSpan().SequenceEqual(pending.Copy.RawIdentification) != true)
+            {
+                return Abort("El módulo ya no se identifica como al preparar: vuelve a empezar.");
+            }
+
+            _phase = Phase.CheckFaults;
+            return false;
+        }
+
+        /// <summary>
+        /// Desde la copia ha podido aparecer otra avería: se borraría sin que nadie la hubiera visto ni quedara guardada.
+        /// </summary>
+        private bool CheckFaults()
+        {
+            var now = Source!.ReadFaults(pending.Address);
+            if (!now.IsOk)
+            {
+                return Abort($"No se ha podido comprobar que las averías sean las de la copia: {now.Problem}");
+            }
+
+            var before = pending.Copy.Faults!.Select(f => (f.Code, f.Status)).Order();
+            if (!now.Value!.Select(f => (f.Code, f.Status.Raw)).Order().SequenceEqual(before))
+            {
+                return Abort("Las averías han cambiado desde que se guardó la copia: vuelve a empezar.");
+            }
+
+            _phase = Phase.CheckConditions;
+            return false;
+        }
+
+        /// <summary>Lo último antes de enviar: desde la preparación han podido pasar hasta 60 segundos.</summary>
+        private bool CheckConditions()
+        {
             var (state, problem) = Service.ReadState(Source!);
             if (state is null)
             {
                 return Abort(problem!);
             }
 
-            return Unmet(state) is { } reason ? Abort(reason) : false;
-        }
-
-        /// <summary>Que siga siendo la misma centralita: el cable podría estar ya en otro coche.</summary>
-        private bool CheckModule()
-        {
-            if (!SameConnection)
+            if (CarConditions.Unmet(state) is { } reason)
             {
-                return Abort("Se cerró la conexión.");
-            }
-
-            var identification = Source!.Identify(pending.Address);
-            if (identification.Raw?.AsSpan().SequenceEqual(pending.Identification) != true)
-            {
-                return Abort("El módulo ya no se identifica como al preparar: vuelve a empezar.");
+                return Abort(reason);
             }
 
             _phase = Phase.Write;
@@ -599,13 +730,8 @@ public sealed class OperationService
 
         private bool Write()
         {
-            if (!SameConnection)
-            {
-                return Abort("Se cerró la conexión.");
-            }
-
             var variant = Service._session.VariantAt(pending.Address);
-            if (variant?.Sgbd != pending.Sgbd)
+            if (variant?.Sgbd != pending.Copy.Sgbd)
             {
                 return Abort("La variante identificada del módulo ha cambiado.");
             }
@@ -618,6 +744,15 @@ public sealed class OperationService
             }
 
             Progress(pending.Address, "Borrando");
+            try
+            {
+                Service._operations.WillSend(Id, pending.Address, E90Modules.Find(pending.Address).ShortName, pending.CopyScanId);
+            }
+            catch (SqliteException e)
+            {
+                return Abort($"no se puede anotar la operación en el registro ({e.Message}).");
+            }
+
             // Antes de enviar: si algo falla a partir de aquí, no se sabe si la centralita lo hizo.
             _sent = true;
             _phase = Phase.Reread;
@@ -643,15 +778,20 @@ public sealed class OperationService
             }
 
             Progress(pending.Address, "Releyendo las averías");
-            _after ??= new ModuleReread(Service, Source!, pending.Address);
+            _after ??= new ModuleReread(Service, Source!, pending.Vin, pending.Address);
             return _after.Step() && Complete(_after);
         }
 
         private void Interrupted(string reason)
         {
+            if (_reported)
+            {
+                return;
+            }
+
             if (_sent)
             {
-                Complete(null);
+                Complete(_after?.Module is null ? null : _after);
             }
             else
             {
@@ -664,11 +804,9 @@ public sealed class OperationService
         private bool Complete(ModuleReread? after)
         {
             var read = after?.Module is { Status: ResultStatus.Ok, Faults: { } list } ? list : null;
-            var faults = pending.Faults
-                .Select(f => new OperationFaultResult(f.Code, f.CodeHex, f.Text, f.Original,
-                    read is null ? FaultOutcome.Unread
-                    : read.Any(r => r.Code == f.Code) ? FaultOutcome.Present
-                    : FaultOutcome.Cleared))
+            var faults = pending.Copy.Faults!
+                .Zip(pending.Faults, (before, shown) => new OperationFaultResult(shown.Code, shown.CodeHex, shown.Text,
+                    shown.Original, Compare(before, read)))
                 .ToList();
             foreach (var added in read?.Where(r => pending.Faults.All(f => f.Code != r.Code)) ?? [])
             {
@@ -677,48 +815,35 @@ public sealed class OperationService
                     added.Code, added.Code.ToString("X4"), text, original, FaultOutcome.New));
             }
 
-            var (outcome, message) = Describe(_write, read is not null, faults);
+            var (outcome, message) = ClearOutcome.Describe(_write, read is not null, faults);
             return Report(outcome, message, faults, after?.ScanId);
         }
 
-        private static (OperationOutcome, string) Describe(
-            SourceResult<bool>? write, bool reread, IReadOnlyList<OperationFaultResult> faults)
-        {
-            var gone = faults.Count(f => f.Result == FaultOutcome.Cleared);
-            var present = faults.Count(f => f.Result == FaultOutcome.Present);
-            var found = faults.Count(f => f.Result == FaultOutcome.New);
-            var after = reread
-                ? $" Al releer, {Count(gone, "ya no está", "ya no están")} y {Count(present, "sigue", "siguen")}."
-                : " No se han podido releer las averías: escanea el módulo para ver cómo quedó.";
-            if (write is { IsOk: true })
-            {
-                if (!reread)
-                {
-                    return (OperationOutcome.Unknown, "La centralita aceptó el borrado, pero no se han podido releer las " +
-                        "averías: escanea el módulo para ver cómo quedó.");
-                }
+        private static FaultOutcome Compare(ScannedFault before, IReadOnlyList<ScannedFault>? read) =>
+            read is null ? FaultOutcome.Unread : ClearOutcome.Compare(before, read.FirstOrDefault(r => r.Code == before.Code));
 
-                var message = present == 0
-                    ? "Borrado y comprobado: al releer no queda ninguna de las anteriores. Si su causa sigue, pueden " +
-                      "volver al arrancar o circular."
-                    : $"Borrado y comprobado: {Count(gone, "borrada", "borradas")} y {Count(present, "ha vuelto", "han vuelto")}, " +
-                      "señal de que su causa sigue presente.";
-                return (OperationOutcome.Verified,
-                    found > 0 ? $"{message} Además, {Count(found, "nueva", "nuevas")}." : message);
-            }
-
-            return write is { Status: ResultStatus.Rejected }
-                ? (OperationOutcome.Rejected, $"La centralita ha rechazado el borrado ({write.Problem}).{after}")
-                : (OperationOutcome.Unknown,
-                    $"No se sabe si la centralita borró ({write?.Problem ?? "no hubo respuesta"}) y no se ha vuelto a enviar.{after}");
-        }
-
-        private static string Count(int number, string one, string many) => $"{number} {(number == 1 ? one : many)}";
-
+        /// <summary>
+        /// Da el resultado pase lo que pase: si no se puede anotar, queda sin terminar en el registro y el próximo arranque lo
+        /// dirá.
+        /// </summary>
         private bool Report(
             OperationOutcome outcome, string message, IReadOnlyList<OperationFaultResult> faults, long? afterScanId)
         {
-            Release();
+            _reported = true;
+            var result = new OperationResult(outcome, message, faults, pending.CopyScanId, afterScanId);
+            try
+            {
+                Service._operations.Finish(Id, pending.Address, result);
+                if (outcome == OperationOutcome.Verified && !Service._options.Simulate)
+                {
+                    Service._milestones.FirstClear(new Milestone3(Service._time.GetUtcNow(), pending.Vin, pending.Address));
+                }
+            }
+            catch (SqliteException e)
+            {
+                result = result with { Message = $"{message} El resultado no se ha podido guardar: {e.Message}" };
+            }
+
             Service._log.Audit("borrado de averías", new
             {
                 modulo = pending.Address.ToString("X2"),
@@ -726,11 +851,10 @@ public sealed class OperationService
                 detalle = message,
                 copia = pending.CopyScanId,
                 relectura = afterScanId,
-                borradas = faults.Where(f => f.Result == FaultOutcome.Cleared).Select(f => f.CodeHex).ToList(),
-                presentes = faults.Where(f => f.Result == FaultOutcome.Present).Select(f => f.CodeHex).ToList(),
-                nuevas = faults.Where(f => f.Result == FaultOutcome.New).Select(f => f.CodeHex).ToList(),
+                averias = faults.Select(f => $"{f.CodeHex} {f.Result}").ToList(),
             });
-            _completion.TrySetResult(new OperationResult(outcome, message, faults, pending.CopyScanId, afterScanId));
+            Release();
+            _completion.TrySetResult(result);
             return true;
         }
     }

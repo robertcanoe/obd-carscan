@@ -140,9 +140,9 @@ export function Centralita({ address }: { address: string }) {
         {look.label}
         {summary.readAt && <span className="text-sm font-normal text-muted">leído {when(summary.readAt)}</span>}
       </p>
-      {summary.safetyProtected && (
-        <p className="flex items-center gap-2 text-sm text-muted">
-          <Tag>Módulo de seguridad</Tag> La aplicación solo lo lee.
+      {summary.noWriteReason && (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
+          <Tag>Solo lectura</Tag> La aplicación no escribe en este módulo. {summary.noWriteReason}
         </p>
       )}
       <Identification detail={data} />

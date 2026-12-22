@@ -15,9 +15,12 @@ public static class LiveEndpoints
     {
         api.MapGet("/parameters", (CatalogService catalog) => TypedResults.Ok(catalog.Catalog()));
 
-        control.MapPut("/parameters/{name}/validation", Results<NoContent, NotFound> (
+        control.MapPut("/parameters/{name}/validation", Results<NoContent, NotFound, Conflict<ErrorResponse>> (
             string name, ValidationRequest request, CatalogService catalog) =>
-            catalog.Validate(name, request.Validated) ? TypedResults.NoContent() : TypedResults.NotFound());
+            !catalog.Exists(name) ? TypedResults.NotFound()
+            : catalog.Validate(name, request.Validated) is { } problem
+                ? TypedResults.Conflict(new ErrorResponse(problem))
+                : TypedResults.NoContent());
 
         api.MapGet("/panels", (PanelStore panels) => TypedResults.Ok(panels.Get()));
 

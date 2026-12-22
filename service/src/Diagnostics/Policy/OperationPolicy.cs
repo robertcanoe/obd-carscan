@@ -13,7 +13,7 @@ public sealed record PolicyDecision(bool Allowed, string Reason, PolicyRule? Rul
 /// petición, las reglas, la dirección, los argumentos y la variante.
 /// </summary>
 /// <param name="simulatedCable">
-/// Con el cable simulado no hay ninguna centralita que dañar: no se exige que las tablas sean las revisadas
+/// Con el cable simulado no hay ninguna centralita que dañar: no se exige que las tablas sean las que se comprobaron
 /// (así se puede probar una escritura con datos inventados). Los demás límites se aplican igual.
 /// </param>
 public sealed class OperationPolicy(PolicyDocument document, bool simulatedCable = false)
@@ -33,7 +33,7 @@ public sealed class OperationPolicy(PolicyDocument document, bool simulatedCable
         }
 
         if (shape != OperationClass.Read
-            && (addressing == Addressing.Functional || HardLimits.NeverWritten.Contains(address)))
+            && (addressing == Addressing.Functional || !HardLimits.Writable.Contains(address)))
         {
             return PolicyDecision.Deny("En este módulo no se escribe.");
         }
@@ -60,16 +60,24 @@ public sealed class OperationPolicy(PolicyDocument document, bool simulatedCable
                 return PolicyDecision.Deny("Para escribir hace falta una variante identificada y madura.");
             }
 
-            if (!simulatedCable
-                && (!Document.ReviewedVariants.TryGetValue(variant.Sgbd, out var reviewed)
-                    || !string.Equals(reviewed, variant.Fingerprint, StringComparison.Ordinal)))
+            if (!variant.Documents(DocumentedServices.ClearAllFaults))
             {
-                return PolicyDecision.Deny($"Las tablas de {variant.Sgbd} no coinciden con las revisadas: solo lectura.");
+                return PolicyDecision.Deny($"BMW no documenta cómo borrar todas las averías de {variant.Sgbd}: solo lectura.");
+            }
+
+            if (!IsDocumented(variant))
+            {
+                return PolicyDecision.Deny($"Las tablas de {variant.Sgbd} no son las que se comprobaron: solo lectura.");
             }
         }
 
         return new PolicyDecision(true, "Permitida", rule);
     }
+
+    /// <summary>Si sus tablas son, byte a byte, las que se comprobaron para poder escribir.</summary>
+    public bool IsDocumented(VariantData variant) => simulatedCable
+        || (Document.DocumentedVariants.TryGetValue(variant.Sgbd, out var known)
+            && string.Equals(known, variant.Fingerprint, StringComparison.Ordinal));
 
     private static string? CheckLiveParameters(ReadOnlySpan<byte> ids, VariantData? variant)
     {

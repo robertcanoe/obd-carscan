@@ -107,6 +107,16 @@ public sealed class RecordingStore(Database database)
         r => new StoredSample(r.GetInt64(0), Unpack((byte[])r.GetValue(1))),
         ("$id", id), ("$from", fromMs), ("$to", toMs)));
 
+    /// <summary>El valor más alto de un parámetro en las grabaciones de un coche, o null si no se ha grabado.</summary>
+    public double? Highest(long vehicleId, string parameter) => database.Read(c => c.Query(
+        """
+        SELECT c.position, s.vals FROM recording r JOIN channel c ON c.recording_id = r.id AND c.parameter = $parameter
+        JOIN sample s ON s.recording_id = r.id WHERE r.vehicle_id = $vehicle
+        """,
+        r => (double)Unpack((byte[])r.GetValue(1))[r.GetInt32(0)],
+        ("$vehicle", vehicleId), ("$parameter", parameter))
+        .Where(double.IsFinite).Select(v => (double?)v).Max());
+
     public bool Delete(long id) => database.Write(c =>
         c.Execute("DELETE FROM recording WHERE id = $id", ("$id", id)) > 0);
 

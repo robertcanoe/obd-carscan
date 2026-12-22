@@ -212,6 +212,9 @@ public static class DemoProfile
             P("IKMRE3", 0x0400, u32, "m", "1"), P("IKMRE4", 0x0401, u32, "m", "1"),
             P("PFltRgn_tiSnceRgn", 0x0408, u32, "s", "1"), P("PFltRgn_ctRgnSucEEP_mp", 0x0407, u16, "-", "1"),
             P("PCBS_lSumDPFChng", 0x0BA5, u32, "km", "10"),
+            // Los que contrastan la tensión, la velocidad, el régimen y el contacto antes de escribir.
+            P("IUBAT", 0x0042, u16, "Volt", "0.001"), P("IVKMH", 0x0B40, u16, "km/h", "0.004578"),
+            P("OBD_PID0C_Epm_nEngRaw", 0x000C, u16, "rpm", "0.25"), P("T15_stRaw", 0x0EDA, u8, "-", "1"),
         ];
     }
 

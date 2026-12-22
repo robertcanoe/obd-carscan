@@ -30,7 +30,8 @@ export function Backup() {
       </h3>
       <p className="text-sm text-muted">
         Escaneos, libro, grabaciones, ajustes y registro en un solo fichero. Lleva el bastidor de tu coche: guárdalo como
-        un documento privado. El perfil del E90 no va dentro: en otro equipo se genera de nuevo.
+        un documento privado. El perfil del E90 no va dentro: en otro equipo se genera de nuevo. Una copia del simulador
+        solo se restaura en el simulador.
       </p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="button" onClick={() => act(() => download("/api/backup", "obd-carscan-copia.sqlite"))}>
@@ -66,7 +67,10 @@ export function Backup() {
             Todos los datos de esta instalación se sustituyen por los de «{file.name}». Antes se guarda una copia de los
             actuales en la carpeta de datos.
           </p>
-          <p className="text-muted">Las comprobaciones del hito 2 y el cargador no se restauran: se quedan como estén aquí.</p>
+          <p className="text-muted">
+            Lo que se comprobó en el coche no viaja en una copia. Las comprobaciones de aquí se quedan, pero dejan de valer si
+            la lectura en la que se apoyan ya no está.
+          </p>
         </ConfirmDialog>
       )}
     </section>

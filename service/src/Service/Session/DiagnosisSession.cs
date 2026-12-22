@@ -67,6 +67,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     // Los escribe el hilo de diagnosis y los leen las peticiones HTTP.
     private readonly ConcurrentDictionary<byte, string?> _inventory = [];
     private readonly ConcurrentDictionary<byte, Identification> _identified = [];
+    private readonly ConcurrentDictionary<string, double> _highest = [];
     private readonly bool _simulated;
 
     private IEcuBus? _bus;
@@ -153,6 +154,9 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
 
     public void Recognize(VehicleRecord? vehicle) => _vehicle = vehicle;
 
+    /// <summary>El valor más alto de un parámetro visto en esta conexión, o null si no se ha leído.</summary>
+    public double? Highest(string parameter) => _highest.TryGetValue(parameter, out var value) ? value : null;
+
     public Identification? IdentificationAt(byte address) => _identified.GetValueOrDefault(address);
 
     public string? SgbdAt(byte address) => _inventory.GetValueOrDefault(address);
@@ -208,6 +212,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         var changed = false;
         foreach (var value in values)
         {
+            _highest.AddOrUpdate(value.Parameter.Name, value.Value, (_, before) => Math.Max(before, value.Value));
             if (value.Parameter.Name == VoltageParameter)
             {
                 _voltage = Volts(value);
@@ -408,6 +413,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     {
         _inventory.Clear();
         _identified.Clear();
+        _highest.Clear();
         _vehicle = null;
     }
 

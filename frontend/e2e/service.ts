@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const PORT = 8799;
+const PORT = Number(process.env.OBDCS_E2E_PORT ?? 8799);
 
 function built(project: string, assembly: string): string {
   const path = ["Release", "Debug"]

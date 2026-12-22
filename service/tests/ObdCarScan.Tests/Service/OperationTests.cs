@@ -2,8 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ObdCarScan.CableSimulator;
-using ObdCarScan.DemoData;
-using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Service;
 using ObdCarScan.Service.Api;
 using ObdCarScan.Tests.Support;
@@ -13,87 +11,14 @@ namespace ObdCarScan.Tests.Service;
 /// <summary>T-501 (preparar y ejecutar) y T-502 (borrado de averías), contra el simulador.</summary>
 public sealed class OperationTests
 {
-    private static readonly byte[] Clear = [0x14, 0xFF, 0xFF];
+    private static readonly byte[] Clear = ClearSetup.Clear;
 
-    private sealed record Setup(RunningService Service, TestWindow Window) : IAsyncDisposable
-    {
-        public SimulatedCable Cable => Service.Cable;
+    private static Task<ClearSetup> Start(Func<ServiceOptions, ServiceOptions>? configure = null) =>
+        ClearSetup.Start(configure: configure);
 
-        public SimulatedEcu Engine => Cable.Car.Ecu(0x12);
+    private static Dictionary<string, string> Results(JsonElement result) => ClearSetup.Results(result);
 
-        public int Writes => Cable.Requests.Count(r => r.Data.SequenceEqual(Clear));
-
-        public async ValueTask DisposeAsync()
-        {
-            await Window.DisposeAsync();
-            await Service.DisposeAsync();
-        }
-
-        public Task<HttpResponseMessage> Send(HttpMethod method, string path, object? body = null) =>
-            Service.Send(method, path, Window, body);
-
-        public async Task<JsonElement> Json(HttpMethod method, string path, object? body = null)
-        {
-            var response = await Send(method, path, body);
-            Assert.True(response.IsSuccessStatusCode, $"{response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
-            return await response.Content.ReadFromJsonAsync<JsonElement>(ApiJson.Options);
-        }
-
-        public Task<JsonElement> Prepare(string module = "12") =>
-            Json(HttpMethod.Post, "/api/operations/prepare", new { operation = "clear-faults", module });
-
-        public Task<HttpResponseMessage> Execute(string key, string typedName = "DDE", string[]? confirmations = null) =>
-            Send(HttpMethod.Post, "/api/operations/execute",
-                new { key, confirmations = confirmations ?? ["ignition", "parked"], typedName });
-
-        public async Task<JsonElement> Executed(string key) =>
-            await (await Execute(key)).Content.ReadFromJsonAsync<JsonElement>(ApiJson.Options);
-
-        public async Task<JsonElement> Availability(string module) =>
-            await Service.Get($"/api/operations/{module}");
-    }
-
-    private static async Task<Setup> Start(
-        bool simulate = true, OperationPolicy? policy = null, Func<ServiceOptions, ServiceOptions>? configure = null)
-    {
-        var cable = new SimulatedCable(DemoProfile.CreateCar());
-        cable.Car.EngineRunning = false;
-        var service = await RunningService.Start(cable, policy: policy, configure: o =>
-        {
-            var fast = o with
-            {
-                Simulate = simulate,
-                VoltageWindow = TimeSpan.FromMilliseconds(300),
-                VoltageSampling = TimeSpan.FromMilliseconds(50),
-                SettleDelay = TimeSpan.FromMilliseconds(10),
-            };
-            return configure?.Invoke(fast) ?? fast;
-        });
-        var window = await service.OpenWindow();
-        await service.Connect(window);
-        await service.Scan(window);
-        return new Setup(service, window);
-    }
-
-    /// <summary>La política de verdad, dando por revisadas las tablas inventadas de la demostración.</summary>
-    private static OperationPolicy DemoReviewed()
-    {
-        var document = PolicyDocument.LoadEmbedded();
-        return new OperationPolicy(document with
-        {
-            ReviewedVariants = new[] { "d71n47c0", "jbbf87", "frm_87" }
-                .ToDictionary(sgbd => sgbd, sgbd => DemoProfile.Variant(sgbd).Fingerprint),
-        });
-    }
-
-    private static Dictionary<string, string> Results(JsonElement result) => result.GetProperty("faults")
-        .EnumerateArray()
-        .ToDictionary(f => f.GetProperty("codeHex").GetString()!, f => f.GetProperty("result").GetString()!);
-
-    private static List<string> Unmet(JsonElement prepared) => prepared.GetProperty("conditions").EnumerateArray()
-        .Where(c => !c.GetProperty("met").GetBoolean())
-        .Select(c => c.GetProperty("id").GetString()!)
-        .ToList();
+    private static List<string> Unmet(JsonElement prepared) => ClearSetup.Unmet(prepared);
 
     private static async Task<string> Error(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString()!;
@@ -119,7 +44,7 @@ public sealed class OperationTests
 
         Assert.Equal("verified", result.GetProperty("outcome").GetString());
         var results = Results(result);
-        Assert.Equal("present", results["4CE0"]); // La causa sigue: vuelve.
+        Assert.Equal("returned", results["4CE0"]); // La causa sigue: vuelve, y empieza a contar de nuevo.
         Assert.Equal("cleared", results["4A5E"]);
         Assert.Equal("cleared", results["480A"]);
         Assert.Contains("2 borradas y 1 ha vuelto", result.GetProperty("message").GetString());
@@ -138,7 +63,7 @@ public sealed class OperationTests
     }
 
     [Theory]
-    [InlineData(Misbehaviour.Silent, "present")]
+    [InlineData(Misbehaviour.Silent, "unchanged")]
     [InlineData(Misbehaviour.BadChecksum, "cleared")]
     public async Task Perder_la_respuesta_da_desconocido_sin_repetir(Misbehaviour lost, string otherFault)
     {
@@ -165,7 +90,7 @@ public sealed class OperationTests
         var result = await setup.Executed(key);
 
         Assert.Equal("rejected", result.GetProperty("outcome").GetString());
-        Assert.All(Results(result).Values, r => Assert.Equal("present", r));
+        Assert.All(Results(result).Values, r => Assert.Equal("unchanged", r));
         Assert.Equal(1, setup.Writes);
         Assert.Equal(0, setup.Engine.ClearCount);
     }
@@ -188,7 +113,7 @@ public sealed class OperationTests
     public async Task Con_la_bateria_baja_no_se_prepara()
     {
         await using var setup = await Start();
-        setup.Engine.LiveRaw[0x012C] = [0x79, 0x79]; // 12,1 V
+        setup.Cable.Car.ChargerConnected = false; // 12,5 V: hay batería, pero nada que la mantenga.
 
         var prepared = await setup.Prepare();
 
@@ -200,14 +125,14 @@ public sealed class OperationTests
     [Fact]
     public async Task La_tension_que_varia_durante_la_observacion_no_vale()
     {
-        await using var setup = await Start(configure: o => o with { VoltageWindow = TimeSpan.FromSeconds(1.5) });
-        setup.Engine.LiveRaw[0x012C] = [0x7D, 0x6D]; // 12,5 V
+        await using var setup = await Start(o => o with { VoltageWindow = TimeSpan.FromSeconds(1.5) });
+        setup.Engine.LiveRaw[0x012C] = [0x84, 0x84]; // 13,2 V
 
         var preparing = setup.Prepare();
         await setup.Window.WaitFor("operation.progress",
-            p => p.GetProperty("step").GetString()!.StartsWith("Comprobando", StringComparison.Ordinal),
+            p => p.GetProperty("step").GetString()!.StartsWith("Comprobando la tensión", StringComparison.Ordinal),
             TimeSpan.FromSeconds(10));
-        setup.Engine.LiveRaw[0x012C] = [0x82, 0x82]; // 13,0 V
+        setup.Engine.LiveRaw[0x012C] = [0x88, 0x88]; // 13,6 V
         var prepared = await preparing;
 
         Assert.Equal(JsonValueKind.Null, prepared.GetProperty("key").ValueKind);
@@ -245,7 +170,7 @@ public sealed class OperationTests
     {
         await using var setup = await Start();
         var key = (await setup.Prepare()).GetProperty("key").GetString()!;
-        setup.Engine.LiveRaw[0x012C] = [0x79, 0x79];
+        setup.Cable.Car.ChargerConnected = false;
 
         var result = await setup.Executed(key);
 
@@ -289,7 +214,7 @@ public sealed class OperationTests
     [Fact]
     public async Task La_clave_caduca()
     {
-        await using var setup = await Start(configure: o => o with { OperationKeyLifetime = TimeSpan.FromMilliseconds(200) });
+        await using var setup = await Start(o => o with { OperationKeyLifetime = TimeSpan.FromMilliseconds(200) });
         var key = (await setup.Prepare()).GetProperty("key").GetString()!;
         await Task.Delay(400);
 
@@ -341,58 +266,15 @@ public sealed class OperationTests
     }
 
     [Fact]
-    public async Task Antes_del_hito_2_las_escrituras_estan_ocultas()
-    {
-        await using var setup = await Start(simulate: false, policy: DemoReviewed());
-
-        Assert.Equal(0, (await setup.Availability("12")).GetArrayLength());
-        var refused = await setup.Send(HttpMethod.Post, "/api/operations/prepare",
-            new { operation = "clear-faults", module = "12" });
-        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
-
-        // Con una de las tres comprobaciones sin hacer, el hito no está superado.
-        var partial = await setup.Json(HttpMethod.Put, "/api/milestones/hito2",
-            new { intervalsMatch = true, lampTestMatch = false, scanMatches = true, engineCodesMatch = true });
-        Assert.False(partial.GetProperty("hito2Passed").GetBoolean());
-        Assert.Equal(0, (await setup.Availability("12")).GetArrayLength());
-
-        await setup.Json(HttpMethod.Put, "/api/milestones/hito2",
-            new { intervalsMatch = true, lampTestMatch = true, scanMatches = true, engineCodesMatch = false });
-        var withoutCharger = (await setup.Availability("12"))[0];
-        Assert.False(withoutCharger.GetProperty("available").GetBoolean());
-        Assert.Contains("cargador", withoutCharger.GetProperty("reason").GetString());
-
-        await setup.Json(HttpMethod.Put, "/api/milestones/charger", new { available = true });
-        Assert.True((await setup.Availability("12"))[0].GetProperty("available").GetBoolean());
-
-        var key = (await setup.Prepare()).GetProperty("key").GetString()!;
-        Assert.Equal("verified", (await setup.Executed(key)).GetProperty("outcome").GetString());
-    }
-
-    [Fact]
-    public async Task Con_tablas_sin_revisar_no_se_ofrece_escribir()
-    {
-        await using var setup = await Start(simulate: false);
-        await setup.Json(HttpMethod.Put, "/api/milestones/hito2",
-            new { intervalsMatch = true, lampTestMatch = true, scanMatches = true, engineCodesMatch = true });
-        await setup.Json(HttpMethod.Put, "/api/milestones/charger", new { available = true });
-
-        var option = (await setup.Availability("12"))[0];
-
-        Assert.False(option.GetProperty("available").GetBoolean());
-        Assert.Contains("no coinciden", option.GetProperty("reason").GetString());
-    }
-
-    [Fact]
     public async Task Mientras_se_prepara_no_se_escanea_ni_se_prepara_otra()
     {
-        await using var setup = await Start(configure: o => o with { VoltageWindow = TimeSpan.FromSeconds(1.5) });
+        await using var setup = await Start(o => o with { VoltageWindow = TimeSpan.FromSeconds(1.5) });
 
         var preparing = setup.Prepare();
         await setup.Window.WaitFor("operation.progress", _ => true, TimeSpan.FromSeconds(10));
         var scan = await setup.Send(HttpMethod.Post, "/api/scans");
         var second = await setup.Send(HttpMethod.Post, "/api/operations/prepare",
-            new { operation = "clear-faults", module = "00" });
+            new { operation = "clear-faults", module = "17" });
 
         Assert.Equal(HttpStatusCode.Conflict, scan.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
@@ -414,7 +296,7 @@ public sealed class OperationTests
     [Fact]
     public async Task La_telemetria_se_detiene_mientras_se_escribe()
     {
-        await using var setup = await Start(configure: o => o with { SettleDelay = TimeSpan.FromMilliseconds(600) });
+        await using var setup = await Start(o => o with { SettleDelay = TimeSpan.FromMilliseconds(600) });
         (await setup.Send(HttpMethod.Put, "/api/telemetry", new { parameters = new[] { "OBD_PID05_CEngDsT_tSens" } }))
             .EnsureSuccessStatusCode();
         await setup.Window.WaitFor("telemetry", t => t.GetProperty("values").EnumerateObject().Any(),
