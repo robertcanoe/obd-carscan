@@ -1,0 +1,439 @@
+{
+  "version": 1,
+  "variants": ["d71n47c0", "d70n47b0", "d71n47d0"],
+  "source": "Redacción propia a partir de conocimientos generales de motores diésel common rail. No contrastada con documentación de BMW.",
+  "date": "2026-12-22",
+  "reviewer": "Sin revisión humana",
+  "cards": [
+    {
+      "codes": ["4521", "4530", "428B", "429A"],
+      "title": "La presión del turbo no sigue a la consigna",
+      "causes": [
+        "Fuga en los manguitos de admisión o en el intercooler",
+        "Actuador de la geometría del turbo agarrotado o sin vacío o alimentación",
+        "Álabes de la geometría variable sucios por carbonilla",
+        "Sensor de presión del turbo sucio o defectuoso"
+      ],
+      "checks": [
+        "Compara en vivo la presión real y la consigna al acelerar: si la real se queda por debajo o se pasa, apunta a fuga o a regulación",
+        "Revisa manguitos, abrazaderas e intercooler buscando aceite o cortes",
+        "Comprueba que el varillaje del turbo se mueve libremente"
+      ],
+      "live": ["IPLAD", "SPLAD", "INMOT", "ILMMG", "SLMMG"]
+    },
+    {
+      "codes": ["4180", "4191", "41A2", "41A3", "4CC7", "44EC"],
+      "title": "Activación del actuador del turbo",
+      "causes": [
+        "Cableado o conector del actuador dañados",
+        "Actuador (electroválvula o motor) defectuoso",
+        "Alimentación o masa interrumpidas"
+      ],
+      "checks": [
+        "Revisa el conector y el mazo del actuador cerca del turbo (calor y roces)",
+        "Si la avería vuelve al momento de borrarla, suele ser eléctrica"
+      ],
+      "live": ["IPLAD", "SPLAD"]
+    },
+    {
+      "codes": ["44CC", "44DC", "44FC", "4CC6", "4CC8", "4CD0", "4CD1", "4CD2"],
+      "title": "Actuador de la geometría del turbo",
+      "causes": [
+        "Geometría o varillaje agarrotados por carbonilla",
+        "Actuador que no alcanza la posición pedida",
+        "Turbo con holgura excesiva"
+      ],
+      "checks": [
+        "Observa si la presión del turbo reacciona de forma brusca o con retraso",
+        "Un especialista puede comprobar el recorrido del actuador y la holgura del eje"
+      ],
+      "live": ["IPLAD", "SPLAD", "INMOT"]
+    },
+    {
+      "codes": ["449A", "449B"],
+      "title": "Línea de estado del actuador del turbo",
+      "causes": [
+        "Cable de señal o conector defectuosos",
+        "Electrónica del actuador averiada"
+      ],
+      "checks": [
+        "Revisa el conector del actuador y la continuidad hasta la centralita"
+      ],
+      "live": ["IPLAD", "SPLAD"]
+    },
+    {
+      "codes": ["3F00", "3F01", "3F03", "41AA", "41AB"],
+      "title": "Sensor de presión del turbo",
+      "causes": [
+        "Sensor obstruido por aceite y hollín",
+        "Conector o cableado",
+        "Sensor defectuoso"
+      ],
+      "checks": [
+        "Con el motor parado, la presión de admisión debe parecerse a la atmosférica",
+        "Revisa el sensor en el colector de admisión y límpialo con cuidado si está sucio"
+      ],
+      "live": ["IPLAD", "IPUMG"]
+    },
+    {
+      "codes": ["3F25", "3F35"],
+      "title": "Manguitos del aire sobrealimentado",
+      "causes": [
+        "Manguito suelto, rajado o desconectado",
+        "Intercooler con fuga"
+      ],
+      "checks": [
+        "Revisa todo el recorrido entre turbo, intercooler y colector",
+        "Comprueba las juntas y las abrazaderas"
+      ],
+      "live": ["IPLAD", "SPLAD", "ILMMG", "SLMMG"]
+    },
+    {
+      "codes": ["4165", "4166", "44CF", "4628", "4665", "4666", "4667", "4C5E", "4C63", "4CE0", "4D13", "4D40", "4D4A", "4D99", "4DAF", "480A", "481A"],
+      "title": "Sistema del filtro de partículas",
+      "causes": [
+        "Regeneraciones que no terminan (trayectos cortos, termostato que no calienta)",
+        "Filtro con demasiado hollín o ceniza",
+        "Sensor de presión diferencial o sensores de temperatura de escape",
+        "Otra avería (calentadores, turbo, EGR) que impide regenerar"
+      ],
+      "checks": [
+        "Resuelve primero las demás averías del motor: muchas bloquean la regeneración",
+        "Mira la masa de hollín, los kilómetros desde la última regeneración y la temperatura del refrigerante en marcha (debe acercarse a 85-90 °C)",
+        "BMW usa el mismo texto para varios códigos del filtro: el código exacto y el detalle ayudan al taller"
+      ],
+      "live": ["IMRUP", "IDSLRE", "IPDIP", "ITAVP1", "ITMOT"],
+      "warning": "Durante una regeneración el escape alcanza temperaturas muy altas. Esta aplicación no fuerza regeneraciones."
+    },
+    {
+      "codes": ["4BF4", "4BF9", "4D84"],
+      "title": "Sensor de presión diferencial del filtro",
+      "causes": [
+        "Tubos del sensor rajados, obstruidos o intercambiados",
+        "Sensor defectuoso o su cableado"
+      ],
+      "checks": [
+        "Con el motor parado la presión diferencial debe estar cerca de cero",
+        "Revisa los dos tubos que van del filtro al sensor"
+      ],
+      "live": ["IPDIP", "IMRUP"]
+    },
+    {
+      "codes": ["4010", "4011", "4CF3", "4D00", "4D01", "4D03", "41BA", "41BB"],
+      "title": "Sensor de contrapresión de escape",
+      "causes": [
+        "Sensor o su tubo obstruidos por hollín",
+        "Conector o cableado",
+        "Sensor defectuoso"
+      ],
+      "checks": [
+        "Revisa el tubo del sensor hasta el escape",
+        "Con el motor parado debe marcar como la presión atmosférica"
+      ],
+      "live": ["IPDIP", "IPUMG"]
+    },
+    {
+      "codes": ["4020", "4021", "4175", "4176", "459A", "459D", "45AA", "4C09", "4D8F"],
+      "title": "Sensor de temperatura antes del filtro",
+      "causes": [
+        "Sensor de temperatura de escape defectuoso o mal montado",
+        "Cableado dañado por el calor"
+      ],
+      "checks": [
+        "Con el motor frío debe marcar algo parecido a la temperatura ambiente",
+        "Revisa el cable a lo largo del escape"
+      ],
+      "live": ["ITAVP1", "ITUMG", "ITAVO"]
+    },
+    {
+      "codes": ["4030", "4031", "4185", "4186", "457A", "457D", "458A", "4C04", "4D8E"],
+      "title": "Sensor de temperatura antes del catalizador",
+      "causes": [
+        "Sensor defectuoso",
+        "Cableado o conector dañados"
+      ],
+      "checks": [
+        "Compara con la temperatura ambiente en frío",
+        "Revisa el cable junto al escape"
+      ],
+      "live": ["ITAVO", "ITUMG"]
+    },
+    {
+      "codes": ["4501", "4507", "4B81", "4B82", "4B8C"],
+      "title": "La EGR no sigue a la consigna",
+      "causes": [
+        "Válvula EGR agarrotada o sucia por carbonilla",
+        "Colector de admisión obstruido",
+        "Fuga de admisión o caudalímetro que mide mal"
+      ],
+      "checks": [
+        "Compara la masa de aire real y la consigna al ralentí y en carga parcial",
+        "Revisa la válvula y el conducto de admisión por depósitos"
+      ],
+      "live": ["ILMMG", "SLMMG", "IAAGR", "IPLAD"]
+    },
+    {
+      "codes": ["40D4", "40E9", "40A4", "40B4"],
+      "title": "Posición del actuador de la EGR",
+      "causes": [
+        "Actuador que se mueve con dificultad por carbonilla",
+        "Desgaste del actuador (deriva a corto o largo plazo)",
+        "Conector o cableado"
+      ],
+      "checks": [
+        "Revisa el actuador y limpia la válvula si tiene depósitos",
+        "Comprueba su conector"
+      ],
+      "live": ["IAAGR", "ILMMG", "SLMMG"]
+    },
+    {
+      "codes": ["41B0", "41D1", "41E2", "41E3", "4B19", "4B1E", "4B1F", "4B24", "4B29", "4B2E", "4B2F", "4B39", "4B3E", "4B3F"],
+      "title": "Activación del actuador de la EGR",
+      "causes": [
+        "Cortocircuito o circuito abierto en el cableado",
+        "Motor del actuador averiado"
+      ],
+      "checks": [
+        "Revisa conector y mazo del actuador",
+        "Si vuelve inmediatamente tras borrarla, el fallo es eléctrico"
+      ],
+      "live": ["IAAGR"]
+    },
+    {
+      "codes": ["487E", "4C9E", "4C9F", "4CA4"],
+      "title": "Válvula EGR no plausible",
+      "causes": [
+        "Válvula que no cierra o no abre del todo",
+        "Depósitos en el asiento de la válvula"
+      ],
+      "checks": [
+        "Revisa la válvula desmontada o con un especialista",
+        "Observa si el ralentí es inestable o hay humo"
+      ],
+      "live": ["ILMMG", "SLMMG", "IAAGR"]
+    },
+    {
+      "codes": ["4684", "4689", "4DFF", "4E04", "4E0E", "4E14"],
+      "title": "Posición de las mariposas de turbulencia",
+      "causes": [
+        "Mariposas o varillaje agarrotados por depósitos",
+        "Actuador desgastado o defectuoso"
+      ],
+      "checks": [
+        "Comprueba el movimiento del varillaje en el colector de admisión",
+        "Si hay tirones o pérdida de fuerza además de la avería, no la dejes para más adelante"
+      ],
+      "live": ["ILMMG", "SLMMG"]
+    },
+    {
+      "codes": ["49BE", "4ADE", "4E09", "4E0F", "4E19", "4E1E", "4AE4", "4AF4", "4AF9", "4AFE", "4AFF", "4B04", "4B09", "4B0E", "4B0F", "4B14"],
+      "title": "Mariposas de turbulencia: señal o activación",
+      "causes": [
+        "Sensor de posición o actuador defectuosos",
+        "Cableado del actuador",
+        "Varillaje suelto o roto"
+      ],
+      "checks": [
+        "Revisa conector, varillaje y actuador"
+      ],
+      "live": ["ILMMG", "SLMMG"]
+    },
+    {
+      "codes": ["4677", "4687", "4697", "483D", "49E7", "4DF9", "4DFE", "43C0", "43D1", "43E2", "43E3"],
+      "title": "Actuador de la mariposa de admisión",
+      "causes": [
+        "Mariposa sucia o agarrotada",
+        "Actuador o sensor de posición defectuosos",
+        "Cableado o conector"
+      ],
+      "checks": [
+        "Revisa la mariposa y su conector",
+        "Si el motor tiembla al apagarse, la mariposa puede no cerrar"
+      ],
+      "live": ["ILMMG", "IPLAD"]
+    },
+    {
+      "codes": ["4A64", "4A69", "4A6E", "4A54", "4A59", "4A5E", "4A44", "4A49", "4A4E", "4A34", "4A39", "4A3E"],
+      "title": "Circuito de un calentador",
+      "causes": [
+        "Calentador (bujía de precalentamiento) fundido o en corto",
+        "Cable o conector del calentador",
+        "Centralita de calentadores defectuosa"
+      ],
+      "checks": [
+        "El código indica el cilindro (mira la traducción). Mide la resistencia del calentador y compara con los otros",
+        "Si fallan varios a la vez, sospecha de la centralita de calentadores o su alimentación"
+      ],
+      "live": ["ITMOT", "IUBAT2"],
+      "warning": "Los calentadores pueden partirse al extraerlos. Con el motor frío y sin experiencia, mejor en un taller."
+    },
+    {
+      "codes": ["4949", "494A", "49FF", "4A04", "4A09", "4A0E", "4A0F", "4A3F", "4A4F", "4A5F", "4A6F", "4A7E", "4A7F"],
+      "title": "Centralita de calentadores",
+      "causes": [
+        "Centralita de precalentamiento defectuosa",
+        "Comunicación por bus LIN o alimentación interrumpidas",
+        "Calentador en corto que la hace fallar"
+      ],
+      "checks": [
+        "Revisa fusibles y conector de la centralita de calentadores",
+        "Comprueba cada calentador antes de sustituir la centralita"
+      ],
+      "live": ["IUBAT2"]
+    },
+    {
+      "codes": ["3F30", "3F31", "48A9"],
+      "title": "Sensor de presión del raíl",
+      "causes": [
+        "Conector o cableado del sensor",
+        "Sensor defectuoso"
+      ],
+      "checks": [
+        "Compara la presión real del raíl con la consigna",
+        "Revisa el conector del sensor"
+      ],
+      "live": ["IPRDR", "SPRDR"],
+      "warning": "El raíl trabaja a muy alta presión. No aflojes tuberías ni el sensor con el motor en marcha o recién parado."
+    },
+    {
+      "codes": ["3EAA", "3EBA", "3ECA", "4560", "4570", "4580", "4590", "45A0", "4600", "4610", "4620", "4630", "4640", "4CE4", "4B90"],
+      "title": "La presión del raíl no sigue a la consigna",
+      "causes": [
+        "Filtro de combustible obstruido o bomba de prealimentación débil",
+        "Aire en el circuito o fuga de combustible",
+        "Inyector con retorno excesivo",
+        "Bomba de alta presión o sus válvulas reguladoras"
+      ],
+      "checks": [
+        "Compara presión real y consigna al arrancar y bajo carga",
+        "Cambia el filtro de combustible si lleva mucho tiempo",
+        "Un especialista puede medir el retorno de los inyectores"
+      ],
+      "live": ["IPRDR", "SPRDR", "INMOT", "IMEIA"],
+      "warning": "El raíl trabaja a muy alta presión. No busques fugas con la mano ni aflojes tuberías con el motor en marcha."
+    },
+    {
+      "codes": ["4330", "4340", "4350", "49D4", "4360", "4361", "4C4E", "4C4F", "42E2"],
+      "title": "Válvula reguladora de presión del raíl",
+      "causes": [
+        "Válvula sucia o defectuosa",
+        "Cableado o conector"
+      ],
+      "checks": [
+        "Revisa el conector de la válvula",
+        "Compara presión real y consigna"
+      ],
+      "live": ["IPRDR", "SPRDR"],
+      "warning": "Circuito de alta presión: no desmontes componentes sin formación."
+    },
+    {
+      "codes": ["4300", "4310", "4320", "4730", "4731", "42F2"],
+      "title": "Válvula reguladora de caudal de la bomba",
+      "causes": [
+        "Válvula de la bomba de alta presión sucia o defectuosa",
+        "Cableado o conector"
+      ],
+      "checks": [
+        "Revisa el conector en la bomba de alta presión",
+        "Observa la presión del raíl frente a la consigna"
+      ],
+      "live": ["IPRDR", "SPRDR"],
+      "warning": "Circuito de alta presión: no desmontes componentes sin formación."
+    },
+    {
+      "codes": ["3F40", "3F41"],
+      "title": "Prueba de cero del sensor del raíl",
+      "causes": [
+        "El sensor no marca cero con el circuito sin presión",
+        "Sensor desviado o defectuoso"
+      ],
+      "checks": [
+        "Con el motor parado desde hace rato, la presión del raíl debe ser casi nula"
+      ],
+      "live": ["IPRDR"]
+    },
+    {
+      "codes": ["4413", "441C", "4423", "442C", "4433", "443C", "4443", "444C", "4929", "492E", "492F", "4934", "4BAE", "4BAF", "4BB4", "4BB9", "4BC4", "4BC9", "4BCE", "4BCF"],
+      "title": "Circuito de un inyector",
+      "causes": [
+        "Cableado o conector del inyector",
+        "Inyector eléctricamente defectuoso",
+        "Masa o alimentación de la bancada de inyectores"
+      ],
+      "checks": [
+        "El código indica el cilindro (mira la traducción). Revisa el conector del inyector",
+        "Sustituir un inyector exige registrar su código de corrección: esta aplicación no lo hace"
+      ],
+      "live": ["INMOT", "IMEIA"],
+      "warning": "Los inyectores se activan con tensiones elevadas. No toques sus conectores con el contacto puesto."
+    },
+    {
+      "codes": ["44A5", "44A6", "44B5", "44B6", "44C5", "44C6", "44D5", "44D6", "4AD5", "4AD6", "4AE5", "4AE6", "4AF5", "4AF6", "4B05", "4B06"],
+      "title": "Adaptación de caudal cero de un inyector",
+      "causes": [
+        "Inyector desgastado o con depósitos: se sale del margen que la DDE puede corregir",
+        "Combustible de mala calidad",
+        "Compresión desigual"
+      ],
+      "checks": [
+        "El código indica el cilindro (mira la traducción)",
+        "Un taller puede medir el retorno y el caudal del inyector"
+      ],
+      "live": ["INMOT", "IMEIA"]
+    },
+    {
+      "codes": ["4CE9", "4CEE", "4CEF", "4CF4", "4C24"],
+      "title": "Ajuste de caudal de los inyectores",
+      "causes": [
+        "Código de corrección del inyector mal registrado tras una sustitución",
+        "Inyector defectuoso"
+      ],
+      "checks": [
+        "Si se ha cambiado un inyector hace poco, pide al taller que verifique el registro"
+      ],
+      "live": ["INMOT", "IMEIA"]
+    },
+    {
+      "codes": ["4870", "4880", "4890", "4930", "4940"],
+      "title": "Fallos de combustión",
+      "causes": [
+        "Inyector defectuoso",
+        "Falta de compresión",
+        "Calentador defectuoso (en frío)",
+        "Presión de combustible insuficiente"
+      ],
+      "checks": [
+        "Mira si aparecen junto a averías de calentadores, raíl o inyectores",
+        "Anota si ocurre en frío o en caliente"
+      ],
+      "live": ["INMOT", "IPRDR", "SPRDR", "ITMOT"]
+    },
+    {
+      "codes": ["3EF0", "3EE0", "3EE1", "3EE2", "4CF1"],
+      "title": "Sensor de temperatura del refrigerante",
+      "causes": [
+        "Sensor o cableado defectuosos",
+        "Termostato que deja el motor frío (también impide regenerar el filtro)"
+      ],
+      "checks": [
+        "En frío, compárala con la temperatura ambiente",
+        "En marcha normal debe acercarse a 85-90 °C"
+      ],
+      "live": ["OBD_PID05_CEngDsT_tSens", "ITMOT", "ITUMG"]
+    },
+    {
+      "codes": ["3FC0", "3FD0", "3FE0", "3FE1", "3FF0", "3FF1", "4BB5", "4BB6", "4BC0", "4BC1"],
+      "title": "Caudalímetro",
+      "causes": [
+        "Caudalímetro sucio o defectuoso",
+        "Fuga de aire después del caudalímetro",
+        "Filtro de aire muy obstruido"
+      ],
+      "checks": [
+        "Compara la masa de aire real y la consigna",
+        "Revisa el filtro de aire y los manguitos"
+      ],
+      "live": ["OBD_PID10_AFS_dmSens", "ILMMG", "SLMMG"]
+    }
+  ]
+}
