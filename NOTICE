@@ -1,0 +1,29 @@
+obd-carscan
+Copyright (C) 2026 the obd-carscan authors
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. It is distributed WITHOUT ANY WARRANTY; without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See LICENSE.
+
+Third-party components
+----------------------
+
+EdiabasLib, https://github.com/uholeschak/ediabaslib
+  Copyright (C) Ulrich Holeschak and contributors. GNU GPL version 3.
+  A copy of the source files used is in service/vendor/ediabaslib, taken from
+  commit e61924d6f14551c53396298896cee822a117f4cd. Because it is compiled into
+  the service, the distributed service is covered by the GNU GPL version 3.
+  EdiabasLib includes EdBase32.cs, Copyright (c) 2019 Atif Aziz, MIT license.
+
+BMW files and data
+------------------
+
+No BMW software, diagnosis files (.prg, .grp) or BMW texts are distributed
+with this project. The vehicle profile is generated on the user's computer
+from the public bmw-unified-db (https://github.com/gediz/bmw-unified-db);
+the rights to that data belong to BMW.
+
+BMW is a trademark of Bayerische Motoren Werke AG. This project is not
+affiliated with or endorsed by BMW.

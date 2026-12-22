@@ -30,6 +30,14 @@ cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 cd frontend && corepack enable && pnpm install && pnpm dev
 ```
 
+## Ficheros de BMW y licencia
+
+El proyecto **no distribuye ningún fichero de BMW** (`.prg`, `.grp`, bases de datos ni textos
+originales) ni enlaza descargas de ellos.
+
+Se publica bajo **GPL-3.0-or-later** (ver [LICENSE](LICENSE)); [NOTICE](NOTICE) cita los componentes
+de terceros, entre ellos [EdiabasLib](https://github.com/uholeschak/ediabaslib).
+
 ## Comprobaciones
 
 `python3 scripts/check_repo.py` impide subir ficheros de BMW, bases de datos, bastidores o código
