@@ -1,4 +1,9 @@
+using System.Globalization;
+using System.Text;
 using Microsoft.AspNetCore.Http.HttpResults;
+using ObdCarScan.Diagnostics.Faults;
+using ObdCarScan.Service.Faults;
+using ObdCarScan.Service.Reports;
 using ObdCarScan.Service.Ports;
 using ObdCarScan.Service.Profiles;
 using ObdCarScan.Service.Scans;
@@ -77,16 +82,62 @@ public static class ApiEndpoints
             return TypedResults.Ok(Settings(settings, profile, session));
         });
 
-        control.MapPost("/scans", (ScanService scans) =>
-            TypedResults.Accepted("/api/scans", new JobStarted(scans.Start())));
+        control.MapPost("/scans", Results<Accepted<JobStarted>, BadRequest<ErrorResponse>> (
+            ScanService scans, ScanRequest? request) =>
+        {
+            byte[]? only = null;
+            if (request?.Modules is { } modules)
+            {
+                var parsed = modules.Select(ParseAddress).ToList();
+                if (parsed.Count == 0 || parsed.Contains(null))
+                {
+                    return TypedResults.BadRequest(new ErrorResponse("Dirección de módulo no válida."));
+                }
+
+                only = [.. parsed.Select(a => a!.Value)];
+            }
+
+            return TypedResults.Accepted("/api/scans", new JobStarted(scans.Start(only)));
+        });
 
         control.MapDelete("/scans/current", Results<NoContent, NotFound> (ScanService scans) =>
             scans.Cancel() ? TypedResults.NoContent() : TypedResults.NotFound());
 
         api.MapGet("/scans", (ScanStore store) => TypedResults.Ok(store.List()));
 
-        api.MapGet("/scans/{id:long}", Results<Ok<ScanView>, NotFound> (long id, ScanStore store) =>
-            store.Get(id) is { } scan ? TypedResults.Ok(ScanView.From(scan)) : TypedResults.NotFound());
+        api.MapGet("/scans/{id:long}", Results<Ok<ScanView>, NotFound> (long id, DiagnosisViews views) =>
+            views.Scan(id) is { } scan ? TypedResults.Ok(scan) : TypedResults.NotFound());
+
+        api.MapGet("/scans/{from:long}/diff/{to:long}", Results<Ok<DiffView>, NotFound> (
+            long from, long to, DiagnosisViews views) =>
+            views.Diff(from, to) is { } diff ? TypedResults.Ok(diff) : TypedResults.NotFound());
+
+        api.MapGet("/scans/{id:long}/report", Results<FileContentHttpResult, NotFound> (
+            long id, bool? vin, DiagnosisViews views, ScanStore store, TimeProvider time, LogStore log) =>
+        {
+            if (views.Scan(id) is not { } scan)
+            {
+                return TypedResults.NotFound();
+            }
+
+            // El bastidor solo se incluye si se pide expresamente (T-209).
+            var number = vin == true ? store.CurrentVehicle()?.Vin : null;
+            log.Audit("informe", new { escaneo = id, conBastidor = number is not null });
+            var html = HtmlReport.Write(scan, number, time.GetLocalNow());
+            return TypedResults.File(Encoding.UTF8.GetBytes(html), "text/html; charset=utf-8",
+                $"informe-e90-{scan.StartedAt.ToLocalTime():yyyyMMdd-HHmm}.html");
+        });
+
+        api.MapGet("/modules", (DiagnosisViews views) => TypedResults.Ok(views.Inventory()));
+
+        api.MapGet("/modules/{address}", Results<Ok<ModuleDetailView>, NotFound> (string address, DiagnosisViews views) =>
+            ParseAddress(address) is { } value && views.Module(value) is { } module
+                ? TypedResults.Ok(module)
+                : TypedResults.NotFound());
+
+        api.MapGet("/faults", (DiagnosisViews views) => TypedResults.Ok(views.Faults()));
+
+        api.MapGet("/rules/severity", () => TypedResults.Ok(SeverityRule.Explanation));
 
         control.MapPut("/telemetry", Results<NoContent, Conflict<ErrorResponse>> (
             TelemetryRequest request, TelemetryService telemetry) =>
@@ -113,6 +164,9 @@ public static class ApiEndpoints
                 log.RecentAudit(ExportLimit).Reverse().ToList(), telegrams));
         });
     }
+
+    private static byte? ParseAddress(string text) =>
+        byte.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var address) ? address : null;
 
     private static SettingsResponse Settings(SettingsStore settings, ProfileManager profile, DiagnosisSession session)
     {

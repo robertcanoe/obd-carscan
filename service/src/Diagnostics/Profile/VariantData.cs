@@ -103,6 +103,9 @@ public sealed class VariantData
 
     public required IReadOnlyDictionary<ushort, string> InfoTexts { get; init; }
 
+    /// <summary>Textos de síntoma, por código.</summary>
+    public IReadOnlyDictionary<ushort, string> SymptomTexts { get; init; } = new Dictionary<ushort, string>();
+
     public DetailLayout? Layout { get; init; }
 
     public required IReadOnlyDictionary<ushort, IReadOnlyList<ushort>> EnvironmentByCode { get; init; }

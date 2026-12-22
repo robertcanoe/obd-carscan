@@ -19,7 +19,8 @@ public sealed class ScanService(
     private ScanJob? _job;
 
     /// <summary>El escaneo en curso o uno nuevo (nunca dos a la vez).</summary>
-    public string Start()
+    /// <param name="only">Para reintentar solo algunos módulos.</param>
+    public string Start(IReadOnlyCollection<byte>? only = null)
     {
         lock (_gate)
         {
@@ -28,7 +29,7 @@ public sealed class ScanService(
                 return running.Id;
             }
 
-            _job = new ScanJob(this);
+            _job = new ScanJob(this, only);
             worker.Post(_job);
             return _job.Id;
         }
@@ -48,7 +49,7 @@ public sealed class ScanService(
         }
     }
 
-    private sealed class ScanJob(ScanService service) : WorkerJob(JobKind, JobPriority.Scan)
+    private sealed class ScanJob(ScanService service, IReadOnlyCollection<byte>? only) : WorkerJob(JobKind, JobPriority.Scan)
     {
         private Scanner? _scanner;
         private IEnumerator<ScanProgress>? _steps;
@@ -67,7 +68,7 @@ public sealed class ScanService(
 
                 _source = source;
                 _scanner = new Scanner(source, service.Store(), service.Time);
-                _steps = _scanner.Run(service.KnownAddresses()).GetEnumerator();
+                _steps = _scanner.Run(service.KnownAddresses(), only).GetEnumerator();
                 service.Activity("Escaneando");
                 service.Audit("escaneo iniciado", Id);
             }

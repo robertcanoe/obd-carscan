@@ -1,0 +1,100 @@
+using ObdCarScan.Diagnostics.Faults;
+using ObdCarScan.Diagnostics.Protocol;
+using ObdCarScan.Diagnostics.Sources;
+using ObdCarScan.Service.Storage;
+
+namespace ObdCarScan.Service.Faults;
+
+public sealed record FaultStatusView(int Raw, FaultPresence Presence, bool TestNotCompleted, bool WarningLamp, bool Present)
+{
+    public static FaultStatusView From(byte raw)
+    {
+        var status = new FaultStatus(raw);
+        return new FaultStatusView(raw, status.Presence, status.TestNotCompleted, status.WarningLamp, status.IsPresent);
+    }
+}
+
+/// <param name="Read">False si ese día no se pudo leer la lista: no significa que la avería no estuviera.</param>
+public sealed record FaultHistoryView(long ScanId, DateTimeOffset At, bool Read, FaultStatusView? Status);
+
+/// <param name="Original">Texto de BMW en alemán, o null si la variante no se reconoce.</param>
+/// <param name="Withheld">Hay código P o síntoma de la DDE sin validar y no se muestran.</param>
+public sealed record FaultView(
+    int Code,
+    string CodeHex,
+    FaultStatusView Status,
+    Severity Severity,
+    string? Original,
+    Translation? Translation,
+    Translation? Symptom,
+    PCodeInfo? PCode,
+    bool Withheld,
+    int? Frequency,
+    int? Counter,
+    IReadOnlyList<FaultReading> Records,
+    KnowledgeCard? Knowledge,
+    ResultStatus DetailStatus,
+    string? DetailProblem,
+    string? RawDetail,
+    IReadOnlyList<FaultHistoryView>? History);
+
+public enum ModuleState
+{
+    /// <summary>Lo lleva todo E90 y aún no se ha leído.</summary>
+    NotScanned,
+    NoResponse,
+    /// <summary>Contestó, pero sus averías no se pudieron leer.</summary>
+    Unreadable,
+    NoFaults,
+    Faults,
+}
+
+public sealed record ModuleSummary(
+    int Address,
+    string ShortName,
+    string Name,
+    bool SafetyProtected,
+    ModuleState State,
+    bool Identified,
+    string? Sgbd,
+    bool Immature,
+    string? PartNumber,
+    DateOnly? ProductionDate,
+    int FaultCount,
+    int PresentCount,
+    SeverityLevel? WorstSeverity,
+    DateTimeOffset? ReadAt,
+    long? ScanId,
+    string? Problem,
+    DateTimeOffset? LastAnswered);
+
+/// <param name="LastScan">El último escaneo completo, o null si no se ha hecho ninguno.</param>
+public sealed record InventoryView(ScanSummary? LastScan, IReadOnlyList<ModuleSummary> Modules);
+
+public sealed record InfoEntryView(int Code, string CodeHex, FaultStatusView Status, string? Original);
+
+public sealed record ModuleDetailView(
+    ModuleSummary Summary,
+    Identification? Identification,
+    string? RawIdentification,
+    ResultStatus FaultsStatus,
+    string? FaultsProblem,
+    IReadOnlyList<FaultView>? Faults,
+    ResultStatus InfoStatus,
+    IReadOnlyList<InfoEntryView>? Info);
+
+public sealed record ModuleFaultView(int Address, string ModuleName, long ScanId, DateTimeOffset ReadAt, FaultView Fault);
+
+public sealed record DiffFaultView(int Code, string CodeHex, string? Title, FaultStatusView? Before, FaultStatusView? After);
+
+public sealed record ModuleDiffView(
+    int Address,
+    string ShortName,
+    bool Comparable,
+    string? Reason,
+    IReadOnlyList<DiffFaultView> New,
+    IReadOnlyList<DiffFaultView> Gone,
+    IReadOnlyList<DiffFaultView> Persistent);
+
+public sealed record DiffView(
+    long From, long To, DateTimeOffset FromAt, DateTimeOffset ToAt, IReadOnlyList<ModuleDiffView> Modules);

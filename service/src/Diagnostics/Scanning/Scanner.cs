@@ -12,6 +12,7 @@ namespace ObdCarScan.Diagnostics.Scanning;
 public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, TimeProvider? time = null)
 {
     private const string OdometerParameter = "ISKME";
+    private const string NotRead = "No se llegaron a leer sus averías.";
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly List<ModuleScan> _modules = [];
@@ -19,28 +20,40 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
     private string? _problem;
     private string? _vin;
     private int? _odometer;
+    private IReadOnlyList<byte>? _scope;
 
     public ScanResult? Result { get; private set; }
 
     /// <param name="knownAddresses">Módulos vistos antes en este coche: si no contestan, se dice.</param>
-    public IEnumerable<ScanProgress> Run(IReadOnlyCollection<byte> knownAddresses)
+    /// <param name="only">Para reintentar módulos concretos, sin buscar los demás.</param>
+    public IEnumerable<ScanProgress> Run(IReadOnlyCollection<byte> knownAddresses, IReadOnlyCollection<byte>? only = null)
     {
         _started = _time.GetUtcNow();
-        var discovery = source.Discover();
-        yield return new ScanProgress(0, 0, null, "Buscando centralitas");
-        if (!discovery.IsOk)
+        var replies = new Dictionary<byte, ModuleReply>();
+        List<byte> addresses;
+        if (only is null)
         {
-            Finish(complete: false, discovery.Problem);
-            yield break;
-        }
+            var discovery = source.Discover();
+            yield return new ScanProgress(0, 0, null, "Buscando centralitas");
+            if (!discovery.IsOk)
+            {
+                Finish(complete: false, discovery.Problem);
+                yield break;
+            }
 
-        _problem = discovery.Problem;
-        var replies = discovery.Value!.ToDictionary(r => r.Address);
-        var addresses = replies.Keys
-            .Union(E90Modules.All.Where(m => m.Core).Select(m => m.Address))
-            .Union(knownAddresses)
-            .Order()
-            .ToList();
+            _problem = discovery.Problem;
+            replies = discovery.Value!.ToDictionary(r => r.Address);
+            addresses = replies.Keys
+                .Union(E90Modules.All.Where(m => m.Core).Select(m => m.Address))
+                .Union(knownAddresses)
+                .Order()
+                .ToList();
+        }
+        else
+        {
+            _scope = addresses = [.. only.Distinct().Order()];
+            yield return new ScanProgress(0, addresses.Count, null, "Reintentando");
+        }
 
         for (var index = 0; index < addresses.Count; index++)
         {
@@ -62,52 +75,69 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
                 yield break;
             }
 
-            var module = Identify(address, identification);
+            // El módulo queda anotado en cuanto se identifica: si el escaneo se corta, se sabe que
+            // sus averías no se llegaron a leer (nunca parece que no tenga).
+            var module = Identify(address, identification) with
+            {
+                FaultsStatus = ResultStatus.NoResponse,
+                FaultsProblem = NotRead,
+                InfoStatus = ResultStatus.NoResponse,
+            };
+            var slot = _modules.Count;
+            _modules.Add(module);
             if (identification.Status == ResultStatus.NoResponse)
             {
-                _modules.Add(module);
                 continue;
             }
 
             var faults = source.ReadFaults(address);
-            yield return Progress("averías");
+            _modules[slot] = module = module with
+            {
+                FaultsStatus = faults.Status,
+                FaultsProblem = faults.Problem,
+                Faults = faults.IsOk
+                    ? faults.Value!.Select(f => new ScannedFault(f.Code, f.Status.Raw)
+                    {
+                        DetailStatus = ResultStatus.NoResponse,
+                        DetailProblem = "El detalle no se llegó a leer.",
+                    }).ToList()
+                    : null,
+            };
             if (faults.CableFailure)
             {
-                _modules.Add(module with { FaultsStatus = faults.Status, FaultsProblem = faults.Problem });
                 Finish(complete: false, faults.Problem);
                 yield break;
             }
 
-            module = module with { FaultsStatus = faults.Status, FaultsProblem = faults.Problem };
+            yield return Progress("averías");
             if (faults.IsOk)
             {
                 var variant = module.Sgbd is null ? null : profile?.Variant(module.Sgbd);
-                var scanned = new List<ScannedFault>();
-                foreach (var fault in faults.Value!)
+                var scanned = module.Faults!.ToList();
+                for (var i = 0; i < faults.Value!.Count; i++)
                 {
-                    var detail = ReadDetail(address, fault, variant, out var cable);
-                    scanned.Add(detail);
-                    yield return Progress($"detalle {fault.Code:X4}");
+                    var fault = faults.Value[i];
+                    scanned[i] = ReadDetail(address, fault, variant, out var cable);
+                    _modules[slot] = module = module with { Faults = [.. scanned] };
                     if (cable)
                     {
-                        _modules.Add(module with { Faults = scanned });
-                        Finish(complete: false, detail.DetailProblem);
+                        Finish(complete: false, scanned[i].DetailProblem);
                         yield break;
                     }
-                }
 
-                module = module with { Faults = scanned };
+                    yield return Progress($"detalle {fault.Code:X4}");
+                }
             }
 
             var info = source.ReadInfoMemory(address);
-            yield return Progress("memoria de información");
-            module = module with { InfoStatus = info.Status, Info = info.IsOk ? info.Value : null };
-            _modules.Add(module);
+            _modules[slot] = module with { InfoStatus = info.Status, Info = info.IsOk ? info.Value : null };
             if (info.CableFailure)
             {
                 Finish(complete: false, info.Problem);
                 yield break;
             }
+
+            yield return Progress("memoria de información");
         }
 
         if (_modules.Any(m => m.Address == KwpRequests.CasAddress && m.Status == ResultStatus.Ok))
@@ -137,6 +167,7 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
             Complete = complete,
             Problem = problem,
             Modules = [.. _modules],
+            Scope = _scope,
             Vin = _vin,
             OdometerKm = _odometer,
         };

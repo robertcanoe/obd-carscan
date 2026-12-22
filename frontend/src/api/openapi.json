@@ -143,6 +143,22 @@
         "tags": [
           "obd-carscan"
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ScanRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "description": "Accepted",
@@ -150,6 +166,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -186,6 +212,173 @@
           },
           "404": {
             "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/scans/{from}/diff/{to}": {
+      "get": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "to",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiffView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/scans/{id}/report": {
+      "get": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "vin",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/modules": {
+      "get": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/modules/{address}": {
+      "get": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "parameters": [
+          {
+            "name": "address",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleDetailView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/faults": {
+      "get": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModuleFaultView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rules/severity": {
+      "get": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SeverityRuleLine"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -484,22 +677,100 @@
           "connected"
         ]
       },
-      "EnvironmentValue": {
+      "DiffFaultView": {
         "required": [
-          "id",
-          "sourceName",
-          "unit",
-          "raw",
-          "value",
-          "text"
+          "code",
+          "codeHex",
+          "title",
+          "before",
+          "after"
         ],
         "type": "object",
         "properties": {
-          "id": {
+          "code": {
             "type": "integer",
-            "format": "uint16"
+            "format": "int32"
           },
-          "sourceName": {
+          "codeHex": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "before": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FaultStatusView"
+              }
+            ]
+          },
+          "after": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FaultStatusView"
+              }
+            ]
+          }
+        }
+      },
+      "DiffView": {
+        "required": [
+          "from",
+          "to",
+          "fromAt",
+          "toAt",
+          "modules"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "to": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fromAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "toAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "modules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModuleDiffView"
+            }
+          }
+        }
+      },
+      "EnvironmentReading": {
+        "required": [
+          "name",
+          "original",
+          "unit",
+          "value",
+          "text",
+          "raw"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "original": {
             "type": "string"
           },
           "unit": {
@@ -507,10 +778,6 @@
               "null",
               "string"
             ]
-          },
-          "raw": {
-            "type": "integer",
-            "format": "int64"
           },
           "value": {
             "type": [
@@ -524,6 +791,10 @@
               "null",
               "string"
             ]
+          },
+          "raw": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -607,38 +878,166 @@
           }
         }
       },
-      "FaultDetail": {
+      "FaultHistoryView": {
+        "required": [
+          "scanId",
+          "at",
+          "read",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "scanId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FaultStatusView"
+              }
+            ]
+          }
+        }
+      },
+      "FaultPresence": {
+        "enum": [
+          "not_occurred",
+          "stored",
+          "pending",
+          "active"
+        ]
+      },
+      "FaultReading": {
+        "required": [
+          "mileageKm",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "mileageKm": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnvironmentReading"
+            }
+          }
+        }
+      },
+      "FaultStatusView": {
+        "required": [
+          "raw",
+          "presence",
+          "testNotCompleted",
+          "warningLamp",
+          "present"
+        ],
+        "type": "object",
+        "properties": {
+          "raw": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "presence": {
+            "$ref": "#/components/schemas/FaultPresence"
+          },
+          "testNotCompleted": {
+            "type": "boolean"
+          },
+          "warningLamp": {
+            "type": "boolean"
+          },
+          "present": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FaultView": {
         "required": [
           "code",
+          "codeHex",
           "status",
+          "severity",
+          "original",
+          "translation",
           "symptom",
           "pCode",
+          "withheld",
           "frequency",
           "counter",
-          "records"
+          "records",
+          "knowledge",
+          "detailStatus",
+          "detailProblem",
+          "rawDetail",
+          "history"
         ],
         "type": "object",
         "properties": {
           "code": {
             "type": "integer",
-            "format": "uint16"
+            "format": "int32"
+          },
+          "codeHex": {
+            "type": "string"
           },
           "status": {
-            "$ref": "#/components/schemas/FaultStatus"
+            "$ref": "#/components/schemas/FaultStatusView"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "original": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "translation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Translation"
+              }
+            ]
           },
           "symptom": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "uint8"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Translation"
+              }
+            ]
           },
           "pCode": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "uint16"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PCodeInfo"
+              }
+            ]
+          },
+          "withheld": {
+            "type": "boolean"
           },
           "frequency": {
             "type": [
@@ -657,81 +1056,18 @@
           "records": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/FaultRecord"
+              "$ref": "#/components/schemas/FaultReading"
             }
-          }
-        }
-      },
-      "FaultPresence": {
-        "enum": [
-          "not_occurred",
-          "stored",
-          "pending",
-          "active"
-        ]
-      },
-      "FaultRecord": {
-        "required": [
-          "mileageKm",
-          "values"
-        ],
-        "type": "object",
-        "properties": {
-          "mileageKm": {
-            "type": "integer",
-            "format": "int32"
           },
-          "values": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/EnvironmentValue"
-            }
-          }
-        }
-      },
-      "FaultStatus": {
-        "type": "object",
-        "properties": {
-          "raw": {
-            "type": "integer",
-            "format": "uint8"
-          },
-          "presence": {
-            "$ref": "#/components/schemas/FaultPresence"
-          },
-          "testNotCompleted": {
-            "type": "boolean"
-          },
-          "warningLamp": {
-            "type": "boolean"
-          },
-          "isPresent": {
-            "type": "boolean"
-          }
-        }
-      },
-      "FaultView": {
-        "required": [
-          "code",
-          "codeHex",
-          "status",
-          "detailStatus",
-          "detailProblem",
-          "detail",
-          "rawDetail"
-        ],
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "codeHex": {
-            "type": "string"
-          },
-          "status": {
-            "type": "integer",
-            "format": "int32"
+          "knowledge": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/KnowledgeCard"
+              }
+            ]
           },
           "detailStatus": {
             "$ref": "#/components/schemas/ResultStatus"
@@ -742,21 +1078,20 @@
               "string"
             ]
           },
-          "detail": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/FaultDetail"
-              }
-            ]
-          },
           "rawDetail": {
             "type": [
               "null",
               "string"
             ]
+          },
+          "history": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FaultHistoryView"
+            }
           }
         }
       },
@@ -816,6 +1151,58 @@
           }
         }
       },
+      "InfoEntryView": {
+        "required": [
+          "code",
+          "codeHex",
+          "status",
+          "original"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "codeHex": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FaultStatusView"
+          },
+          "original": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "InventoryView": {
+        "required": [
+          "lastScan",
+          "modules"
+        ],
+        "type": "object",
+        "properties": {
+          "lastScan": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ScanSummary"
+              }
+            ]
+          },
+          "modules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModuleSummary"
+            }
+          }
+        }
+      },
       "JobStarted": {
         "required": [
           "jobId"
@@ -828,6 +1215,319 @@
         }
       },
       "JsonElement": { },
+      "KnowledgeCard": {
+        "required": [
+          "title",
+          "causes",
+          "checks",
+          "live",
+          "warning",
+          "source",
+          "date",
+          "reviewer"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "causes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "live": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warning": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "reviewer": {
+            "type": "string"
+          }
+        }
+      },
+      "ModuleDetailView": {
+        "required": [
+          "summary",
+          "identification",
+          "rawIdentification",
+          "faultsStatus",
+          "faultsProblem",
+          "faults",
+          "infoStatus",
+          "info"
+        ],
+        "type": "object",
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/ModuleSummary"
+          },
+          "identification": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Identification"
+              }
+            ]
+          },
+          "rawIdentification": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "faultsStatus": {
+            "$ref": "#/components/schemas/ResultStatus"
+          },
+          "faultsProblem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "faults": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FaultView"
+            }
+          },
+          "infoStatus": {
+            "$ref": "#/components/schemas/ResultStatus"
+          },
+          "info": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/InfoEntryView"
+            }
+          }
+        }
+      },
+      "ModuleDiffView": {
+        "required": [
+          "address",
+          "shortName",
+          "comparable",
+          "reason",
+          "new",
+          "gone",
+          "persistent"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "shortName": {
+            "type": "string"
+          },
+          "comparable": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "new": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiffFaultView"
+            }
+          },
+          "gone": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiffFaultView"
+            }
+          },
+          "persistent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiffFaultView"
+            }
+          }
+        }
+      },
+      "ModuleFaultView": {
+        "required": [
+          "address",
+          "moduleName",
+          "scanId",
+          "readAt",
+          "fault"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "moduleName": {
+            "type": "string"
+          },
+          "scanId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fault": {
+            "$ref": "#/components/schemas/FaultView"
+          }
+        }
+      },
+      "ModuleState": {
+        "enum": [
+          "not_scanned",
+          "no_response",
+          "unreadable",
+          "no_faults",
+          "faults"
+        ]
+      },
+      "ModuleSummary": {
+        "required": [
+          "address",
+          "shortName",
+          "name",
+          "safetyProtected",
+          "state",
+          "identified",
+          "sgbd",
+          "immature",
+          "partNumber",
+          "productionDate",
+          "faultCount",
+          "presentCount",
+          "worstSeverity",
+          "readAt",
+          "scanId",
+          "problem",
+          "lastAnswered"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "shortName": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "safetyProtected": {
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ModuleState"
+          },
+          "identified": {
+            "type": "boolean"
+          },
+          "sgbd": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "immature": {
+            "type": "boolean"
+          },
+          "partNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "productionDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "faultCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "presentCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "worstSeverity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeverityLevel"
+              }
+            ]
+          },
+          "readAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "scanId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastAnswered": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "ModuleView": {
         "required": [
           "address",
@@ -910,6 +1610,24 @@
           },
           "infoStatus": {
             "$ref": "#/components/schemas/ResultStatus"
+          }
+        }
+      },
+      "PCodeInfo": {
+        "required": [
+          "code",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1081,6 +1799,23 @@
           "not_installed"
         ]
       },
+      "ScanRequest": {
+        "required": [
+          "modules"
+        ],
+        "type": "object",
+        "properties": {
+          "modules": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ScanSummary": {
         "required": [
           "id",
@@ -1091,7 +1826,8 @@
           "modules",
           "faults",
           "modulesWithoutAnswer",
-          "odometerKm"
+          "odometerKm",
+          "scope"
         ],
         "type": "object",
         "properties": {
@@ -1137,6 +1873,16 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "scope": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         }
       },
@@ -1148,6 +1894,7 @@
           "complete",
           "problem",
           "odometerKm",
+          "scope",
           "modules"
         ],
         "type": "object",
@@ -1182,6 +1929,16 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "scope": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
           },
           "modules": {
             "type": "array",
@@ -1326,6 +2083,44 @@
           }
         }
       },
+      "Severity": {
+        "required": [
+          "level",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/SeverityLevel"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "SeverityLevel": {
+        "enum": [
+          "info",
+          "low",
+          "medium",
+          "high"
+        ]
+      },
+      "SeverityRuleLine": {
+        "required": [
+          "level",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/SeverityLevel"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
       "TelemetryRequest": {
         "required": [
           "parameters"
@@ -1337,6 +2132,21 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "Translation": {
+        "required": [
+          "text",
+          "review"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "review": {
+            "type": "string"
           }
         }
       }

@@ -130,6 +130,7 @@ public sealed class ProfileStore
 
         var faultTexts = new Dictionary<ushort, string>();
         var infoTexts = new Dictionary<ushort, string>();
+        var symptomTexts = new Dictionary<ushort, string>();
         using (var reader = Query(connection, "SELECT kind, code, text FROM text WHERE sgbd = $p0", sgbd))
         {
             while (reader.Read())
@@ -138,6 +139,7 @@ public sealed class ProfileStore
                 {
                     "fault" => faultTexts,
                     "info" => infoTexts,
+                    "symptom" => symptomTexts,
                     _ => null,
                 };
                 target?.TryAdd((ushort)reader.GetInt64(1), reader.GetString(2));
@@ -231,6 +233,7 @@ public sealed class ProfileStore
             Fingerprint = fingerprint,
             FaultTexts = faultTexts,
             InfoTexts = infoTexts,
+            SymptomTexts = symptomTexts,
             Layout = layout.Count == 0 ? null : new DetailLayout(
                 Symptom: layout.GetValueOrDefault("F_ART_ERW"),
                 PCode: layout.GetValueOrDefault("F_PCODE"),

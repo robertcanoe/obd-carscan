@@ -8,7 +8,7 @@ namespace ObdCarScan.Service.Storage;
 /// </summary>
 public sealed class Database
 {
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
 
     private readonly string _connectionString;
 
@@ -63,6 +63,11 @@ public sealed class Database
 
         using var transaction = connection.BeginTransaction();
         connection.Execute(Schema);
+        if (version == 1)
+        {
+            connection.Execute("ALTER TABLE scan ADD COLUMN scope TEXT");
+        }
+
         connection.Execute($"PRAGMA user_version={SchemaVersion}");
         transaction.Commit();
     }
@@ -77,7 +82,7 @@ public sealed class Database
             first_seen TEXT NOT NULL, last_seen TEXT NOT NULL, PRIMARY KEY(vehicle_id, address));
         CREATE TABLE IF NOT EXISTS scan(
             id INTEGER PRIMARY KEY, vehicle_id INTEGER NOT NULL REFERENCES vehicle(id), started_at TEXT NOT NULL,
-            finished_at TEXT, complete INTEGER NOT NULL, problem TEXT, odometer_km INTEGER);
+            finished_at TEXT, complete INTEGER NOT NULL, problem TEXT, odometer_km INTEGER, scope TEXT);
         CREATE TABLE IF NOT EXISTS scan_module(
             scan_id INTEGER NOT NULL REFERENCES scan(id), address INTEGER NOT NULL, status TEXT NOT NULL,
             problem TEXT, sgbd TEXT, immature INTEGER NOT NULL, identification_json TEXT, identification_hex TEXT,

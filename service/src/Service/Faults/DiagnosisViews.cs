@@ -1,0 +1,201 @@
+using ObdCarScan.Diagnostics.Faults;
+using ObdCarScan.Diagnostics.Modules;
+using ObdCarScan.Diagnostics.Protocol;
+using ObdCarScan.Diagnostics.Scanning;
+using ObdCarScan.Diagnostics.Sources;
+using ObdCarScan.Service.Api;
+using ObdCarScan.Service.Profiles;
+using ObdCarScan.Service.Settings;
+using ObdCarScan.Service.Storage;
+
+namespace ObdCarScan.Service.Faults;
+
+/// <summary>Convierte lo guardado en lo que ve el usuario. No lee del coche.</summary>
+public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Milestones milestones)
+{
+    private FaultInterpreter Interpreter() => new(profile.Store, Translations.Embedded, KnowledgeBase.Embedded);
+
+    public InventoryView Inventory()
+    {
+        var vehicle = store.CurrentVehicle();
+        var reads = vehicle is null ? [] : store.LatestReads(vehicle.Id);
+        var answered = vehicle is null ? [] : store.Modules(vehicle.Id).ToDictionary(m => (byte)m.Address);
+        var interpreter = Interpreter();
+        var addresses = reads.Select(r => r.Module.Address)
+            .Union(E90Modules.All.Where(m => m.Core).Select(m => m.Address))
+            .Order();
+        var modules = new List<ModuleSummary>();
+        foreach (var address in addresses)
+        {
+            var read = reads.FirstOrDefault(r => r.Module.Address == address);
+            if (read?.Module.Status == ResultStatus.NotInstalled)
+            {
+                continue;
+            }
+
+            modules.Add(Summarize(address, read, answered.GetValueOrDefault(address), interpreter));
+        }
+
+        return new InventoryView(store.LatestFullScan(), modules);
+    }
+
+    public ModuleDetailView? Module(byte address)
+    {
+        var vehicle = store.CurrentVehicle();
+        var read = vehicle is null ? null : store.LatestReads(vehicle.Id).FirstOrDefault(r => r.Module.Address == address);
+        if (read is null && !E90Modules.Find(address).Core)
+        {
+            return null;
+        }
+
+        var remembered = vehicle is null ? null : store.Modules(vehicle.Id).FirstOrDefault(m => m.Address == address);
+        var interpreter = Interpreter();
+        var summary = Summarize(address, read, remembered, interpreter);
+        var module = read?.Module;
+        var variant = module is null or { Immature: true } or { Sgbd: null } ? null : profile.Store?.Variant(module.Sgbd!);
+        return new ModuleDetailView(
+            summary,
+            module?.Identification,
+            Hex(module?.RawIdentification),
+            module?.FaultsStatus ?? ResultStatus.Ok,
+            module?.FaultsProblem,
+            module?.Faults?.Select(f => Fault(interpreter, module, f, History(vehicle!.Id, address, f.Code))).ToList(),
+            module?.InfoStatus ?? ResultStatus.Ok,
+            module?.Info?.Select(e => new InfoEntryView(e.Code, e.Code.ToString("X4"), FaultStatusView.From(e.Status.Raw),
+                variant?.InfoTexts.GetValueOrDefault(e.Code))).ToList());
+    }
+
+    /// <summary>Las averías de la última lectura de cada módulo, las más graves primero.</summary>
+    public IReadOnlyList<ModuleFaultView> Faults()
+    {
+        if (store.CurrentVehicle() is not { } vehicle)
+        {
+            return [];
+        }
+
+        var interpreter = Interpreter();
+        return store.LatestReads(vehicle.Id)
+            .Where(r => r.Module is { Status: ResultStatus.Ok, Faults: not null })
+            .SelectMany(r => r.Module.Faults!.Select(f => new ModuleFaultView(
+                r.Module.Address,
+                E90Modules.Find(r.Module.Address).ShortName,
+                r.ScanId,
+                r.At,
+                Fault(interpreter, r.Module, f, History(vehicle.Id, r.Module.Address, f.Code)))))
+            .OrderByDescending(f => f.Fault.Severity.Level)
+            .ThenBy(f => f.Address)
+            .ThenBy(f => f.Fault.Code)
+            .ToList();
+    }
+
+    public ScanView? Scan(long id)
+    {
+        if (store.Get(id) is not { } scan)
+        {
+            return null;
+        }
+
+        var interpreter = Interpreter();
+        return ScanView.From(scan, (module, fault) => Fault(interpreter, module, fault, null));
+    }
+
+    public DiffView? Diff(long from, long to)
+    {
+        if (store.Get(from) is not { } first || store.Get(to) is not { } second)
+        {
+            return null;
+        }
+
+        var interpreter = Interpreter();
+        var modules = ScanComparison.Compare(first.Result, second.Result).Select(comparison =>
+        {
+            var before = first.Result.Modules.FirstOrDefault(m => m.Address == comparison.Address);
+            var after = second.Result.Modules.FirstOrDefault(m => m.Address == comparison.Address);
+
+            DiffFaultView View(ComparedFault fault)
+            {
+                var module = fault.After is null ? before! : after!;
+                var scanned = module.Faults!.First(f => f.Code == fault.Code);
+                var description = interpreter.Describe(module, scanned, milestones.EngineCodesValidated);
+                return new DiffFaultView(fault.Code, fault.Code.ToString("X4"),
+                    description.Translation?.Text ?? description.Original,
+                    fault.Before is { } b ? FaultStatusView.From(b) : null,
+                    fault.After is { } a ? FaultStatusView.From(a) : null);
+            }
+
+            return new ModuleDiffView(comparison.Address, E90Modules.Find(comparison.Address).ShortName,
+                comparison.Comparable, comparison.Reason, comparison.New.Select(View).ToList(),
+                comparison.Gone.Select(View).ToList(), comparison.Persistent.Select(View).ToList());
+        }).ToList();
+
+        return new DiffView(from, to, first.Result.StartedAt, second.Result.StartedAt, modules);
+    }
+
+    private ModuleSummary Summarize(byte address, ModuleRead? read, ModuleRecord? remembered, FaultInterpreter interpreter)
+    {
+        var info = E90Modules.Find(address);
+        var module = read?.Module;
+        var state = module switch
+        {
+            null => ModuleState.NotScanned,
+            { Status: ResultStatus.NoResponse } => ModuleState.NoResponse,
+            { Status: not ResultStatus.Ok } or { Faults: null } => ModuleState.Unreadable,
+            { Faults.Count: 0 } => ModuleState.NoFaults,
+            _ => ModuleState.Faults,
+        };
+        var severities = module?.Faults?
+            .Select(f => interpreter.Describe(module, f, milestones.EngineCodesValidated).Severity.Level)
+            .ToList() ?? [];
+        var sgbd = module?.Status == ResultStatus.Ok ? module.Sgbd : remembered?.Sgbd;
+        return new ModuleSummary(
+            address,
+            info.ShortName,
+            info.Name,
+            info.SafetyProtected,
+            state,
+            Identified: sgbd is not null,
+            sgbd,
+            module?.Immature ?? false,
+            module?.Identification?.PartNumber ?? remembered?.PartNumber,
+            module?.Identification?.ProductionDate ?? remembered?.ProductionDate,
+            module?.Faults?.Count ?? 0,
+            module?.Faults?.Count(f => new FaultStatus(f.Status).IsPresent) ?? 0,
+            severities.Count == 0 ? null : severities.Max(),
+            read?.At,
+            read?.ScanId,
+            module?.Problem ?? module?.FaultsProblem,
+            remembered?.LastSeen);
+    }
+
+    private FaultView Fault(
+        FaultInterpreter interpreter, ModuleScan module, ScannedFault fault, IReadOnlyList<FaultHistoryView>? history)
+    {
+        var description = interpreter.Describe(module, fault, milestones.EngineCodesValidated);
+        return new FaultView(
+            fault.Code,
+            fault.Code.ToString("X4"),
+            FaultStatusView.From(fault.Status),
+            description.Severity,
+            description.Original,
+            description.Translation,
+            description.Symptom,
+            description.PCode,
+            description.Withheld,
+            description.Frequency,
+            description.Counter,
+            description.Records,
+            description.Knowledge,
+            fault.DetailStatus,
+            fault.DetailProblem,
+            Hex(fault.RawDetail),
+            history);
+    }
+
+    private IReadOnlyList<FaultHistoryView> History(long vehicleId, byte address, ushort code) =>
+        store.History(vehicleId, address, code)
+            .Select(h => new FaultHistoryView(h.ScanId, h.At, h.Read,
+                h.Status is { } status ? FaultStatusView.From((byte)status) : null))
+            .ToList();
+
+    private static string? Hex(byte[]? data) => data is null ? null : Convert.ToHexString(data);
+}

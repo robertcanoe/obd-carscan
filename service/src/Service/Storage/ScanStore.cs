@@ -14,11 +14,19 @@ public sealed record ModuleRecord(
     int? CodingIndex, int? Hardware, int? Supplier, IReadOnlyList<string> Software, DateTimeOffset FirstSeen,
     DateTimeOffset LastSeen);
 
+/// <param name="Scope">Direcciones de un reintento parcial; null si fue completo.</param>
 public sealed record ScanSummary(
     long Id, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt, bool Complete, string? Problem, int Modules,
-    int Faults, int ModulesWithoutAnswer, int? OdometerKm);
+    int Faults, int ModulesWithoutAnswer, int? OdometerKm, IReadOnlyList<int>? Scope);
 
 public sealed record StoredScan(long Id, long VehicleId, ScanResult Result);
+
+/// <summary>La última lectura de un módulo, sea cual sea el escaneo del que salió.</summary>
+public sealed record ModuleRead(long ScanId, DateTimeOffset At, ModuleScan Module);
+
+/// <param name="Read">False si en ese escaneo no se pudo leer la lista de averías del módulo.</param>
+/// <param name="Status">Estado de la avería, o null si no estaba.</param>
+public sealed record FaultHistoryEntry(long ScanId, DateTimeOffset At, bool Read, int? Status);
 
 public sealed class ScanStore(Database database, TimeProvider time)
 {
@@ -56,11 +64,12 @@ public sealed class ScanStore(Database database, TimeProvider time)
         var vehicle = Vehicle(c, scan.Vin);
         var id = c.Insert(
             """
-            INSERT INTO scan(vehicle_id, started_at, finished_at, complete, problem, odometer_km)
-            VALUES ($vehicle, $started, $finished, $complete, $problem, $km)
+            INSERT INTO scan(vehicle_id, started_at, finished_at, complete, problem, odometer_km, scope)
+            VALUES ($vehicle, $started, $finished, $complete, $problem, $km, $scope)
             """,
             ("$vehicle", vehicle.Id), ("$started", scan.StartedAt.Stamp()), ("$finished", scan.FinishedAt?.Stamp()),
-            ("$complete", scan.Complete ? 1 : 0), ("$problem", scan.Problem), ("$km", scan.OdometerKm));
+            ("$complete", scan.Complete ? 1 : 0), ("$problem", scan.Problem), ("$km", scan.OdometerKm),
+            ("$scope", scan.Scope is null ? null : string.Join(',', scan.Scope.Select(a => a.ToString("X2")))));
         foreach (var module in scan.Modules)
         {
             SaveModule(c, id, module);
@@ -76,19 +85,53 @@ public sealed class ScanStore(Database database, TimeProvider time)
             (SELECT COUNT(*) FROM scan_module m WHERE m.scan_id = s.id AND m.status = 'Ok'),
             (SELECT COUNT(*) FROM fault f WHERE f.scan_id = s.id),
             (SELECT COUNT(*) FROM scan_module m WHERE m.scan_id = s.id AND (m.status <> 'Ok' OR m.faults_read = 0)),
-            s.odometer_km
+            s.odometer_km, s.scope
         FROM scan s ORDER BY s.id DESC LIMIT $limit
         """,
         r => new ScanSummary(r.GetInt64(0), r.Time(1), r.IsDBNull(2) ? null : r.Time(2), r.GetInt64(3) != 0,
-            r.TextOrNull(4), r.GetInt32(5), r.GetInt32(6), r.GetInt32(7), (int?)r.LongOrNull(8)),
+            r.TextOrNull(4), r.GetInt32(5), r.GetInt32(6), r.GetInt32(7), (int?)r.LongOrNull(8),
+            Scope(r.TextOrNull(9))?.Select(a => (int)a).ToList()),
         ("$limit", limit)));
+
+    /// <summary>El último escaneo completo (no un reintento de módulos sueltos).</summary>
+    public ScanSummary? LatestFullScan() => List(500).FirstOrDefault(s => s.Scope is null);
+
+    /// <summary>La última lectura de cada módulo del coche.</summary>
+    public IReadOnlyList<ModuleRead> LatestReads(long vehicleId) => database.Read(c =>
+    {
+        var latest = c.Query(
+            """
+            SELECT m.address, MAX(m.scan_id), s.started_at FROM scan_module m JOIN scan s ON s.id = m.scan_id
+            WHERE s.vehicle_id = $vehicle GROUP BY m.address ORDER BY m.address
+            """,
+            r => (Address: (byte)r.GetInt64(0), Scan: r.GetInt64(1)),
+            ("$vehicle", vehicleId));
+        var scans = latest.Select(l => l.Scan).Distinct().ToDictionary(id => id, id => ReadModules(c, id));
+        var times = c.Query("SELECT id, started_at FROM scan WHERE vehicle_id = $vehicle",
+            r => (Id: r.GetInt64(0), At: r.Time(1)), ("$vehicle", vehicleId)).ToDictionary(s => s.Id, s => s.At);
+        return latest.Select(l => new ModuleRead(l.Scan, times[l.Scan], scans[l.Scan].First(m => m.Address == l.Address)))
+            .ToList();
+    });
+
+    /// <summary>En qué escaneos ha aparecido una avería, del más reciente al más antiguo.</summary>
+    public IReadOnlyList<FaultHistoryEntry> History(long vehicleId, byte address, ushort code, int limit = 20) =>
+        database.Read(c => c.Query(
+            """
+            SELECT s.id, s.started_at, m.faults_read,
+                (SELECT f.status FROM fault f WHERE f.scan_id = s.id AND f.address = m.address AND f.code = $code LIMIT 1)
+            FROM scan s JOIN scan_module m ON m.scan_id = s.id AND m.address = $address
+            WHERE s.vehicle_id = $vehicle ORDER BY s.id DESC LIMIT $limit
+            """,
+            r => new FaultHistoryEntry(r.GetInt64(0), r.Time(1), r.GetInt64(2) != 0, (int?)r.LongOrNull(3)),
+            ("$vehicle", vehicleId), ("$address", (int)address), ("$code", (int)code), ("$limit", limit)));
 
     public StoredScan? Get(long id) => database.Read(c =>
     {
         var header = c.Query(
-            "SELECT vehicle_id, started_at, finished_at, complete, problem, odometer_km FROM scan WHERE id = $id",
+            "SELECT vehicle_id, started_at, finished_at, complete, problem, odometer_km, scope FROM scan WHERE id = $id",
             r => (Vehicle: r.GetInt64(0), Started: r.Time(1), Finished: r.IsDBNull(2) ? (DateTimeOffset?)null : r.Time(2),
-                Complete: r.GetInt64(3) != 0, Problem: r.TextOrNull(4), Km: (int?)r.LongOrNull(5)),
+                Complete: r.GetInt64(3) != 0, Problem: r.TextOrNull(4), Km: (int?)r.LongOrNull(5),
+                Scope: Scope(r.TextOrNull(6))),
             ("$id", id)).ToList();
         if (header.Count == 0)
         {
@@ -104,6 +147,7 @@ public sealed class ScanStore(Database database, TimeProvider time)
             Problem = h.Problem,
             OdometerKm = h.Km,
             Modules = ReadModules(c, id),
+            Scope = h.Scope,
         });
     });
 
@@ -250,6 +294,9 @@ public sealed class ScanStore(Database database, TimeProvider time)
             },
             ("$scan", scanId));
     }
+
+    private static List<byte>? Scope(string? text) =>
+        text?.Split(',').Select(a => byte.Parse(a, NumberStyles.HexNumber, CultureInfo.InvariantCulture)).ToList();
 
     private static string Json<T>(T value) => JsonSerializer.Serialize(value, LogStore.JsonOptions);
 

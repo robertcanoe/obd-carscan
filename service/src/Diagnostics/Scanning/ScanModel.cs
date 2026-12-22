@@ -60,6 +60,9 @@ public sealed record ScanResult
 
     public required IReadOnlyList<ModuleScan> Modules { get; init; }
 
+    /// <summary>Direcciones de un reintento parcial; null si fue un escaneo completo.</summary>
+    public IReadOnlyList<byte>? Scope { get; init; }
+
     public string? Vin { get; init; }
 
     /// <summary>Kilometraje que dio la DDE en el momento del escaneo.</summary>
