@@ -106,7 +106,8 @@ public sealed class FaultInterpreter(ProfileStore? profile, Translations transla
             withheld,
             detail?.Records.Select(r => new FaultReading(r.MileageKm, [.. r.Values.Select(v => Localize(variant, v))]))
                 .ToList() ?? [],
-            knowledge.Find(variant.Sgbd, fault.Code));
+            // Sin texto en esta variante no se sabe qué es el código: una ficha sería una suposición.
+            original is null ? null : knowledge.Find(variant.Sgbd, fault.Code));
     }
 
     private SymptomReading Localize(VariantData variant, SymptomEntry entry) => new(

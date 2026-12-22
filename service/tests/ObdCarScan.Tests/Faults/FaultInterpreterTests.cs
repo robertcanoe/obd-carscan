@@ -53,13 +53,27 @@ public sealed class FaultInterpreterTests
     }
 
     [Fact]
+    public void Un_codigo_que_la_variante_no_describe_no_lleva_ficha()
+    {
+        var (module, fault) = EngineFault();
+        // Hay ficha para la 4530, pero el perfil de prueba no tiene ese código: no se supone qué significa.
+        Assert.NotNull(KnowledgeBase.Embedded.Find(module.Sgbd!, 0x4530));
+
+        var description = _interpreter.Describe(module, fault with { Code = 0x4530, Detail = null }, false);
+
+        Assert.Null(description.Original);
+        Assert.Equal("Código sin texto", description.Title);
+        Assert.Null(description.Knowledge);
+    }
+
+    [Fact]
     public void Las_fichas_propias_dicen_de_donde_salen()
     {
         var (module, fault) = EngineFault();
 
         var card = _interpreter.Describe(module, fault, false).Knowledge!;
 
-        Assert.Equal("Sistema del filtro de partículas", card.Title);
+        Assert.Equal("Filtro de partículas demasiado cargado", card.Title);
         Assert.Contains("No contrastada", card.Source, StringComparison.Ordinal);
         Assert.Equal(new DateOnly(2026, 12, 22), card.Date);
         Assert.Equal("Sin revisión humana", card.Reviewer);

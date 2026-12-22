@@ -172,7 +172,7 @@ const filterValue = (name: string, label: string, value: number, unit: string, d
 export const filter: FilterView = {
   readAt: "2026-12-20T18:00:00Z", sgbd: "d71n47c0", problem: null,
   values: [
-    filterValue("IMRUP", "Hollín en el filtro (medido)", 12.5, "g", 1),
+    filterValue("IMRUP", "Masa de hollín en el filtro", 12.5, "g", 1),
     filterValue("IDSLRE", "Distancia desde la última regeneración", 170.7, "km"),
   ],
   lastRegenerationsKm: [187_483, 187_110],
