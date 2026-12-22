@@ -51,6 +51,9 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet build service/ObdCarScan.slnx -c Release
+      - name: The committed OpenAPI document matches the code
+        if: matrix.os == 'ubuntu-latest'
+        run: git diff --exit-code -- frontend/src/api/openapi.json
       - run: dotnet test service/ObdCarScan.slnx -c Release --no-build
 
   frontend:
