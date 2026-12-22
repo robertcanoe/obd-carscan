@@ -1,6 +1,37 @@
 node_modules/
+dist/
 venv/
+.venv/
 __pycache__/
 *.pyc
-dist/
+.ruff_cache/
 .env
+
+# .NET
+bin/
+obj/
+*.user
+TestResults/
+
+# Packaging output
+artifacts/
+
+# BMW diagnosis files and databases: never commit them
+*.prg
+*.grp
+*.sqlite
+*.sqlite3
+*.sqlite.gz
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+SHA256SUMS
+data/profile/
+
+# Traces and logs may contain chassis numbers
+*.trc
+*.trace
+*.pcap
+*.pcapng
+*.log

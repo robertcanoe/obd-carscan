@@ -3,26 +3,34 @@
 > **Aviso:** esta versión **no es fiable para diagnosticar**. Puede decir «sin fallos» cuando los hay
 > e indicar «Conectado» sin estarlo. El borrado de códigos está desactivado.
 
-Aplicación de diagnóstico OBD-II para vehículos, pensada inicialmente para un BMW 320d E90,pero preparada para ampliarse a otros coches de la familia. Permite conectar un adaptador ELM327 al puerto OBD-II del coche y visualizar en el ordenador, en tiempo real, los principales parámetros del motor.
+Aplicación web de diagnóstico para un **BMW 320d E90 LCI (2009), motor N47**. Se está reconstruyendo:
+el objetivo es leer todas las centralitas del coche con un cable K+DCAN, sin depender de ningún
+programa de BMW.
 
-## Qué hace
+## Qué hace la versión actual
 
-La aplicación se conecta al vehículo mediante un cable ELM327 por USB y muestra en una interfaz web datos como las revoluciones del motor, la velocidad, la temperatura del refrigerante y de admisión, el nivel de combustible, la carga del motor y la presión de rail. También permite consultar los códigos de fallo almacenados en la centralita y borrarlos cuando sea necesario, siempre pidiendo confirmación antes de hacerlo para evitar borrados accidentales.
+Un backend en Python (FastAPI y python-OBD) y un frontend en React. Con un adaptador ELM327 solo
+lee códigos genéricos del motor y ocho valores en vivo. No lee las demás centralitas, no guarda nada
+y sus descripciones son las genéricas de python-OBD.
 
-Los datos se actualizan de forma continua gracias a una conexión en tiempo real entre el backend y el frontend, y además se muestra un histórico reciente en forma de gráfica, útil para observar la evolución de valores como las revoluciones o la temperatura durante un trayecto.
+## Borrar códigos
 
-## Cómo está construido
+Borrar códigos **no es reversible**: elimina los datos ambientales de cada avería (en qué condiciones
+ocurrió) y reinicia los monitores de diagnóstico. Está desactivado hasta que la aplicación pueda
+comprobar que la centralita lo ha aceptado y volver a leer después.
 
-El proyecto se divide en dos partes. El backend está desarrollado en Python con FastAPI, y es el encargado de comunicarse directamente con el adaptador OBD-II, leer los datos del coche y exponerlos hacia el frontend. El frontend está construido con React y TypeScript, y es la interfaz visual donde se muestran los valores y las gráficas, con un diseño sobrio pensado para parecer un panel de instrumentación serio, evitando estilos genéricos o llamativos.
+## Arranque de la versión actual
 
-## Qué se necesita para usarla
+Requiere Linux, Python 3, Node.js 22 y pnpm.
 
-Para utilizar la aplicación hace falta un ordenador con Linux (probado en Ubuntu), un adaptador ELM327 con conexión USB de calidad, y tener instalados Python y Node.js con el gestor de paquetes pnpm. El usuario del sistema debe tener permisos para acceder al puerto USB donde se conecta el adaptador, algo que se configura una sola vez al preparar el entorno.
+```bash
+cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000
+# en otra terminal
+cd frontend && corepack enable && pnpm install && pnpm dev
+```
 
-## Seguridad del diagnóstico
+## Comprobaciones
 
-Todas las lecturas de datos que realiza la aplicación son operaciones estándar del protocolo OBD-II, pensadas únicamente para leer información sin modificar el funcionamiento del motor ni de ninguna otra parte del vehículo. La única acción que modifica algo es el borrado de códigos de fallo, que es una operación estándar, reversible y segura: solo elimina el registro de averías guardado en la memoria de la centralita, sin tocar la configuración del coche. Aun así, se recomienda usar un adaptador ELM327 de calidad reconocida, evitando clones baratos de origen dudoso que puedan dar lecturas incorrectas.
-
-## Estado actual
-
-El proyecto está en desarrollo activo. Por ahora soporta un único perfil de vehículo, el BMW 320d E90, aunque la estructura del código está pensada para poder añadir perfiles de otros coches más adelante sin tener que rehacer la aplicación desde cero.
+`python3 scripts/check_repo.py` impide subir ficheros de BMW, bases de datos, bastidores o código
+codificado en base64. La integración continua lo ejecuta en cada push, junto con la compilación.

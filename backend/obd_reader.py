@@ -1,6 +1,5 @@
 import obd
 import time
-from dtc_lookup import lookup_dtc, is_db_available
 
 
 class OBDReader:
@@ -45,8 +44,7 @@ class OBDReader:
         if response.is_null():
             return []
         result = []
-        for code, raw_desc in response.value:
-            description = lookup_dtc(code) if is_db_available() else raw_desc
+        for code, description in response.value:
             result.append({"code": code, "description": description})
         return result
 
