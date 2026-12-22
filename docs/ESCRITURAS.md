@@ -1,6 +1,6 @@
 # Diseño del borrado de averías (no disponible)
 
-> **La aplicación es de solo lectura y no puede hacer nada de lo que sigue** ([SOLO_LECTURA.md](SOLO_LECTURA.md)). Este
+> **La aplicación es de solo lectura y no puede hacer nada de lo que sigue** ([por qué](SOLO_LECTURA.md)). Este
 > documento describe el código de borrado que se conserva, cerrado, para estudiarlo cuando las lecturas estén comprobadas
 > en el coche. Solo se ejecuta en las pruebas automáticas, contra un coche simulado. **Nunca se ha ejecutado en un coche.**
 

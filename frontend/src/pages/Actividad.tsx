@@ -2,6 +2,7 @@ import { act, download } from "../api/client";
 import type { AuditEntry } from "../api/types";
 import { Notice } from "../components/Badges";
 import { Icon } from "../components/Icon";
+import { describe } from "../lib/describe";
 import { when } from "../lib/format";
 import { useStore } from "../state/store";
 import { useResource } from "../state/useResource";
@@ -69,7 +70,7 @@ function Register() {
                   <td className="py-1 pr-3 whitespace-nowrap">{when(entry.at)}</td>
                   <td className="py-1 pr-3">{entry.kind}</td>
                   <td className="py-1">
-                    <code className="break-all text-xs text-muted">{JSON.stringify(entry.detail)}</code>
+                    <span className="text-xs break-words text-muted">{describe(entry.detail)}</span>
                   </td>
                 </tr>
               ))}

@@ -17,10 +17,12 @@ internal static class BackupEndpoints
         api.MapGet("/backup", (BackupService backup, LogStore log, Database database, TimeProvider time) =>
         {
             var copy = backup.Export();
-            log.Audit("copia exportada", new { });
+            log.Audit(BackupService.Exported, new { });
             return TypedResults.File(copy, "application/vnd.sqlite3",
                 database.Origin.FileName($"obd-carscan-copia-{time.GetLocalNow():yyyy-MM-dd}.sqlite"));
         });
+
+        api.MapGet("/backup/status", (BackupService backup) => TypedResults.Ok(backup.Status()));
 
         control.MapPost("/backup/restore",
             async Task<Results<Ok<RestoreSummary>, BadRequest<ErrorResponse>, Conflict<ErrorResponse>>> (
@@ -41,7 +43,7 @@ internal static class BackupEndpoints
                 {
                     var summary = await backup.Restore(context.Request.Body, context.RequestAborted);
                     thresholds.Reload();
-                    log.Audit("copia restaurada", summary);
+                    log.Audit(BackupService.Restored, summary);
                     return TypedResults.Ok(summary);
                 }
                 catch (BackupException e)

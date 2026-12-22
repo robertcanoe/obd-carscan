@@ -26,6 +26,7 @@ export function connectLive(): void {
     update({
       online: false, controller: false, clientId: null, scan: null, cable: null, askedScan: null, stoppedQuestion: null,
     });
+    if (getStore().closed) return;
     timer = window.setTimeout(reconnect, retry);
     retry = Math.min(retry * 2, 10_000);
   };
@@ -64,6 +65,9 @@ export function handle(message: ServerMessage): void {
         version: s.version + 1,
       }));
       resync();
+      return;
+    case "closing":
+      update({ closed: true });
       return;
     case "control":
       update({ controller: message.data.controller });

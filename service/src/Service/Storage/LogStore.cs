@@ -97,5 +97,10 @@ public sealed partial class LogStore(Database database, TimeProvider time, ILogg
             r.GetString(6), null, r.GetString(7), null, r.GetDouble(8), r.TextOrNull(9)),
         ("$limit", limit)));
 
+    /// <summary>Cuántas anotaciones hay en total: lo que se exporta puede no llevarlas todas.</summary>
+    public (long Audit, long Telegrams) Totals() => database.Read(c => (
+        c.Query("SELECT COUNT(*) FROM audit", r => r.GetInt64(0)).Single(),
+        c.Query("SELECT COUNT(*) FROM telegram", r => r.GetInt64(0)).Single()));
+
     internal static JsonSerializerOptions JsonOptions { get; } = new(JsonSerializerDefaults.Web);
 }

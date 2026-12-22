@@ -1,5 +1,7 @@
-const DATE_TIME = new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const DATE_TIME = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+const DATE_TIME_YEAR = new Intl.DateTimeFormat("es-ES", { dateStyle: "short", timeStyle: "short" });
 const DAY = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" });
+const DAY_YEAR = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", year: "numeric" });
 const TIME = new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" });
 const NUMBER = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 3 });
 
@@ -23,7 +25,7 @@ function sameDay(a: Date, b: Date): boolean {
   return a.toDateString() === b.toDateString();
 }
 
-/** «hoy 18:42», «ayer 09:10» o «12/12 18:42». */
+/** «hoy 18:42», «ayer 09:10», «3/12, 18:42» o, si es de otro año, «3/12/25, 18:42». */
 export function when(value: string | null | undefined, now = new Date()): string {
   if (!value) return "—";
   const date = new Date(value);
@@ -31,12 +33,12 @@ export function when(value: string | null | undefined, now = new Date()): string
   yesterday.setDate(now.getDate() - 1);
   if (sameDay(date, now)) return `hoy ${TIME.format(date)}`;
   if (sameDay(date, yesterday)) return `ayer ${TIME.format(date)}`;
-  return DATE_TIME.format(date);
+  return (date.getFullYear() === now.getFullYear() ? DATE_TIME : DATE_TIME_YEAR).format(date);
 }
 
 export function day(value: string, now = new Date()): string {
   const date = new Date(value);
-  return sameDay(date, now) ? "hoy" : DAY.format(date);
+  return sameDay(date, now) ? "hoy" : (date.getFullYear() === now.getFullYear() ? DAY : DAY_YEAR).format(date);
 }
 
 const FULL_DAY = new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" });

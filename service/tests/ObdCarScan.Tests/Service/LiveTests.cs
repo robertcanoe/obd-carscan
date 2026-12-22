@@ -226,6 +226,20 @@ public sealed class LiveTests
     }
 
     [Fact]
+    public void Las_cifras_de_cada_canal_salen_de_todas_sus_lecturas_y_no_de_las_que_se_dibujan()
+    {
+        var samples = Enumerable.Range(0, 1000).Select(i => new StoredSample(i * 100, [i, i % 2 == 0 ? float.NaN : 4, float.NaN])).ToList();
+
+        var data = Downsampler.Reduce(samples, 3, 100);
+
+        Assert.True(data.T.Count < 250);
+        Assert.Equal(new ChannelStats(0, 499.5, 999, 1000), data.Stats[0]);
+        Assert.Equal(new ChannelStats(4, 4, 4, 500), data.Stats[1]);
+        Assert.Null(data.Stats[2]);
+        Assert.Equal([null, null], Downsampler.Reduce([], 2, 100).Stats);
+    }
+
+    [Fact]
     public void La_reduccion_conserva_extremos_y_huecos()
     {
         var samples = new List<StoredSample>

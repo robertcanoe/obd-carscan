@@ -19,12 +19,13 @@ public sealed record ModuleRecord(
 /// <param name="VehicleId">El coche escaneado: dos lecturas de coches distintos no se comparan.</param>
 /// <param name="VinMasked">Su bastidor, oculto salvo el final; null si no se pudo leer.</param>
 /// <param name="Voltage">La tensión más baja leída durante el escaneo.</param>
+/// <param name="Note">Lo que el usuario ha apuntado de él: «antes de cambiar la EGR».</param>
 public sealed record ScanSummary(
     long Id, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt, bool Complete, string? Problem, int Modules,
     int Faults, int ModulesWithoutAnswer, int? OdometerKm, IReadOnlyList<int>? Scope, long VehicleId, string? VinMasked,
-    double? Voltage);
+    double? Voltage, string? Note);
 
-public sealed record StoredScan(long Id, long VehicleId, ScanResult Result);
+public sealed record StoredScan(long Id, long VehicleId, ScanResult Result, string? Note = null);
 
 public sealed record SavedScan(long Id, long VehicleId);
 
@@ -196,21 +197,21 @@ public sealed class ScanStore(Database database, TimeProvider time)
     }
 
     /// <param name="vehicleId">Solo los de un coche.</param>
-    public IReadOnlyList<ScanSummary> List(int limit = 100, long? vehicleId = null) => database.Read(c => c.Query(
+    public IReadOnlyList<ScanSummary> List(int limit = 1000, long? vehicleId = null) => database.Read(c => c.Query(
         """
         SELECT s.id, s.started_at, s.finished_at, s.complete, s.problem,
             (SELECT COUNT(*) FROM scan_module m WHERE m.scan_id = s.id AND m.status = 'Ok'),
             (SELECT COUNT(*) FROM fault f WHERE f.scan_id = s.id),
             (SELECT COUNT(*) FROM scan_module m WHERE m.scan_id = s.id AND m.status <> 'NotInstalled'
                 AND (m.status <> 'Ok' OR m.faults_read = 0)),
-            s.odometer_km, s.scope, s.vehicle_id, v.vin, s.voltage
+            s.odometer_km, s.scope, s.vehicle_id, v.vin, s.voltage, s.note
         FROM scan s JOIN vehicle v ON v.id = s.vehicle_id
         WHERE $vehicle IS NULL OR s.vehicle_id = $vehicle ORDER BY s.id DESC LIMIT $limit
         """,
         r => new ScanSummary(r.GetInt64(0), r.Time(1), r.IsDBNull(2) ? null : r.Time(2), r.GetInt64(3) != 0,
             r.TextOrNull(4), r.GetInt32(5), r.GetInt32(6), r.GetInt32(7), (int?)r.LongOrNull(8),
             Scope(r.TextOrNull(9))?.Select(a => (int)a).ToList(), r.GetInt64(10),
-            r.TextOrNull(11) is { } vin ? Vin.Mask(vin) : null, r.IsDBNull(12) ? null : r.GetDouble(12)),
+            r.TextOrNull(11) is { } vin ? Vin.Mask(vin) : null, r.IsDBNull(12) ? null : r.GetDouble(12), r.TextOrNull(13)),
         ("$limit", limit), ("$vehicle", vehicleId)));
 
     /// <summary>El último escaneo completo de un coche (no un reintento de módulos sueltos).</summary>
@@ -279,13 +280,13 @@ public sealed class ScanStore(Database database, TimeProvider time)
     {
         var header = c.Query(
             """
-            SELECT vehicle_id, started_at, finished_at, complete, problem, odometer_km, scope, filter_json, voltage
+            SELECT vehicle_id, started_at, finished_at, complete, problem, odometer_km, scope, filter_json, voltage, note
             FROM scan WHERE id = $id
             """,
             r => (Vehicle: r.GetInt64(0), Started: r.Time(1), Finished: r.IsDBNull(2) ? (DateTimeOffset?)null : r.Time(2),
                 Complete: r.GetInt64(3) != 0, Problem: r.TextOrNull(4), Km: (int?)r.LongOrNull(5),
                 Scope: Scope(r.TextOrNull(6)), Filter: r.TextOrNull(7),
-                Voltage: r.IsDBNull(8) ? (double?)null : r.GetDouble(8)),
+                Voltage: r.IsDBNull(8) ? (double?)null : r.GetDouble(8), Note: r.TextOrNull(9)),
             ("$id", id)).ToList();
         if (header.Count == 0)
         {
@@ -304,8 +305,13 @@ public sealed class ScanStore(Database database, TimeProvider time)
             Scope = h.Scope,
             Filter = h.Filter is null ? null : JsonSerializer.Deserialize<FilterReading>(h.Filter, LogStore.JsonOptions),
             Voltage = h.Voltage,
-        });
+        }, h.Note);
     });
+
+    /// <param name="note">Null para quitarla.</param>
+    /// <returns>False si ese escaneo no existe.</returns>
+    public bool SetNote(long id, string? note) => database.Write(c =>
+        c.Execute("UPDATE scan SET note = $note WHERE id = $id", ("$note", note), ("$id", id)) > 0);
 
     private static void SaveModule(SqliteConnection c, long scanId, ModuleScan module)
     {

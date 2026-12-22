@@ -73,6 +73,7 @@ public static partial class ProfileBuilder
                 CopyDetailLayout(target, sgbd, tables);
                 parameters += CopyParameters(target, sgbd, tables);
                 CopyCbsKinds(target, sgbd, tables);
+                CopySuppliers(target, sgbd, tables);
                 var services = Documented(source, sgbd);
                 Insert(target, "variant", sgbd, variant.Value.EcuName, variant.Value.Revision, variant.Value.Comment,
                     SourceValues.IsImmatureRevision(variant.Value.Revision) ? 1 : 0, Fingerprint(tables, services),
@@ -547,6 +548,26 @@ public static partial class ProfileBuilder
             {
                 Insert(target, "cbs_kind", sgbd, number,
                     table.Cell(row, "CBS_K")?.Trim() ?? "", table.Cell(row, "CBS_K_TEXT")?.Trim() ?? "");
+            }
+        }
+    }
+
+    /// <summary>Quién fabricó la centralita. Si la empresa cambió de nombre, la tabla trae los dos.</summary>
+    private static void CopySuppliers(SqliteConnection target, string sgbd, Dictionary<string, Table> tables)
+    {
+        if (!tables.TryGetValue("LIEFERANTEN", out var table))
+        {
+            return;
+        }
+
+        var seen = new HashSet<long>();
+        foreach (var row in table.Rows)
+        {
+            // El último valor de la tabla es «fabricante desconocido».
+            if (SourceValues.TryHex(table.Cell(row, "LIEF_NR"), out var code) && code is > 0 and < 0xFF
+                && SourceValues.Text(table.Cell(row, "LIEF_TEXT")) is { } name && seen.Add(code))
+            {
+                Insert(target, "supplier", sgbd, code, name.Replace("=>", "→", StringComparison.Ordinal));
             }
         }
     }

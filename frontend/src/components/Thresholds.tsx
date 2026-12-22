@@ -5,6 +5,7 @@ import { number, parseDecimal } from "../lib/format";
 import { update, useStore } from "../state/store";
 import { useResource } from "../state/useResource";
 import { Icon } from "./Icon";
+import { ParameterSearch } from "./live/ParameterSearch";
 
 /** Límites de aviso que pone el usuario: la aplicación no trae ninguno (T-307). */
 export function Thresholds() {
@@ -73,17 +74,18 @@ export function Thresholds() {
             }
           }}
         >
-          <label className="flex flex-col text-sm">
-            Parámetro
-            <select className="field max-w-72" value={name} onChange={(e) => setName(e.target.value)}>
-              <option value="">Elige…</option>
-              {entries.map((e) => (
-                <option key={e.name} value={e.name}>
-                  {label(e.name)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="basis-full">
+            {name === "" ? (
+              <ParameterSearch label="Parámetro" catalog={entries} selected={list.map((t) => t.parameter)} onAdd={setName} />
+            ) : (
+              <p className="flex flex-wrap items-center gap-2 text-sm">
+                <strong>{label(name)}</strong>
+                <button type="button" className="button px-2 py-1 text-xs" onClick={() => setName("")}>
+                  Elegir otro
+                </button>
+              </p>
+            )}
+          </div>
           <label className="flex flex-col text-sm">
             Mínimo
             <input className="field w-28" inputMode="decimal" value={min} onChange={(e) => setMin(e.target.value)} />

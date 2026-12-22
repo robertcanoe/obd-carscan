@@ -5,7 +5,7 @@ import { Notice } from "../components/Badges";
 import { MAX_CHARTED, toggleCharted } from "../components/live/charted";
 import type { ChartSeries } from "../components/live/TimeCharts";
 import { href } from "../lib/router";
-import { elapsed, when } from "../lib/format";
+import { elapsed, number, when } from "../lib/format";
 import { notify } from "../state/store";
 import { useResource } from "../state/useResource";
 
@@ -115,6 +115,40 @@ export function Grabacion({ id }: { id: string }) {
           onZoom={(from, to) => setRange({ from: (from - start) * 1000, to: (to - start) * 1000 })}
         />
       </Suspense>
+
+      {data && (
+        <section className="overflow-x-auto" aria-labelledby="cifras">
+          <h3 id="cifras" className="label mb-1">
+            Cifras {range ? "del tramo que se ve" : "de toda la grabación"}
+          </h3>
+          <table className="w-full max-w-3xl text-right text-sm">
+            <thead>
+              <tr className="text-muted">
+                <th scope="col" className="py-1 text-left font-normal">Parámetro</th>
+                <th scope="col" className="px-2 py-1 font-normal">Mínimo</th>
+                <th scope="col" className="px-2 py-1 font-normal">Media</th>
+                <th scope="col" className="px-2 py-1 font-normal">Máximo</th>
+              </tr>
+            </thead>
+            <tbody>
+              {detail.data.channels.map((c, i) => {
+                const stats = data.stats[i];
+                const digits = catalog.data?.parameters.find((e) => e.name === c.parameter)?.digits ?? 2;
+                return (
+                  <tr key={c.parameter} className="border-t border-line">
+                    <th scope="row" className="py-1 text-left font-normal">
+                      {c.label} {c.unit && <span className="text-muted">({c.unit})</span>}
+                    </th>
+                    <td className="px-2 py-1">{number(stats?.minimum, digits)}</td>
+                    <td className="px-2 py-1">{number(stats?.average, digits)}</td>
+                    <td className="px-2 py-1">{number(stats?.maximum, digits)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </section>
+      )}
 
       {detail.data.markers.length > 0 && (
         <section>

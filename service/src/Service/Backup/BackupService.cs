@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 using ObdCarScan.Service.Live;
 using ObdCarScan.Service.Session;
@@ -12,6 +13,16 @@ public sealed class BackupException(string message) : Exception(message);
 /// <param name="PreviousCopy">Dónde han quedado los datos que había antes de restaurar.</param>
 public sealed record RestoreSummary(int Scans, int Entries, int Reminders, int Recordings, string PreviousCopy);
 
+/// <summary>Una copia que ha guardado la aplicación sola, antes de restaurar otra o de actualizar los datos.</summary>
+public sealed record AutomaticCopy(string Name, DateTimeOffset At, long Bytes);
+
+/// <param name="Folder">Dónde están los datos en este ordenador.</param>
+/// <param name="LastCopyAt">Cuándo se descargó, o se restauró, la última copia; null si nunca.</param>
+/// <param name="ScansSince">Escaneos que no están en ella.</param>
+/// <param name="EntriesSince">Entradas del libro que no están en ella.</param>
+public sealed record BackupStatus(
+    string Folder, DateTimeOffset? LastCopyAt, int ScansSince, int EntriesSince, IReadOnlyList<AutomaticCopy> Automatic);
+
 /// <summary>Copia y restauración de la base de datos completa (T-702).</summary>
 /// <remarks>
 /// Restaurar no copia el fichero subido: crea una base vacía con el esquema propio e importa en ella las filas de
@@ -21,6 +32,12 @@ public sealed record RestoreSummary(int Scans, int Entries, int Reminders, int R
 public sealed class BackupService(Database database, TimeProvider time)
 {
     public const long MaximumBytes = 1L << 30;
+
+    /// <summary>Cómo se apuntan en el registro, de donde sale cuándo se hizo la última copia.</summary>
+    public const string Exported = "copia exportada";
+    public const string Restored = "copia restaurada";
+
+    private const string BeforeRestoring = "antes-de-restaurar-";
 
     private const string NotABackup = "El fichero no es una copia de OBD CarScan.";
 
@@ -42,6 +59,21 @@ public sealed class BackupService(Database database, TimeProvider time)
 
     private string Folder => Path.GetDirectoryName(Path.GetFullPath(database.Path))!;
 
+    /// <summary>Si los datos están a salvo en otro sitio, hasta donde se puede saber.</summary>
+    public BackupStatus Status() => database.Read(c =>
+    {
+        var last = c.Query("SELECT MAX(at) FROM audit WHERE kind IN ($exported, $restored)", r => r.TextOrNull(0),
+            ("$exported", Exported), ("$restored", Restored)).Single();
+        int Since(string table, string column) => (int)c.Query(
+            $"SELECT COUNT(*) FROM {table} WHERE $last IS NULL OR {column} > $last", r => r.GetInt64(0), ("$last", last)).Single();
+        return new BackupStatus(Folder, last is null ? null : DateTimeOffset.Parse(last, CultureInfo.InvariantCulture),
+            Since("scan", "started_at"), Since("maintenance_entry", "created_at"),
+            [.. new DirectoryInfo(Folder).EnumerateFiles("antes-de-*.sqlite")
+                .Where(f => f.Name.StartsWith(BeforeRestoring, StringComparison.Ordinal) || f.Name.StartsWith(Database.BeforeUpgrade, StringComparison.Ordinal))
+                .OrderByDescending(f => f.LastWriteTimeUtc)
+                .Select(f => new AutomaticCopy(f.Name, f.LastWriteTimeUtc, f.Length))]);
+    });
+
     /// <summary>Una copia coherente en un fichero temporal, que se borra al cerrar lo que se devuelve.</summary>
     public Stream Export()
     {
@@ -62,7 +94,7 @@ public sealed class BackupService(Database database, TimeProvider time)
             await Save(upload, uploaded, cancel);
             Check(uploaded, database.Origin);
             var summary = Rebuild(uploaded, rebuilt);
-            var previous = Path.Combine(Folder, $"antes-de-restaurar-{time.GetLocalNow():yyyyMMdd-HHmmss-fff}.sqlite");
+            var previous = Path.Combine(Folder, $"{BeforeRestoring}{time.GetLocalNow():yyyyMMdd-HHmmss-fff}.sqlite");
             Copy(previous);
             using (var source = OpenAlone(rebuilt, SqliteOpenMode.ReadWrite))
             using (var destination = database.Open())

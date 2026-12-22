@@ -84,9 +84,11 @@ public sealed record InventoryView(ScanSummary? LastScan, IReadOnlyList<ModuleSu
 
 public sealed record InfoEntryView(int Code, string CodeHex, FaultStatusView Status, BmwText? Text);
 
+/// <param name="Supplier">Quién la fabricó, según la tabla de su variante; null si no lo dice.</param>
 public sealed record ModuleDetailView(
     ModuleSummary Summary,
     Identification? Identification,
+    string? Supplier,
     string? RawIdentification,
     ResultStatus FaultsStatus,
     string? FaultsProblem,

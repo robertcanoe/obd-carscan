@@ -11,6 +11,7 @@ using ObdCarScan.Service.Operations;
 using ObdCarScan.Service.Reports;
 using ObdCarScan.Service.Ports;
 using ObdCarScan.Service.Profiles;
+using ObdCarScan.Service.Realtime;
 using ObdCarScan.Service.Scans;
 using ObdCarScan.Service.Session;
 using ObdCarScan.Service.Storage;
@@ -23,6 +24,7 @@ public static class ApiEndpoints
 {
     private const string BmwFolderKey = "bmwFolder";
     private const int ExportLimit = 20_000;
+    private const int MaximumNote = 300;
 
     public static void MapApi(this WebApplication app)
     {
@@ -30,6 +32,20 @@ public static class ApiEndpoints
         var control = app.MapGroup("/api").AddEndpointFilter<ControllerOnly>();
 
         api.MapGet("/session", (AppState state) => TypedResults.Ok(state.Current()));
+
+        control.MapPost("/shutdown", (
+            HttpContext context, ClientHub hub, IHostApplicationLifetime lifetime, LogStore log) =>
+        {
+            log.Audit("cierre pedido desde la interfaz", new { });
+            hub.Publish("closing", new { });
+            context.Response.OnCompleted(async () =>
+            {
+                // El aviso tiene que llegar a las ventanas antes de cortarlas.
+                await Task.Delay(200);
+                lifetime.StopApplication();
+            });
+            return TypedResults.Accepted((string?)null);
+        });
 
         control.MapPost("/session/connect", async Task<Results<Ok<SessionSnapshot>, Conflict<ErrorResponse>>> (
             ConnectRequest request, DiagnosisWorker worker, DiagnosisSession session, ICableFactory cables) =>
@@ -162,6 +178,43 @@ public static class ApiEndpoints
             long from, long to, DiagnosisViews views) =>
             views.Diff(from, to) is { } diff ? TypedResults.Ok(diff) : TypedResults.NotFound());
 
+        api.MapGet("/scans/{from:long}/diff/{to:long}/report", Results<FileContentHttpResult, NotFound> (
+            long from, long to, DiagnosisViews views, Database database, TimeProvider time, LogStore log) =>
+        {
+            if (views.Scan(from) is not { } before || views.Scan(to) is not { } after || views.Diff(from, to) is not { } diff)
+            {
+                return TypedResults.NotFound();
+            }
+
+            log.Audit("informe de comparación", new { antes = from, despues = to });
+            var html = ComparisonReport.Write(before, after, diff, time.GetLocalNow(), database.Origin);
+            return TypedResults.File(Encoding.UTF8.GetBytes(html), "text/html; charset=utf-8", database.Origin.FileName(
+                $"comparacion-e90-{before.StartedAt.ToLocalTime():yyyyMMdd-HHmm}-{after.StartedAt.ToLocalTime():yyyyMMdd-HHmm}.html"));
+        });
+
+        api.MapGet("/scans/{id:long}/csv", Results<FileContentHttpResult, NotFound> (
+            long id, DiagnosisViews views, Database database, LogStore log) =>
+        {
+            if (views.Scan(id) is not { } scan)
+            {
+                return TypedResults.NotFound();
+            }
+
+            log.Audit("averías en CSV", new { escaneo = id });
+            // Con la marca de orden de bytes, las hojas de cálculo reconocen los acentos.
+            return TypedResults.File([.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(ScanCsv.Write(scan, database.Origin))],
+                "text/csv; charset=utf-8", database.Origin.FileName($"averias-e90-{scan.StartedAt.ToLocalTime():yyyyMMdd-HHmm}.csv"));
+        });
+
+        control.MapPut("/scans/{id:long}/note", Results<NoContent, NotFound, BadRequest<ErrorResponse>> (
+            long id, NoteRequest request, ScanStore store) =>
+        {
+            var note = request.Note?.Trim();
+            return note?.Length > MaximumNote
+                ? TypedResults.BadRequest(new ErrorResponse($"La nota no puede tener más de {MaximumNote} letras."))
+                : store.SetNote(id, string.IsNullOrEmpty(note) ? null : note) ? TypedResults.NoContent() : TypedResults.NotFound();
+        });
+
         api.MapGet("/scans/{id:long}/report", Results<FileContentHttpResult, NotFound> (
             long id, bool? vin, DiagnosisViews views, ScanStore store, Database database, TimeProvider time,
             LogStore log) =>
@@ -216,7 +269,9 @@ public static class ApiEndpoints
             var telegrams = log.Telegrams(ExportLimit).Reverse().Select(t => new ExportedTelegram(t.At, t.JobId,
                 t.JobKind, t.Address.ToString("X2"), t.Addressing, t.Request,
                 Redaction.Response(t.Request, t.Response, vins), t.Status, t.Nrc, t.DurationMs, t.Error)).ToList();
-            return TypedResults.Ok(new AuditExport(time.GetUtcNow(), AppInfo.Version, database.Origin,
+            var totals = log.Totals();
+            var omitted = Math.Max(0, totals.Audit - ExportLimit) + Math.Max(0, totals.Telegrams - ExportLimit);
+            return TypedResults.Ok(new AuditExport(time.GetUtcNow(), AppInfo.Version, database.Origin, omitted,
                 log.RecentAudit(ExportLimit).Reverse().ToList(), telegrams));
         });
     }

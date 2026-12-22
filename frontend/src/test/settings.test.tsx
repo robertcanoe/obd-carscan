@@ -29,7 +29,7 @@ describe("solo lectura", () => {
   const offering = {
     "GET /api/operations/12": [{ id: "clear-faults", title: "Borrar averías", class: 2, available: true, reason: null }],
     "GET /api/modules/12": {
-      summary: module({ state: "faults", faultCount: 1 }), identification: null, rawIdentification: null, faultsStatus: "ok",
+      summary: module({ state: "faults", faultCount: 1 }), identification: null, supplier: null, rawIdentification: null, faultsStatus: "ok",
       faultsProblem: null, faults: [fault()], infoStatus: "ok", info: null,
     } satisfies ModuleDetail,
   };
@@ -123,7 +123,51 @@ describe("simulador", () => {
   });
 });
 
+describe("cerrar la aplicación", () => {
+  it("pide confirmación, cierra el programa y no intenta volver a conectar", async () => {
+    const calls = open("#/ajustes", { "GET /api/milestones": nothing, "GET /api/thresholds": [], "POST /api/shutdown": null });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Cerrar OBD CarScan" }));
+    expect(calls.some((c) => c.path === "/api/shutdown")).toBe(false);
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cerrar" }));
+
+    expect(await screen.findByRole("heading", { name: "OBD CarScan se ha cerrado" })).toBeInTheDocument();
+    expect(calls.filter((c) => c.path === "/api/shutdown")).toHaveLength(1);
+  });
+
+  it("si lo cierra otra ventana, esta también lo dice", async () => {
+    open("#/inicio", {});
+    act(() => handle({ type: "closing", data: {} }));
+
+    expect(await screen.findByRole("heading", { name: "OBD CarScan se ha cerrado" })).toBeInTheDocument();
+  });
+});
+
 describe("copia de seguridad", () => {
+  const status = { folder: "/datos/obd", lastCopyAt: null, scansSince: 2, entriesSince: 1, automatic: [] };
+
+  it("avisa de lo que solo está en este ordenador", async () => {
+    open("#/ajustes", { "GET /api/backup/status": status });
+
+    const card = await screen.findByRole("region", { name: "Copia de seguridad" });
+    expect(await within(card).findByText(/no has descargado ninguna copia\. Solo en este ordenador: 2 escaneos y 1 entrada del libro\./)).toBeInTheDocument();
+    expect(card).toHaveTextContent("/datos/obd");
+  });
+
+  it("dice cuándo fue la última y enseña las que ha guardado sola", async () => {
+    open("#/ajustes", {
+      "GET /api/backup/status": {
+        ...status, lastCopyAt: "2026-01-02T10:00:00+00:00", scansSince: 0, entriesSince: 0,
+        automatic: [{ name: "antes-de-actualizar-v4.sqlite", at: "2026-01-01T10:00:00+00:00", bytes: 2_500_000 }],
+      },
+    });
+
+    const card = await screen.findByRole("region", { name: "Copia de seguridad" });
+    expect(await within(card).findByText(/No hay nada nuevo desde entonces/)).toBeInTheDocument();
+    expect(card).toHaveTextContent("antes-de-actualizar-v4.sqlite · 1/1");
+    expect(card).toHaveTextContent("2,5 MB");
+  });
+
   it("restaurar pide confirmación, envía el fichero tal cual y dice dónde quedó lo anterior", async () => {
     const calls = open("#/ajustes", {
       "GET /api/milestones": {

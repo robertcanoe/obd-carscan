@@ -4,7 +4,7 @@ namespace ObdCarScan.Diagnostics.Profile;
 public static class ProfileSchema
 {
     /// <summary>Se incrementa cuando cambia el formato: un perfil antiguo se vuelve a generar.</summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     public const string Sql = """
         CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -32,6 +32,7 @@ public static class ProfileSchema
             description TEXT NOT NULL);
         CREATE TABLE list_entry(sgbd TEXT NOT NULL, list TEXT NOT NULL, value INTEGER NOT NULL, text TEXT NOT NULL);
         CREATE TABLE cbs_kind(sgbd TEXT NOT NULL, number INTEGER NOT NULL, short TEXT NOT NULL, name TEXT NOT NULL);
+        CREATE TABLE supplier(sgbd TEXT NOT NULL, code INTEGER NOT NULL, name TEXT NOT NULL);
         CREATE TABLE pcode(code INTEGER PRIMARY KEY, string TEXT NOT NULL, text TEXT NOT NULL);
         CREATE INDEX ix_routing ON routing(address, variant_index);
         CREATE INDEX ix_text ON text(sgbd);
@@ -43,5 +44,6 @@ public static class ProfileSchema
         CREATE INDEX ix_param ON param(sgbd);
         CREATE INDEX ix_list ON list_entry(sgbd);
         CREATE INDEX ix_cbs ON cbs_kind(sgbd);
+        CREATE INDEX ix_supplier ON supplier(sgbd);
         """;
 }

@@ -1,9 +1,55 @@
 import { useState } from "react";
 import { act, download, upload } from "../../api/client";
-import type { RestoreSummary } from "../../api/types";
-import { number } from "../../lib/format";
+import type { BackupStatus, RestoreSummary } from "../../api/types";
+import { number, plural, when } from "../../lib/format";
 import { update, useStore } from "../../state/store";
+import { useResource } from "../../state/useResource";
+import { Notice } from "../Badges";
 import { ConfirmDialog } from "../ConfirmDialog";
+
+/** Si lo que hay está a salvo en otro sitio, dónde se guarda y qué copias ha hecho la aplicación sola. */
+function Status() {
+  const { data } = useResource<BackupStatus>("/api/backup/status");
+  if (!data) return null;
+  const missing = [
+    data.scansSince > 0 && plural(data.scansSince, "escaneo", "escaneos"),
+    data.entriesSince > 0 && plural(data.entriesSince, "entrada del libro", "entradas del libro"),
+  ].filter(Boolean).join(" y ");
+  return (
+    <>
+      {data.lastCopyAt === null ? (
+        missing && <Notice>Todavía no has descargado ninguna copia. Solo en este ordenador: {missing}.</Notice>
+      ) : missing ? (
+        <Notice>
+          Última copia: {when(data.lastCopyAt)}. Desde entonces, sin copiar: {missing}.
+        </Notice>
+      ) : (
+        <p className="text-sm">Última copia: {when(data.lastCopyAt)}. No hay nada nuevo desde entonces.</p>
+      )}
+      <details className="text-sm">
+        <summary className="cursor-pointer text-muted">Dónde están los datos</summary>
+        <p className="mt-1">
+          <code className="text-xs break-all">{data.folder}</code>
+        </p>
+        {data.automatic.length > 0 && (
+          <>
+            <p className="mt-2 text-muted">
+              Copias que ha guardado la aplicación ahí mismo, antes de restaurar otra o de actualizar los datos. Llevan el bastidor;
+              puedes borrarlas cuando no te hagan falta.
+            </p>
+            <ul className="mt-1">
+              {data.automatic.map((copy) => (
+                <li key={copy.name} className="text-xs">
+                  <code className="break-all">{copy.name}</code> · {when(copy.at)} · {number(copy.bytes / 1e6, 1)} MB
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </details>
+    </>
+  );
+}
 
 /** Copia y restauración de todos los datos de la aplicación (T-702). */
 export function Backup() {
@@ -33,8 +79,16 @@ export function Backup() {
         un documento privado. El perfil del E90 no va dentro: en otro equipo se genera de nuevo. Una copia del simulador
         solo se restaura en el simulador.
       </p>
+      <Status />
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="button" onClick={() => act(() => download("/api/backup", "obd-carscan-copia.sqlite"))}>
+        <button
+          type="button"
+          className="button"
+          onClick={() => act(async () => {
+            await download("/api/backup", "obd-carscan-copia.sqlite");
+            update((s) => ({ version: s.version + 1 }));
+          })}
+        >
           Descargar copia
         </button>
         {controller && !connected && (

@@ -117,3 +117,79 @@ body {
     @apply rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink;
   }
 }
+
+/* Los documentos de la Ayuda llegan en HTML: sus elementos no llevan clases. */
+.document {
+  line-height: 1.6;
+
+  > * + * {
+    margin-top: 0.75rem;
+  }
+
+  h3,
+  h4,
+  h5 {
+    font-weight: 700;
+    scroll-margin-top: 1rem;
+  }
+
+  h3 {
+    margin-top: 1.75rem;
+    font-size: 1.125rem;
+  }
+
+  h4 {
+    margin-top: 1.25rem;
+  }
+
+  a {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  ul,
+  ol {
+    padding-left: 1.5rem;
+  }
+
+  ul {
+    list-style: disc;
+  }
+
+  ol {
+    list-style: decimal;
+  }
+
+  li + li,
+  li > * + * {
+    margin-top: 0.35rem;
+  }
+
+  code {
+    border-radius: 0.25rem;
+    background: var(--raised);
+    padding: 0.1rem 0.3rem;
+    font-size: 0.875em;
+    overflow-wrap: anywhere;
+  }
+
+  blockquote {
+    border-left: 3px solid var(--accent);
+    padding-left: 0.75rem;
+  }
+
+  table {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+
+  th,
+  td {
+    border: 1px solid var(--line);
+    padding: 0.35rem 0.6rem;
+    text-align: left;
+    vertical-align: top;
+  }
+}

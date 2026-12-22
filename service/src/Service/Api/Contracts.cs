@@ -41,8 +41,9 @@ public sealed record ExportedTelegram(
     DateTimeOffset At, string? JobId, string? JobKind, string Address, string Addressing, string Request,
     string? Response, string Status, int? Nrc, double DurationMs, string? Error);
 
+/// <param name="Omitted">Lo más antiguo que no cabe: cero si está todo.</param>
 public sealed record AuditExport(
-    DateTimeOffset ExportedAt, string Version, DataOrigin Origin, IReadOnlyList<AuditEntry> Audit,
+    DateTimeOffset ExportedAt, string Version, DataOrigin Origin, long Omitted, IReadOnlyList<AuditEntry> Audit,
     IReadOnlyList<ExportedTelegram> Telegrams);
 
 public sealed record ModuleView(
@@ -62,17 +63,20 @@ public sealed record ModuleView(
 
 public sealed record ScanView(
     long Id, long VehicleId, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt, bool Complete, string? Problem,
-    int? OdometerKm, double? Voltage, IReadOnlyList<int>? Scope, IReadOnlyList<ModuleView> Modules)
+    int? OdometerKm, double? Voltage, IReadOnlyList<int>? Scope, string? Note, IReadOnlyList<ModuleView> Modules)
 {
     public static ScanView From(StoredScan scan, Func<ModuleScan, ScannedFault, FaultView> describe) => new(
         scan.Id, scan.VehicleId, scan.Result.StartedAt, scan.Result.FinishedAt, scan.Result.Complete, scan.Result.Problem,
-        scan.Result.OdometerKm, scan.Result.Voltage, scan.Result.Scope?.Select(a => (int)a).ToList(),
+        scan.Result.OdometerKm, scan.Result.Voltage, scan.Result.Scope?.Select(a => (int)a).ToList(), scan.Note,
         scan.Result.Modules.Select(m => ModuleView.From(m, describe)).ToList());
 }
 
 /// <param name="Modules">Direcciones en hexadecimal de los módulos a reintentar; sin ellas, escaneo completo.</param>
 /// <param name="StoppedConfirmed">El usuario confirma que el coche está parado; solo cuenta si la DDE no lo dice.</param>
 public sealed record ScanRequest(IReadOnlyList<string>? Modules, bool StoppedConfirmed = false);
+
+/// <param name="Note">Vacía para quitarla.</param>
+public sealed record NoteRequest(string? Note);
 
 public sealed record VinResponse(string Vin);
 

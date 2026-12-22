@@ -472,6 +472,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/scans/{from}/diff/{to}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    from: number;
+                    to: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scans/{id}/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/scans/{id}/report": {
         parameters: {
             query?: never;
@@ -1273,6 +1344,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/maintenance/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/operations/{address}": {
         parameters: {
             query?: never;
@@ -1512,6 +1616,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/backup/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BackupStatus"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/audit": {
         parameters: {
             query?: never;
@@ -1578,6 +1717,39 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shutdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -1784,6 +1956,61 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scans/{id}/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NoteRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2699,8 +2926,27 @@ export interface components {
             exportedAt: string;
             version: string;
             origin: components["schemas"]["DataOrigin"];
+            /** Format: int64 */
+            omitted: number;
             audit: components["schemas"]["AuditEntry"][];
             telegrams: components["schemas"]["ExportedTelegram"][];
+        };
+        AutomaticCopy: {
+            name: string;
+            /** Format: date-time */
+            at: string;
+            /** Format: int64 */
+            bytes: number;
+        };
+        BackupStatus: {
+            folder: string;
+            /** Format: date-time */
+            lastCopyAt: null | string;
+            /** Format: int32 */
+            scansSince: number;
+            /** Format: int32 */
+            entriesSince: number;
+            automatic: components["schemas"]["AutomaticCopy"][];
         };
         BmwText: {
             original: string;
@@ -2788,6 +3034,16 @@ export interface components {
             validatedAt: null | string;
             /** Format: int32 */
             digits: number;
+        };
+        ChannelStats: {
+            /** Format: double */
+            minimum: number;
+            /** Format: double */
+            average: number;
+            /** Format: double */
+            maximum: number;
+            /** Format: int32 */
+            samples: number;
         };
         ChargerRequest: {
             available: boolean;
@@ -3087,6 +3343,7 @@ export interface components {
         ModuleDetailView: {
             summary: components["schemas"]["ModuleSummary"];
             identification: null | components["schemas"]["Identification"];
+            supplier: null | string;
             rawIdentification: null | string;
             faultsStatus: components["schemas"]["ResultStatus"];
             faultsProblem: null | string;
@@ -3158,6 +3415,9 @@ export interface components {
             faultsProblem: null | string;
             faults: null | components["schemas"]["FaultView"][];
             infoStatus: components["schemas"]["ResultStatus"];
+        };
+        NoteRequest: {
+            note: null | string;
         };
         OperationAvailability: {
             id: string;
@@ -3294,6 +3554,7 @@ export interface components {
         RecordingData: {
             t: number[];
             series: (null | number)[][];
+            stats: components["schemas"]["ChannelStats"][];
         };
         RecordingDetail: {
             summary: components["schemas"]["RecordingSummary"];
@@ -3431,6 +3692,7 @@ export interface components {
             vinMasked: null | string;
             /** Format: double */
             voltage: null | number;
+            note: null | string;
         };
         ScanView: {
             /** Format: int64 */
@@ -3448,6 +3710,7 @@ export interface components {
             /** Format: double */
             voltage: null | number;
             scope: null | number[];
+            note: null | string;
             modules: components["schemas"]["ModuleView"][];
         };
         ServiceItem: {

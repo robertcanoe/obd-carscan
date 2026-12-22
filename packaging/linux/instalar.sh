@@ -66,7 +66,7 @@ cat > "$acceso" <<DESKTOP
 Type=Application
 Name=OBD CarScan
 Comment=Diagnóstico del BMW 320d E90
-Exec="$programa/obd-carscan"
+Exec="$programa/obd-carscan" --menu
 Icon=$programa/wwwroot/favicon.svg
 Terminal=true
 Categories=Utility;

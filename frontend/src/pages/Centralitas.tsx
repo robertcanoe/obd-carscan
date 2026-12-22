@@ -42,7 +42,7 @@ function Identification({ detail }: { detail: ModuleDetail }) {
         ["Índice de codificación", String(id.codingIndex)],
         ["Índice de variante", String(id.variantIndex)],
         ["Familia", id.family ?? "no disponible"],
-        ["Proveedor", String(id.supplier)],
+        ["Fabricante", detail.supplier ? `${detail.supplier} (n.º ${id.supplier})` : `n.º ${id.supplier}`],
         ["Software", id.softwareVersions.join(", ") || "no disponible"],
       ]
     : [];

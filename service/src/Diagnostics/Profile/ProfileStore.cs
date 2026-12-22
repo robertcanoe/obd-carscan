@@ -249,6 +249,15 @@ public sealed class ProfileStore
             }
         }
 
+        var suppliers = new Dictionary<byte, string>();
+        using (var reader = Query(connection, "SELECT code, name FROM supplier WHERE sgbd = $p0", sgbd))
+        {
+            while (reader.Read())
+            {
+                suppliers.TryAdd((byte)reader.GetInt64(0), reader.GetString(1));
+            }
+        }
+
         return new VariantData
         {
             Sgbd = sgbd,
@@ -279,6 +288,7 @@ public sealed class ProfileStore
                 p => (IReadOnlyDictionary<long, string>)p.Value, StringComparer.OrdinalIgnoreCase),
             Parameters = parameters,
             CbsKinds = cbs,
+            Suppliers = suppliers,
         };
     }
 

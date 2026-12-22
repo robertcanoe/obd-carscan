@@ -300,9 +300,12 @@ public sealed class ReadOnlyTests
         }
 
         Assert.NotNull(folder);
-        var program = File.ReadAllText(Path.Combine(folder.FullName, "service/src/Service/Program.cs"));
-        Assert.DoesNotContain("writes", program, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("WriteLock", program, StringComparison.Ordinal);
+        foreach (var file in new[] { "Program.cs", "Launch/Launcher.cs" })
+        {
+            var program = File.ReadAllText(Path.Combine(folder.FullName, "service/src/Service", file));
+            Assert.DoesNotContain("writes", program, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("WriteLock", program, StringComparison.Ordinal);
+        }
     }
 
     private static async Task Refused(ClearSetup setup, string step, object body)

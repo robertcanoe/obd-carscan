@@ -11,7 +11,10 @@ public sealed class WrongDatabaseException(string message) : Exception(message);
 /// </summary>
 public sealed class Database
 {
-    public const int SchemaVersion = 5;
+    public const int SchemaVersion = 6;
+
+    /// <summary>Cómo empieza el nombre de las copias que se guardan antes de actualizar los datos.</summary>
+    public const string BeforeUpgrade = "antes-de-actualizar-v";
 
     private readonly string _connectionString;
 
@@ -75,6 +78,12 @@ public sealed class Database
             CheckOrigin(connection);
         }
 
+        if (version > 0 && version < SchemaVersion)
+        {
+            // Actualizar los datos no tiene vuelta atrás: antes se guarda cómo estaban.
+            KeepCopy(connection, version);
+        }
+
         using var transaction = connection.BeginTransaction();
         connection.Execute(Schema);
         // Las tablas recién creadas ya traen todas las columnas; a las de versiones anteriores se añaden las
@@ -87,6 +96,7 @@ public sealed class Database
             AddColumn(connection, "scan_module", "intervals_problem");
             AddColumn(connection, "scan_module", "intervals_json");
             AddColumn(connection, "scan", "voltage", "REAL");
+            AddColumn(connection, "scan", "note");
         }
 
         connection.Execute(
@@ -94,6 +104,16 @@ public sealed class Database
             ("$kind", DataOrigins.Name(Origin)));
         connection.Execute($"PRAGMA user_version={SchemaVersion}");
         transaction.Commit();
+    }
+
+    /// <summary>Una copia de los datos tal como los dejó la versión anterior, por si hubiera que volver a ella.</summary>
+    private void KeepCopy(SqliteConnection connection, long version)
+    {
+        var folder = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!;
+        var copy = System.IO.Path.Combine(folder,
+            $"{BeforeUpgrade}{version}-{DateTime.Now:yyyyMMdd-HHmmss-fff}-{System.IO.Path.GetFileName(Path)}");
+        PrivateFiles.Create(copy);
+        connection.Execute("VACUUM INTO $path", ("$path", copy));
     }
 
     /// <summary>
@@ -149,7 +169,7 @@ public sealed class Database
         CREATE TABLE IF NOT EXISTS scan(
             id INTEGER PRIMARY KEY, vehicle_id INTEGER NOT NULL REFERENCES vehicle(id), started_at TEXT NOT NULL,
             finished_at TEXT, complete INTEGER NOT NULL, problem TEXT, odometer_km INTEGER, scope TEXT, filter_json TEXT,
-            voltage REAL);
+            voltage REAL, note TEXT);
         CREATE TABLE IF NOT EXISTS scan_module(
             scan_id INTEGER NOT NULL REFERENCES scan(id), address INTEGER NOT NULL, status TEXT NOT NULL,
             problem TEXT, sgbd TEXT, immature INTEGER NOT NULL, identification_json TEXT, identification_hex TEXT,

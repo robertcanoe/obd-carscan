@@ -22,6 +22,8 @@ export interface LiveView {
 export interface Store {
   /** WebSocket abierto con el servicio. */
   online: boolean;
+  /** El programa se ha cerrado a propósito: no hay que volver a conectar. */
+  closed: boolean;
   /** La clave de esta pestaña no sirve. */
   unauthorized: boolean;
   clientId: string | null;
@@ -51,6 +53,7 @@ export interface Store {
 
 const initial: Store = {
   online: false,
+  closed: false,
   unauthorized: false,
   clientId: null,
   controller: false,

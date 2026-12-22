@@ -54,7 +54,7 @@ lecturas automáticas que salen bien no se anotan, porque serían miles.
 ## Qué queda para más adelante
 
 El código que borraba averías se conserva en el repositorio, cerrado, con sus pruebas contra un coche simulado. Su diseño
-está en [ESCRITURAS.md](ESCRITURAS.md). Antes de plantearse abrirlo hará falta, como mínimo:
+está en [otro documento](ESCRITURAS.md). Antes de plantearse abrirlo hará falta, como mínimo:
 
 1. Que el cable y las lecturas estén comprobados en el coche.
 2. Contrastar con otros medios la tensión, la velocidad y el régimen, de los que dependen sus condiciones.

@@ -49,6 +49,7 @@ export type StoredCableCheck = Schema<"StoredCableCheck">;
 export type CableVerdict = Schema<"CableVerdict">;
 export type RepeatedReading = Schema<"RepeatedReading">;
 export type RestoreSummary = Schema<"RestoreSummary">;
+export type BackupStatus = Schema<"BackupStatus">;
 
 /** Muestra de telemetría que llega por el WebSocket. */
 export interface TelemetrySample {
@@ -118,4 +119,5 @@ export type ServerMessage =
   | { type: "scan.done"; data: ScanDone }
   | { type: "cable.progress"; data: CableProgress }
   | { type: "cable.done"; data: CableDone }
+  | { type: "closing"; data: Record<string, never> }
   | { type: "control"; data: { controller: boolean } };

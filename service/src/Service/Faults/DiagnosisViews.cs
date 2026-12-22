@@ -65,6 +65,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
         return new ModuleDetailView(
             summary,
             module?.Identification,
+            module?.Identification is { } identity ? variant?.Suppliers.GetValueOrDefault(identity.Supplier) : null,
             Hex(module?.RawIdentification),
             module?.FaultsStatus ?? ResultStatus.Ok,
             module?.FaultsProblem,

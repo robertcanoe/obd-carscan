@@ -5,6 +5,7 @@ import { Notice } from "../components/Badges";
 import { FaultCard } from "../components/FaultCard";
 import { Icon } from "../components/Icon";
 import { ScanControls } from "../components/ScanControls";
+import { ScanNote } from "../components/ScanNote";
 import { presence, SEVERITY } from "../components/status";
 import { hex, number, plural, when } from "../lib/format";
 import { useResource } from "../state/useResource";
@@ -170,8 +171,12 @@ function Comparison({ from, to }: { from: number; to: number }) {
   );
 }
 
+/** Cuántos escaneos se ven sin pedirlo: la lista de años enteros taparía la comparación. */
+const RECENT = 12;
+
 function Scans() {
   const { data, error } = useResource<ScanSummary[]>("/api/scans");
+  const [all, setAll] = useState(false);
   const [chosen, setChosen] = useState<{ from?: number; to?: number }>({});
   const [vin, setVin] = useState(false);
   if (error) return <Notice tone="text-high">{error}</Notice>;
@@ -184,8 +189,8 @@ function Scans() {
   const from = chosen.from ?? data.find((scan) => scan.id !== to && scan.vehicleId === newest.vehicleId)?.id;
   const several = new Set(data.map((scan) => scan.vehicleId)).size > 1;
   const car = (scan: ScanSummary) => scan.vinMasked?.slice(-4) ?? `sin bastidor, n.º ${scan.vehicleId}`;
-  const label = (scan: ScanSummary) =>
-    `${when(scan.startedAt)}${scan.scope ? ` (solo ${scan.scope.map(hex).join(", ")})` : ""}${several ? ` · coche ${car(scan)}` : ""}`;
+  const label = (scan: ScanSummary, note = false) =>
+    `${note && scan.note ? `${scan.note} · ` : ""}${when(scan.startedAt)}${scan.scope ? ` (solo ${scan.scope.map(hex).join(", ")})` : ""}${several ? ` · coche ${car(scan)}` : ""}`;
 
   return (
     <div className="flex flex-col gap-3">
@@ -208,13 +213,16 @@ function Scans() {
               <th scope="col" className="label py-1 pr-3">
                 Batería
               </th>
+              <th scope="col" className="label py-1 pr-3">
+                Nota
+              </th>
               <th scope="col" className="label py-1">
-                Informe
+                Descargar
               </th>
             </tr>
           </thead>
           <tbody>
-            {data.map((scan) => (
+            {(all ? data : data.slice(0, RECENT)).map((scan) => (
               <tr key={scan.id} className="border-t border-line">
                 <td className="py-1 pr-3">
                   {label(scan)}
@@ -227,21 +235,39 @@ function Scans() {
                   {scan.voltage === null ? "—" : `${number(scan.voltage, 1)} V`}
                   {(scan.voltage ?? 99) < LOW_VOLTAGE && " · baja"}
                 </td>
+                <td className="py-1 pr-3">
+                  <ScanNote scan={scan} />
+                </td>
                 <td className="py-1">
-                  <button
-                    type="button"
-                    className="button px-2 py-1 text-xs"
-                    aria-label={`Descargar el informe del escaneo de ${when(scan.startedAt)}`}
-                    onClick={() => act(() => download(`/api/scans/${scan.id}/report?vin=${vin}`, "informe.html"))}
-                  >
-                    <Icon name="download" className="size-3.5" /> Descargar
-                  </button>
+                  <span className="flex gap-1">
+                    <button
+                      type="button"
+                      className="button px-2 py-1 text-xs"
+                      aria-label={`Descargar el informe del escaneo de ${when(scan.startedAt)}`}
+                      onClick={() => act(() => download(`/api/scans/${scan.id}/report?vin=${vin}`, "informe.html"))}
+                    >
+                      <Icon name="download" className="size-3.5" /> Informe
+                    </button>
+                    <button
+                      type="button"
+                      className="button px-2 py-1 text-xs"
+                      aria-label={`Descargar en CSV las averías del escaneo de ${when(scan.startedAt)}`}
+                      onClick={() => act(() => download(`/api/scans/${scan.id}/csv`, "averias.csv"))}
+                    >
+                      CSV
+                    </button>
+                  </span>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {data.length > RECENT && !all && (
+        <button type="button" className="button self-start" onClick={() => setAll(true)}>
+          Ver los {data.length}
+        </button>
+      )}
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={vin} onChange={(e) => setVin(e.target.checked)} />
         Incluir el bastidor en el informe
@@ -256,7 +282,7 @@ function Scans() {
               <select className="field" value={from} onChange={(e) => setChosen({ ...chosen, from: Number(e.target.value) })}>
                 {data.map((scan) => (
                   <option key={scan.id} value={scan.id}>
-                    {label(scan)}
+                    {label(scan, true)}
                   </option>
                 ))}
               </select>
@@ -266,13 +292,26 @@ function Scans() {
               <select className="field" value={to} onChange={(e) => setChosen({ ...chosen, to: Number(e.target.value) })}>
                 {data.map((scan) => (
                   <option key={scan.id} value={scan.id}>
-                    {label(scan)}
+                    {label(scan, true)}
                   </option>
                 ))}
               </select>
             </label>
           </div>
-          {from === to ? <p className="text-sm text-muted">Elige dos escaneos distintos.</p> : <Comparison from={from} to={to} />}
+          {from === to ? (
+            <p className="text-sm text-muted">Elige dos escaneos distintos.</p>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="button self-start"
+                onClick={() => act(() => download(`/api/scans/${from}/diff/${to}/report`, "comparacion.html"))}
+              >
+                <Icon name="download" /> Descargar la comparación
+              </button>
+              <Comparison from={from} to={to} />
+            </>
+          )}
         </div>
       )}
     </div>

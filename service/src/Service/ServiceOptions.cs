@@ -9,6 +9,12 @@ public sealed record ServiceOptions
 
     public int Port { get; init; } = DefaultPort;
 
+    /// <summary>Se ha pedido ese puerto con <c>--port</c>: si está ocupado, no se usa otro sin decirlo.</summary>
+    public bool PortChosen { get; init; }
+
+    /// <summary>Abierto desde el menú de aplicaciones: la terminal se cierra al acabar.</summary>
+    public bool FromMenu { get; init; }
+
     /// <summary>Carpeta con la base de datos propia y el perfil.</summary>
     public string DataDirectory { get; init; } = DataPaths.DefaultDirectory();
 
@@ -53,6 +59,7 @@ public sealed record ServiceOptions
           --profile RUTA    perfil del E90 (por defecto, en la carpeta de datos)
           --simulate        sin coche: cable y centralitas simulados, con datos inventados
           --no-browser      no abrir el navegador
+          --menu            si no arranca, espera a que pulses Intro (lo usa el menú de aplicaciones)
           --dev-origin URL  permitir además el servidor de desarrollo de la interfaz
         """;
 
@@ -66,7 +73,12 @@ public sealed record ServiceOptions
                 : throw new ArgumentException($"Falta el valor de {args[i]}.");
             options = args[i] switch
             {
-                "--port" => options with { Port = int.Parse(Value(), System.Globalization.CultureInfo.InvariantCulture) },
+                "--port" => options with
+                {
+                    Port = int.Parse(Value(), System.Globalization.CultureInfo.InvariantCulture),
+                    PortChosen = true,
+                },
+                "--menu" => options with { FromMenu = true },
                 "--data" => options with { DataDirectory = Path.GetFullPath(Value()) },
                 "--profile" => options with { ProfilePath = Path.GetFullPath(Value()) },
                 "--simulate" => options with { Simulate = true },

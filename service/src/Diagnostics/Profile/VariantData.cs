@@ -165,6 +165,9 @@ public sealed class VariantData
 
     public required IReadOnlyDictionary<byte, CbsKind> CbsKinds { get; init; }
 
+    /// <summary>Fabricantes de la centralita, por el número con el que se identifica.</summary>
+    public IReadOnlyDictionary<byte, string> Suppliers { get; init; } = new Dictionary<byte, string>();
+
     public ParameterDefinition? Parameter(string name) =>
         Parameters.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.Ordinal));
 }

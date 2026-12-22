@@ -2,7 +2,7 @@
 
 > **Aún no se ha probado en el coche.** La aplicación se ha probado con un simulador, con grabaciones públicas y con
 > las tablas de BMW. Hasta que superes las comprobaciones en tu coche, considera las lecturas **sin validar** y
-> contrástalas con otra herramienta antes de cambiar una pieza.
+> contrástalas con otra herramienta antes de cambiar una pieza. [Qué está verificado, y cómo](VERIFICACION.md).
 
 ## Antes de empezar
 
@@ -30,27 +30,35 @@ Necesitas un cable **K+DCAN con chip FTDI** (USB `0403:6001`). Los adaptadores E
   todas las pantallas y en todo lo que descargues.
 
 Al arrancar se abre el navegador con una dirección que lleva una clave; también aparece en la terminal. Solo
-funciona en este ordenador. Para cerrar, Ctrl+C en su terminal. Si hay varias pestañas, solo una tiene el
-control: en las demás, «Tomar el control».
+funciona en este ordenador. Si hay varias pestañas, solo una tiene el control: en las demás, «Tomar el control».
 
-## Conectar por primera vez
+- **Has cerrado la pestaña:** ábrelo otra vez desde el menú y vuelve a la misma sesión, sin interrumpir nada.
+- **Para cerrarlo del todo:** Ajustes → «Cerrar OBD CarScan», o cierra su terminal. Lo que hubiera en marcha se guarda.
 
-En **Conexión**, tres pasos:
+Este manual y los demás documentos están también dentro de la aplicación, en **Ayuda**.
+
+## Conectar
+
+**La primera vez, sigue [el procedimiento completo](PRIMERA_CONEXION.md):** dice qué mirar antes, qué esperar en cada paso y
+cuándo parar. Este es el resumen. En **Conexión**, seis pasos:
 
 1. **Datos del E90 → «Generar perfil».** Descarga una base de datos pública (hace falta internet esta vez),
    comprueba su suma y la prepara en tu ordenador. Sin el perfil, las averías salen sin nombre. Si vienes de una
-   versión anterior, genéralo otra vez. Ver [DATOS.md](DATOS.md).
+   versión anterior, genéralo otra vez. [De dónde salen los datos](DATOS.md).
 2. **Cable en un USB.** Aparece solo, al cabo de unos segundos. Lo normal es que diga FT232R, revisión 6.00 y
    latencia 1 ms. Si algo falla (permisos, latencia, otro programa que lo está usando), lo dice y cómo arreglarlo.
    **Que se identifique como FT232R no demuestra que sea auténtico:** las copias se identifican igual.
 3. **Cable en el coche**, en la toma OBD bajo el volante, con el **contacto puesto sin arrancar** (START/STOP sin
-   pisar embrague ni freno). Si el cable tiene un interruptor para unir los pines 7 y 8, déjalo en D-CAN.
+   pisar embrague ni freno). Si el cable tiene un interruptor para unir los pines 7 y 8, déjalo en D-CAN. Pulsa
+   «Conectar»: arriba verás «Conectado · DDE» y la tensión de la batería. Si hay varios cables, elige el del coche con
+   «Usar este cable»; la próxima vez lo recordará.
+4. **Comprobación del cable.** Le hace cientos de preguntas a la electrónica del motor y cuenta las que fallan. Es la forma
+   de saber si un cable es de fiar, diga lo que diga su chip. Repítela si algún día notas lecturas raras.
+5. **Tres escaneos que lean lo mismo.** Si algo aparece en uno y no en otro, todavía no te fíes.
+6. **Lo que lees, contrastado** con el cuadro y un polímetro.
 
-Pulsa «Conectar». Arriba verás «Conectado · DDE» y la tensión de la batería. Si hay varios cables, elige el del
-coche con «Usar este cable»; la próxima vez lo recordará.
-
-**La primera vez**, apaga luces, clima y radio, escanea varias veces y comprueba que salen siempre las mismas
-centralitas. Anota la variante de la DDE (en Centralitas → DDE).
+«**Descargar el informe de conexión**» reúne qué cable es, qué ha contestado, qué ha fallado y qué se ha enviado. No lleva
+el bastidor: es lo que hay que enviar para pedir ayuda.
 
 ### Qué le pregunta al coche, y cuándo
 
@@ -102,21 +110,26 @@ revisar). El código P de la DDE se ve cuando declaras en Ajustes que coincide c
 Un código señala un circuito o un síntoma, **no una pieza rota**. Comprueba antes de cambiar nada; las fichas
 enlazan a la vista en vivo de lo que conviene mirar.
 
-En **Averías** puedes filtrar, **comparar dos escaneos** del mismo coche (nuevas, desaparecidas, las que siguen) y
-**descargar el informe HTML** (imprímelo como PDF desde el navegador). El bastidor solo va en el informe si lo
-marcas. El informe avisa si la batería estaba baja: con poca tensión salen averías que no son reales.
+En **Averías** puedes filtrar y, en la lista de escaneos:
+
+- **Ponerle una nota** a cada uno («antes de cambiar la EGR»), que también sale al compararlos y en los informes.
+- **Comparar dos** del mismo coche (nuevas, desaparecidas, las que siguen) y descargar la comparación.
+- **Descargar el informe** en HTML (imprímelo como PDF desde el navegador) o las averías en **CSV** para una hoja de cálculo.
+
+El bastidor solo va en el informe si lo marcas. El informe avisa si la batería estaba baja: con poca tensión salen averías
+que no son reales.
 
 ## En vivo
 
 - Paneles de motor, turbo y filtro de partículas, que puedes editar. Con el buscador añades cualquier parámetro
-  de tu DDE (hasta 22 a la vez, 6 en gráfica, últimos 60 s o 5 min).
+  de tu DDE (hasta 22 a la vez, 6 en gráfica, últimos 60 s o 5 min). Busca por varias palabras: «presión turbo».
 - Cada valor dice su antigüedad. Si lleva más de 2 s sin renovarse, se apaga y pone «sin actualizar».
 - **«sin validar»**: compáralo con otro medio (cuadro, otra herramienta, polímetro) y, si coincide, pulsa
   «Contrastado en el coche». Vale para ese coche y esa variante. La velocidad pide haberla visto a 20 km/h o más, y
   el régimen, a 500 rpm o más.
 - **Grabar:** sigue aunque cierres la pestaña; se detiene a las 4 horas, si el coche lleva 10 minutos callado o si la
   batería pasa un minuto por debajo de 11,8 V. «Marcar un momento» señala lo que notes. En «Grabaciones guardadas»
-  las revisas, amplías y exportas a CSV.
+  las revisas, amplías, ves el mínimo, la media y el máximo de cada valor, y las exportas a CSV.
 - **Límites de aviso** (en Ajustes): los pones tú; la aplicación no conoce los de BMW.
 - **Modo conducción:** se activa solo en cuanto el coche se mueve. Muestra cifras grandes y permite marcar.
 
@@ -126,7 +139,8 @@ marcas. El informe avisa si la batería estaba baja: con poca tensión salen ave
   se ha hecho con este coche. La aplicación no los reinicia.
 - **Filtro de partículas:** masa de hollín en el filtro y según el modelo de la DDE, distancias y regeneraciones. **No
   puede saber si hay una regeneración en curso.**
-- **Libro y recordatorios:** anota lo que haces y programa avisos por kilómetros o fecha. Se exporta e importa.
+- **Libro y recordatorios:** anota lo que haces y programa avisos por kilómetros o fecha. Se exporta e importa, y «Para
+  imprimir» lo saca en una hoja con el gasto y lo pendiente.
 - En **Inicio**, la ficha del vehículo oculta el bastidor hasta que pulsas «Mostrar».
 
 La aplicación distingue coches por su bastidor. Si conectas otro, no mezcla sus lecturas con las del tuyo.
@@ -134,7 +148,7 @@ La aplicación distingue coches por su bastidor. Si conectas otro, no mezcla sus
 ## Solo lectura
 
 La aplicación no puede borrar averías ni escribir nada en el coche, y no hay ningún ajuste para activarlo. Lo pone en la
-cabecera, y el porqué está en [SOLO_LECTURA.md](SOLO_LECTURA.md). Si una avería ya está reparada, desaparecerá de las
+cabecera, y el porqué está en [otro documento](SOLO_LECTURA.md). Si una avería ya está reparada, desaparecerá de las
 presentes; para borrarla de la memoria hace falta otra herramienta.
 
 En **Ajustes → Comprobaciones en tu coche** puedes dejar constancia de lo que has contrastado: los intervalos con el cuadro,
@@ -145,10 +159,13 @@ habilitan nada: sirven para saber cuánto te puedes fiar de lo que lees.
 
 En **Ajustes → Copia de seguridad**:
 
-- **«Descargar copia»** guarda escaneos, libro, grabaciones, ajustes y registro en un fichero.
+- **«Descargar copia»** guarda escaneos, libro, grabaciones, ajustes y registro en un fichero. Arriba dice cuándo fue la
+  última y qué no está en ella. Guárdala en otro sitio: una copia en el mismo disco se pierde con él.
 - **«Restaurar una copia…»** (con el coche desconectado) sustituye todos los datos por los de la copia; los
   actuales se guardan antes en la carpeta de datos (`antes-de-restaurar-….sqlite`). Las comprobaciones hechas en tu
   coche y el cable elegido no se restauran, y el perfil del E90 se genera de nuevo en cada equipo.
+- **Al actualizar la aplicación**, si cambia la forma de guardar los datos, antes hace una copia de cómo estaban
+  (`antes-de-actualizar-….sqlite`), en la misma carpeta.
 - Una copia hecha con el simulador se llama `SIMULADO-…` y **solo se restaura en el simulador**, y al revés.
 
 ## Actividad y dónde están tus datos
@@ -177,9 +194,9 @@ solo puede leer tu usuario. El simulador usa su propia base de datos, `simulador
 | «Batería baja» | Conecta un cargador antes de seguir con el contacto puesto |
 | Una centralita «No ha contestado» | «Reintentar». Si nunca contesta, no se sabe si tiene averías (o tu coche no la lleva) |
 | El perfil no se genera | Comprueba internet. Si no coincide la suma, inténtalo más tarde |
-| «OBD CarScan ya está abierto con estos datos» | Usa la ventana que ya está abierta, o ciérrala antes |
-| «El puerto 8720 está ocupado» | La aplicación ya está abierta, o arranca con `--port 8721` |
-| «Abre la dirección que muestra el servicio» | La clave cambia al reiniciar: usa la dirección nueva de la terminal |
+| «OBD CarScan ya está abierto con estos datos» | El programa abierto no responde. Cierra su terminal y ábrelo otra vez |
+| «Los datos guardados … están dañados» | Haz lo que dice el mensaje: aparta ese fichero y restaura tu última copia |
+| «Abre la dirección que muestra el servicio» | La clave cambia en cada arranque. Ábrelo otra vez desde el menú: te trae a la buena |
 | «Otra ventana tiene el control» | «Tomar el control» |
 
 Si algo no cuadra con lo que ves en el coche, fíate del coche.

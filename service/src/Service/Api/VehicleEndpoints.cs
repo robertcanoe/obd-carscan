@@ -1,5 +1,7 @@
+using System.Text;
 using Microsoft.AspNetCore.Http.HttpResults;
 using ObdCarScan.Service.Maintenance;
+using ObdCarScan.Service.Reports;
 using ObdCarScan.Service.Storage;
 using ObdCarScan.Service.Vehicle;
 
@@ -126,6 +128,10 @@ public static class VehicleEndpoints
         });
 
         api.MapGet("/maintenance/export", (MaintenanceStore book) => TypedResults.Ok(book.Export()));
+
+        api.MapGet("/maintenance/report", (MaintenanceStore book, Database database, TimeProvider time) =>
+            TypedResults.File(Encoding.UTF8.GetBytes(MaintenanceReport.Write(book.View(), time.GetLocalNow(), database.Origin)),
+                "text/html; charset=utf-8", database.Origin.FileName($"libro-e90-{time.GetLocalNow():yyyyMMdd}.html")));
 
         control.MapPost("/maintenance/import", Results<Ok<ImportResult>, BadRequest<ErrorResponse>> (
             MaintenanceExport data, MaintenanceStore book, LogStore log) =>

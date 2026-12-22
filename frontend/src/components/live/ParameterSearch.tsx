@@ -5,10 +5,11 @@ import { search } from "./search";
 const LIMIT = 30;
 
 /** Busca entre los parámetros del catálogo por nombre en español, técnico o original (F-21). */
-export function ParameterSearch({ catalog, selected, onAdd }: {
+export function ParameterSearch({ catalog, selected, onAdd, label = "Añadir parámetro" }: {
   catalog: CatalogEntry[];
   selected: string[];
   onAdd: (name: string) => void;
+  label?: string;
 }) {
   const [query, setQuery] = useState("");
   const matches = search(catalog, query).filter((e) => !selected.includes(e.name));
@@ -16,7 +17,7 @@ export function ParameterSearch({ catalog, selected, onAdd }: {
   return (
     <div className="flex flex-col gap-1">
       <label className="flex flex-wrap items-center gap-2 text-sm">
-        Añadir parámetro
+        {label}
         <input
           type="search"
           className="field min-w-0 flex-1"

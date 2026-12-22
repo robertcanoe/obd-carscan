@@ -132,6 +132,8 @@ public static class DemoProfile
         s.Table(dde, "FDETAILSTRUKTUR", ["NAME", "TYP"],
             ["F_ART_IND", "ja"], ["F_ART_ERW", "00021111"], ["F_PCODE", "ja"], ["F_PCODE7", "nein"],
             ["F_HFK", "ja"], ["F_LZ", "ja"], ["F_UWB_ERW", "ja"]);
+        s.Table(dde, "LIEFERANTEN", ["LIEF_NR", "LIEF_TEXT"],
+            ["0x01", "Antigua =&gt; Nueva"], ["0x08", "Fábrica de prueba"], ["0xFF", "desconocido"]);
         s.Table(dde, "MESSWERTETAB",
             ["ARG", "ID", "DATENTYP", "L/H", "EINHEIT", "MUL", "DIV", "ADD", "INFO"],
             Parameters());

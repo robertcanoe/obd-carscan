@@ -116,6 +116,7 @@ export function inventory(modules: ModuleSummary[], scanned = true): Inventory {
           vehicleId: 1,
           vinMasked: "··········1234",
           voltage: 12.4,
+          note: null,
         }
       : null,
     modules,

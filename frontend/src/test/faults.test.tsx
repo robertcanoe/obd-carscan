@@ -101,7 +101,7 @@ describe("qué dice una avería", () => {
 
 describe("memoria de información", () => {
   const detail: ModuleDetail = {
-    summary: module({ address: 0x29, shortName: "DSC" }), identification: null, rawIdentification: null, faultsStatus: "ok",
+    summary: module({ address: 0x29, shortName: "DSC" }), identification: null, supplier: null, rawIdentification: null, faultsStatus: "ok",
     faultsProblem: null, faults: [], infoStatus: "not_requested", info: null,
   };
 

@@ -7,7 +7,39 @@ import { ScanControls } from "../components/ScanControls";
 import { Notice } from "../components/Badges";
 import { km, plural, when } from "../lib/format";
 import { href } from "../lib/router";
+import { useStore } from "../state/store";
 import { useResource } from "../state/useResource";
+
+/** La primera vez, por dónde empezar. Desaparece con el primer escaneo. */
+function GettingStarted() {
+  const profile = useStore((s) => s.app?.profile.available ?? false);
+  const simulated = useStore((s) => s.app?.session.simulated ?? false);
+  if (simulated) return null;
+  return (
+    <section className="card flex flex-col gap-2 border-accent" aria-labelledby="empezar">
+      <h2 id="empezar" className="text-lg font-bold">
+        Para empezar
+      </h2>
+      <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm">
+        {!profile && (
+          <li>
+            En <a className="underline" href={href("conexion")}>Conexión</a>, genera los datos del E90. Hace falta internet, solo esta vez.
+          </li>
+        )}
+        <li>
+          Lee <a className="underline" href={href("ayuda", "primera-conexion")}>la primera conexión con el coche</a>: qué mirar antes,
+          qué esperar en cada paso y cuándo parar.
+        </li>
+        <li>
+          Con el cable y el coche delante, sigue los pasos de <a className="underline" href={href("conexion")}>Conexión</a>.
+        </li>
+      </ol>
+      <p className="text-sm text-muted">
+        Para conocer la aplicación sin cable, ciérrala y ábrela en una terminal con <code>obd-carscan --simulate</code>: usa un coche inventado.
+      </p>
+    </section>
+  );
+}
 
 function Totals({ modules }: { modules: ModuleSummary[] }) {
   const present = modules.reduce((sum, m) => sum + m.presentCount, 0);
@@ -38,6 +70,7 @@ export function Inicio() {
   const scan = data.lastScan;
   return (
     <div className="flex flex-col gap-4">
+      {!scan && <GettingStarted />}
       <div className="grid gap-4 md:grid-cols-2">
         <section className="card" aria-labelledby="estado">
           <h2 id="estado" className="label mb-2">

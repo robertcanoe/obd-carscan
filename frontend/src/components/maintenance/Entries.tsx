@@ -127,6 +127,9 @@ export function Entries({ book }: { book: MaintenanceView }) {
           <button type="button" className="button" onClick={() => act(() => download("/api/maintenance/export", `libro-e90-${today()}.json`))}>
             Exportar copia
           </button>
+          <button type="button" className="button" onClick={() => act(() => download("/api/maintenance/report", "libro.html"))}>
+            Para imprimir
+          </button>
           {controller && (
             <label className="button cursor-pointer focus-within:border-accent">
               Importar copia

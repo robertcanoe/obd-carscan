@@ -17,7 +17,8 @@ Desinstalar: ./instalar.sh --quitar
 Probarlo sin instalar:     ./app/obd-carscan
 Conocerlo sin cable:       ./app/obd-carscan --simulate
 
-Al abrirlo se abre el navegador. En «Conexión», sigue los tres pasos: datos del E90, cable y coche.
-Para cerrarlo, Ctrl+C en su terminal.
+Al abrirlo se abre el navegador. En «Conexión», sigue los pasos en orden. La primera vez con el coche, lee antes
+PRIMERA_CONEXION.md. Para cerrarlo: Ajustes, «Cerrar OBD CarScan», o cierra su terminal.
 
-Manual de uso: MANUAL.md. Por qué no escribe nada en el coche: SOLO_LECTURA.md.
+Los documentos están también dentro de la aplicación, en «Ayuda»: manual (MANUAL.md), por qué no escribe nada en
+el coche (SOLO_LECTURA.md) y qué se ha verificado y cómo (VERIFICACION.md).

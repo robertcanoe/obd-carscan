@@ -77,6 +77,17 @@ public sealed class ProfileBuilderTests
     }
 
     [Fact]
+    public void Knows_who_made_each_unit_and_leaves_out_the_unknown_maker()
+    {
+        var suppliers = DemoProfile.Store.Variant("d71n47c0")!.Suppliers;
+
+        Assert.Equal("Fábrica de prueba", suppliers[0x08]);
+        Assert.Equal("Antigua → Nueva", suppliers[0x01]);
+        Assert.DoesNotContain((byte)0xFF, suppliers.Keys);
+        Assert.Empty(DemoProfile.Store.Variant("dsc_87")!.Suppliers);
+    }
+
+    [Fact]
     public void FingerprintChangesWithTheTables()
     {
         var directory = Directory.CreateTempSubdirectory("obd-carscan-test-").FullName;

@@ -37,7 +37,36 @@ public sealed class DatabaseTests
         Assert.Null(scan.Scope);
         Assert.Equal(Database.SchemaVersion,
             database.Read(c => c.Query("PRAGMA user_version", r => r.GetInt32(0)).Single()));
+
+        // Actualizar los datos no tiene vuelta atrás: se guarda una copia de cómo estaban, y solo la primera vez.
+        new Database(path, DataOrigin.Real).Initialize();
+        var copy = Assert.Single(Directory.GetFiles(directory, "antes-de-actualizar-v1-*.sqlite"));
+        using (var before = new SqliteConnection($"Data Source={copy};Mode=ReadOnly;Pooling=False"))
+        {
+            before.Open();
+            Assert.Equal(1, before.Query("PRAGMA user_version", r => r.GetInt32(0)).Single());
+            Assert.Equal(1234, before.Query("SELECT odometer_km FROM scan", r => r.GetInt32(0)).Single());
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(copy));
+        }
+
         SqliteConnection.ClearAllPools();
+        Directory.Delete(directory, recursive: true);
+    }
+
+    [Fact]
+    public void Una_base_nueva_no_deja_copias()
+    {
+        var directory = Directory.CreateTempSubdirectory("obd-carscan-db-").FullName;
+        var database = new Database(Path.Combine(directory, "nueva.sqlite"), DataOrigin.Real, pooled: false);
+
+        database.Initialize();
+        database.Initialize();
+
+        Assert.Empty(Directory.GetFiles(directory, "antes-de-*"));
         Directory.Delete(directory, recursive: true);
     }
 

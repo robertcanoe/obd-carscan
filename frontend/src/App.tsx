@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { takeControl } from "./api/live";
 import { Notice } from "./components/Badges";
 import { DrivingView } from "./components/DrivingView";
@@ -21,6 +22,9 @@ import { useNow } from "./lib/useNow";
 import { useStore } from "./state/store";
 import { useTheme } from "./state/theme";
 
+/** Aparte: son muchos textos y casi nunca hacen falta al arrancar. */
+const Ayuda = lazy(() => import("./pages/Ayuda"));
+
 const PAGES = [
   ["", "Inicio"],
   ["averias", "Averías"],
@@ -30,6 +34,7 @@ const PAGES = [
   ["actividad", "Actividad"],
   ["conexion", "Conexión"],
   ["ajustes", "Ajustes"],
+  ["ayuda", "Ayuda"],
 ] as const;
 
 function Banners() {
@@ -76,6 +81,12 @@ function Page({ route, theme, onTheme }: { route: string[] } & Parameters<typeof
       return <Conexion />;
     case "ajustes":
       return <Ajustes theme={theme} onTheme={onTheme} />;
+    case "ayuda":
+      return (
+        <Suspense fallback={<p className="text-muted">Cargando…</p>}>
+          <Ayuda id={route[1] ?? "manual"} anchor={route[2] ? decodeURIComponent(route[2]) : null} />
+        </Suspense>
+      );
     default:
       return <Inicio />;
   }
@@ -88,19 +99,29 @@ export default function App() {
   const route = useRoute();
   const [theme, setTheme] = useTheme();
   const unauthorized = useStore((s) => s.unauthorized);
+  const closed = useStore((s) => s.closed);
   const moving = useStore((s) => s.app?.session.moving ?? false);
   const movedAt = useStore((s) => s.movedAt);
   const manual = useStore((s) => s.driving);
   const now = useNow();
   const driving = moving || manual || (movedAt !== null && now - movedAt < STOPPED_FOR);
 
+  if (closed) {
+    return (
+      <main className="mx-auto max-w-lg p-6">
+        <h1 className="mb-2 text-xl font-bold">OBD CarScan se ha cerrado</h1>
+        <p className="text-muted">Ya puedes cerrar esta pestaña. Para volver a usarlo, ábrelo desde el menú de aplicaciones.</p>
+      </main>
+    );
+  }
+
   if (unauthorized) {
     return (
       <main className="mx-auto max-w-lg p-6">
         <h1 className="mb-2 text-xl font-bold">Abre la dirección que muestra el servicio</h1>
         <p className="text-muted">
-          La clave de la sesión cambia cada vez que arranca el servicio. Usa la dirección que imprime en la terminal o la
-          ventana que abre al arrancar.
+          La clave de la sesión cambia cada vez que arranca el servicio. Abre otra vez «OBD CarScan» desde el menú: te trae a la
+          dirección buena, aunque ya estuviera en marcha. También la imprime en su terminal.
         </p>
       </main>
     );

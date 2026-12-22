@@ -120,7 +120,8 @@ describe("en vivo (fase 3)", () => {
     hello();
 
     expect(await screen.findByText("No hay ninguno.")).toBeInTheDocument();
-    await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Parámetro" }), "ITOEL");
+    await userEvent.type(await screen.findByRole("searchbox", { name: "Parámetro" }), "itoel");
+    await userEvent.click(screen.getByRole("button", { name: /ITOEL/ }));
     await userEvent.type(screen.getByRole("textbox", { name: "Máximo" }), "118,5");
     await userEvent.click(screen.getByRole("button", { name: "Añadir" }));
 

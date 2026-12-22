@@ -1,8 +1,13 @@
 namespace ObdCarScan.Service.Live;
 
+/// <summary>Lo más bajo, lo medio y lo más alto de un canal en el tramo que se mira, con todas sus lecturas.</summary>
+public sealed record ChannelStats(double Minimum, double Average, double Maximum, int Samples);
+
 /// <param name="T">Milisegundos desde el inicio.</param>
 /// <param name="Series">Una por canal, alineada con <c>T</c>; null es un hueco.</param>
-public sealed record RecordingData(IReadOnlyList<long> T, IReadOnlyList<IReadOnlyList<double?>> Series);
+/// <param name="Stats">Una por canal; null si no tiene ninguna lectura en ese tramo.</param>
+public sealed record RecordingData(
+    IReadOnlyList<long> T, IReadOnlyList<IReadOnlyList<double?>> Series, IReadOnlyList<ChannelStats?> Stats);
 
 /// <summary>
 /// Reduce una grabación larga para dibujarla: en cada tramo conserva el mínimo y el máximo (en su orden),
@@ -26,9 +31,10 @@ public static class Downsampler
             }
         }
 
+        var stats = Enumerable.Range(0, channels).Select(c => Summarize(samples, c)).ToList();
         if (samples.Count == 0)
         {
-            return new RecordingData(t, series);
+            return new RecordingData(t, series, stats);
         }
 
         var reduce = samples.Count > points;
@@ -69,7 +75,15 @@ public static class Downsampler
             start = end;
         }
 
-        return new RecordingData(t, series);
+        return new RecordingData(t, series, stats);
+    }
+
+    private static ChannelStats? Summarize(IReadOnlyList<StoredSample> samples, int channel)
+    {
+        var values = samples.Select(s => Value(s, channel)).OfType<double>().ToList();
+        return values.Count == 0
+            ? null
+            : new ChannelStats(values.Min(), Math.Round(values.Average(), 4), values.Max(), values.Count);
     }
 
     private static double? Value(StoredSample sample, int channel) =>

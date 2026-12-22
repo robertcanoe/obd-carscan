@@ -43,6 +43,11 @@ public static class HtmlReport
         html.Append("<tr><th>Alcance</th><td>")
             .Append(scan.Scope is null ? "Escaneo completo" : "Reintento de módulos sueltos")
             .Append(scan.Complete ? "" : " (incompleto)").Append("</td></tr>");
+        if (scan.Note is not null)
+        {
+            Row(html, "Nota", scan.Note);
+        }
+
         if (scan.Problem is not null)
         {
             html.Append("<tr><th>Aviso</th><td>").Append(Encode(scan.Problem)).Append("</td></tr>");
@@ -193,7 +198,7 @@ public static class HtmlReport
             ? $"{value.ToString("0.###", Spanish)} {reading.Unit}".Trim()
             : $"0x{reading.Raw:X}");
 
-    private static string Presence(FaultStatusView status) => status.Presence switch
+    internal static string Presence(FaultStatusView status) => status.Presence switch
     {
         FaultPresence.Active => "Presente",
         FaultPresence.Pending => "Pendiente",
@@ -201,7 +206,7 @@ public static class HtmlReport
         _ => "No producida",
     };
 
-    private static string Name(SeverityLevel level) => level switch
+    internal static string Name(SeverityLevel level) => level switch
     {
         SeverityLevel.High => "Alta",
         SeverityLevel.Medium => "Media",

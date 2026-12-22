@@ -18,7 +18,7 @@ Este documento manda sobre el plan donde no coincidan. Nada de lo que sigue se h
 
 La aplicación nació con una escritura, borrar averías, protegida con condiciones. Hoy está **cerrada**: primero hay que
 comprobar en el coche que lo que se lee es cierto, porque esas condiciones (parado, sin motor, con batería) dependen de
-lecturas. El cierre no es un ajuste: solo se abre cambiando el código ([SOLO_LECTURA.md](SOLO_LECTURA.md)).
+lecturas. El cierre no es un ajuste: solo se abre cambiando el código ([cómo funciona](SOLO_LECTURA.md)).
 
 | Se pensó en | Se ha hecho | Por qué |
 |---|---|---|

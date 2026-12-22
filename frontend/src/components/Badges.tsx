@@ -14,7 +14,7 @@ export function SeverityBadge({ level, reason }: { level: SeverityLevel; reason?
 }
 
 export function Tag({ children }: { children: ReactNode }) {
-  return <span className="rounded-md border border-line px-1.5 py-0.5 text-xs text-muted">{children}</span>;
+  return <span className="inline-block rounded-md border border-line px-1.5 py-0.5 text-xs text-muted">{children}</span>;
 }
 
 export function Notice({ children, tone = "text-medium" }: { children: ReactNode; tone?: string }) {

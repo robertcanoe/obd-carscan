@@ -38,6 +38,8 @@ const PAGES: [string, string][] = [
   ["#/actividad", "Actividad"],
   ["#/conexion", "Conexión"],
   ["#/ajustes", "Ajustes"],
+  ["#/ayuda", "Manual de uso"],
+  ["#/ayuda/verificacion", "Qué está verificado, y cómo"],
 ];
 
 /** Espera a que la pantalla tenga sus datos antes de examinarla. */
