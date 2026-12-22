@@ -15,6 +15,7 @@ public sealed partial class DiagnosisWorker : IDisposable
     private readonly ILogger<DiagnosisWorker> _logger;
     private readonly TimeProvider _time;
     private volatile bool _stopping;
+    private DateTimeOffset _lastTurn;
 
     public DiagnosisWorker(ILogger<DiagnosisWorker> logger, TimeProvider time)
     {
@@ -196,6 +197,15 @@ public sealed partial class DiagnosisWorker : IDisposable
             }
 
             var now = _time.GetUtcNow();
+            if (now < _lastTurn)
+            {
+                foreach (var waiting in _jobs)
+                {
+                    waiting.StopWaiting(now);
+                }
+            }
+
+            _lastTurn = now;
             // OrderBy es estable: dentro de la misma prioridad se respeta el orden de llegada.
             var job = _jobs.FirstOrDefault(j => j.CancelRequested)
                 ?? _jobs.Where(j => j.NotBefore <= now).OrderBy(j => j.Priority).FirstOrDefault();

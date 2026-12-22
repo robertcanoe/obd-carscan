@@ -24,6 +24,9 @@ public abstract class WorkerJob(string kind, JobPriority priority)
     /// <summary>No antes de este momento (para limitar la frecuencia de la telemetría).</summary>
     public DateTimeOffset NotBefore { get; protected set; }
 
+    /// <summary>El reloj se ha atrasado: lo que se esperaba ya no se puede medir con él.</summary>
+    internal void StopWaiting(DateTimeOffset now) => NotBefore = NotBefore > now ? now : NotBefore;
+
     public bool CancelRequested => _cancelRequested;
 
     public void RequestCancel() => _cancelRequested = true;

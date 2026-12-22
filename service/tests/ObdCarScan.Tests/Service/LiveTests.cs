@@ -166,6 +166,35 @@ public sealed class LiveTests
         async Task<int> Samples() => (await service.Get("/api/recordings"))[0].GetProperty("samples").GetInt32();
     }
 
+    /// <summary>
+    /// Regresión: al atrasarse una hora el reloj (por ejemplo, al sincronizarse), los valores en vivo se quedaban parados una
+    /// hora.
+    /// </summary>
+    [Fact]
+    public async Task Si_se_atrasa_el_reloj_se_sigue_leyendo_y_la_grabacion_termina()
+    {
+        var time = new ShiftedTime();
+        await using var service = await RunningService.Start(time: time);
+        await using var window = await service.OpenWindow();
+        await service.Connect(window);
+        await Subscribe(service, window, "INMOT");
+        (await service.Send(HttpMethod.Post, "/api/recordings", window, new { })).EnsureSuccessStatusCode();
+        await Task.Delay(500);
+        Assert.NotEqual(JsonValueKind.Null, (await service.Get("/api/session")).GetProperty("recording").ValueKind);
+
+        window.Forget();
+        time.Shift(TimeSpan.FromHours(-1));
+
+        var ended = await window.WaitFor("recording", r => r.GetProperty("current").ValueKind == JsonValueKind.Null,
+            TimeSpan.FromSeconds(5));
+        Assert.Contains("hora del ordenador", ended.GetProperty("reason").GetString(), StringComparison.Ordinal);
+        window.Forget();
+        var sample = await window.WaitFor("telemetry", s => s.GetProperty("problem").ValueKind == JsonValueKind.Null,
+            TimeSpan.FromSeconds(5));
+        Assert.True(sample.GetProperty("values").TryGetProperty("INMOT", out _));
+        await service.Scan(window);
+    }
+
     [Fact]
     public async Task Una_hora_de_grabacion_se_abre_deprisa_sin_perder_picos_ni_huecos()
     {

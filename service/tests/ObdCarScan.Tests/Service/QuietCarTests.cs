@@ -128,6 +128,28 @@ public sealed class QuietCarTests : IDisposable
         Assert.Equal(Motion.Unknown, _car.Session.Motion);
     }
 
+    /// <summary>
+    /// Regresión: si el reloj del ordenador se atrasaba una hora (al sincronizarse), durante esa hora no se volvía a
+    /// preguntar nada y seguía constando que el coche estaba parado.
+    /// </summary>
+    [Fact]
+    public void Un_reloj_que_se_atrasa_no_alarga_lo_que_se_sabe()
+    {
+        _car.Session.Connect(null);
+        _car.Pass(TimeSpan.FromSeconds(3));
+        Assert.Equal(Motion.Stationary, _car.Session.Motion);
+        var asked = _car.Asked.Count;
+
+        _car.Time.Advance(TimeSpan.FromHours(-1));
+
+        Assert.Equal(Motion.Unknown, _car.Session.Motion);
+        _car.Pass(TimeSpan.FromSeconds(3));
+        Assert.True(_car.Asked.Count > asked);
+        Assert.Equal(Motion.Stationary, _car.Session.Motion);
+        // Es el mismo coche: no hace falta volver a identificarlo.
+        Assert.Equal([0x2C, 0x10], _car.Asked[asked].Request[..2]);
+    }
+
     /// <summary>Regresión: con el cable en el USB y fuera del coche se decía «Cable desconectado».</summary>
     [Fact]
     public void El_cable_en_el_USB_sin_coche_no_es_un_cable_desenchufado()

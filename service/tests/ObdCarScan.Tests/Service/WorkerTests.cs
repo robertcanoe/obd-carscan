@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using ObdCarScan.Service.Worker;
+using ObdCarScan.Tests.Support;
 
 namespace ObdCarScan.Tests.Service;
 
@@ -35,5 +36,45 @@ public sealed class WorkerTests
 
         Assert.Equal(7, await worker.Run("después", JobPriority.Read, () => 7).WaitAsync(TimeSpan.FromSeconds(5)));
         Assert.False(worker.Any(j => j == job));
+    }
+
+    private sealed class Waiting(TimeProvider time) : WorkerJob("esperando", JobPriority.Telemetry)
+    {
+        private int _steps;
+
+        public TaskCompletionSource Second { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource First { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override bool Step()
+        {
+            if (++_steps == 1)
+            {
+                NotBefore = time.GetUtcNow() + TimeSpan.FromMinutes(5);
+                First.TrySetResult();
+                return false;
+            }
+
+            Second.TrySetResult();
+            return true;
+        }
+    }
+
+    /// <summary>Regresión: un trabajo que esperaba cinco minutos esperaba una hora más si el reloj se atrasaba una hora.</summary>
+    [Fact]
+    public async Task Un_reloj_que_se_atrasa_no_deja_un_trabajo_esperando()
+    {
+        var time = new ShiftedTime();
+        using var worker = new DiagnosisWorker(NullLogger<DiagnosisWorker>.Instance, time);
+        var job = new Waiting(time);
+        worker.Post(job);
+        worker.Start();
+        await job.First.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.Delay(300);
+        Assert.False(job.Second.Task.IsCompleted);
+
+        time.Shift(TimeSpan.FromHours(-1));
+
+        await job.Second.Task.WaitAsync(TimeSpan.FromSeconds(5));
     }
 }

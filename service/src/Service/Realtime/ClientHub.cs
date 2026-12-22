@@ -227,7 +227,8 @@ public sealed class ClientHub : IDisposable
     private void Tick()
     {
         var now = _time.GetUtcNow();
-        var ping = now - _lastPing >= TimeSpan.FromSeconds(1);
+        // Si el reloj se atrasa, se avisa ya: esperar a que alcance la hora de antes dejaría a la ventana sin noticias.
+        var ping = now - _lastPing >= TimeSpan.FromSeconds(1) || now < _lastPing;
         if (ping)
         {
             _lastPing = now;

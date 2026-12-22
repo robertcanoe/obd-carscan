@@ -554,6 +554,11 @@ public sealed class OperationService
 
             _observed.Add(state);
             var elapsed = Service._time.GetUtcNow() - _windowStart;
+            if (elapsed < TimeSpan.Zero)
+            {
+                return Fail("Ha cambiado la hora del ordenador: vuelve a empezar.");
+            }
+
             var window = Service._options.VoltageWindow;
             var done = elapsed >= window;
             var conditions = CarConditions.Evaluate(_observed, done ? window : null);
@@ -772,7 +777,8 @@ public sealed class OperationService
 
             // Un disco ocupado o el portátil suspendido pueden separar la comprobación del envío: con lo de antes no se envía,
             // y se vuelve a mirar todo, también que sean el mismo módulo y las mismas averías.
-            if (Service._time.GetUtcNow() - _checkedAt > CheckIsFresh)
+            var sinceCheck = Service._time.GetUtcNow() - _checkedAt;
+            if (sinceCheck > CheckIsFresh || sinceCheck < TimeSpan.Zero)
             {
                 _phase = Phase.CheckModule;
                 return _checks >= MaximumChecks

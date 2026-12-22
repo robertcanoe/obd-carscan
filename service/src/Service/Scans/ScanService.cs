@@ -127,7 +127,8 @@ public sealed class ScanService(
             }
 
             // La comprobación va en su propio paso, para que cancelar nunca espere a dos peticiones seguidas.
-            if (service.Time.GetUtcNow() - _checkedAt >= CheckMotionEvery)
+            var sinceCheck = service.Time.GetUtcNow() - _checkedAt;
+            if (sinceCheck >= CheckMotionEvery || sinceCheck < TimeSpan.Zero)
             {
                 return CheckWhileScanning();
             }

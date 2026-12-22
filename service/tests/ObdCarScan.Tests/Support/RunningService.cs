@@ -44,7 +44,7 @@ internal sealed class RunningService : IAsyncDisposable
 
     public static async Task<RunningService> Start(
         SimulatedCable? cable = null, string? profile = null, Func<ServiceOptions, ServiceOptions>? configure = null,
-        OperationPolicy? policy = null)
+        OperationPolicy? policy = null, TimeProvider? time = null)
     {
         var data = Directory.CreateTempSubdirectory("obd-carscan-servicio-").FullName;
         cable ??= new SimulatedCable(DemoProfile.CreateCar());
@@ -57,7 +57,7 @@ internal sealed class RunningService : IAsyncDisposable
             FixedKey = Key,
         };
         var app = ServiceHost.Create(
-            configure?.Invoke(options) ?? options, new SimulatorCableFactory(cable), policy: policy);
+            configure?.Invoke(options) ?? options, new SimulatorCableFactory(cable), policy: policy, time: time);
         await app.StartAsync();
         return new RunningService(app, cable, data);
     }

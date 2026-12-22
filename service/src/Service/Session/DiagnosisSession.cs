@@ -75,6 +75,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     private DateTimeOffset _since;
     private DateTimeOffset _lastExchange;
     private DateTimeOffset _lastPresenceCheck;
+    private DateTimeOffset _lastUpkeep;
     private DateTimeOffset _retryAt;
     private bool _wasPresent = true;
     private bool _probing;
@@ -133,10 +134,11 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
                 return Motion.Unknown;
             }
 
+            // Una edad negativa es que el reloj se ha atrasado: no se sabe cuánto hace.
             var age = _time.GetUtcNow() - last.At;
             return last.Speed > 0
                 ? age <= MovingFor ? Motion.Moving : Motion.Unknown
-                : age <= StationaryFor ? Motion.Stationary : Motion.Unknown;
+                : age >= TimeSpan.Zero && age <= StationaryFor ? Motion.Stationary : Motion.Unknown;
         }
     }
 
@@ -291,6 +293,15 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         }
 
         var now = _time.GetUtcNow();
+        if (now < _lastUpkeep)
+        {
+            // El reloj se ha atrasado: con las horas de antes no se volvería a preguntar hasta alcanzarlas.
+            _lastPresenceCheck = DateTimeOffset.MinValue;
+            _lastExchange = now - ProbeInterval;
+            _retryAt = now;
+        }
+
+        _lastUpkeep = now;
         if (now - _lastPresenceCheck >= PresenceInterval)
         {
             _lastPresenceCheck = now;

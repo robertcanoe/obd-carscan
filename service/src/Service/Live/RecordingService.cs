@@ -30,6 +30,9 @@ public sealed class RecordingService(
     private static readonly TimeSpan SilenceLimit = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan FlushEvery = TimeSpan.FromSeconds(1);
 
+    /// <summary>Una muestra puede ser algo anterior al inicio; más que esto es que el reloj se ha atrasado.</summary>
+    private static readonly TimeSpan ClockTolerance = TimeSpan.FromSeconds(2);
+
     private sealed class Active(long id, string name, DateTimeOffset startedAt, IReadOnlyList<RecordingChannel> channels)
     {
         public long Id { get; } = id;
@@ -175,7 +178,11 @@ public sealed class RecordingService(
                 return;
             }
 
-            if (sample.At - active.StartedAt > MaximumDuration)
+            if (active.LastData - sample.At > ClockTolerance)
+            {
+                stop = "Ha cambiado la hora del ordenador: se detiene la grabación para no mezclar tiempos.";
+            }
+            else if (sample.At - active.StartedAt > MaximumDuration)
             {
                 stop = $"Se han alcanzado las {MaximumDuration.TotalHours:0} horas.";
             }

@@ -31,7 +31,7 @@ public static class ServiceHost
     /// </param>
     public static WebApplication Create(
         ServiceOptions options, ICableFactory? cable = null, string[]? args = null, bool documentGeneration = false,
-        OperationPolicy? policy = null)
+        OperationPolicy? policy = null, TimeProvider? time = null)
     {
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = args ?? [] });
         builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
@@ -48,7 +48,7 @@ public static class ServiceHost
 
         var services = builder.Services;
         services.AddSingleton(options);
-        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(time ?? TimeProvider.System);
         services.AddSingleton(new SessionKey(options.FixedKey));
         services.AddSingleton(new Database(options.Database, options.Origin));
         services.AddSingleton(_ => new DataLock(options.Database));

@@ -286,6 +286,11 @@ public sealed class TelemetryService(
 
             _lastProblem = null;
             var read = service.Now;
+            if (_recent.Count > 0 && read < _recent.Peek())
+            {
+                _recent.Clear(); // El reloj se ha atrasado.
+            }
+
             _recent.Enqueue(read);
             while (_recent.Count > 2 && read - _recent.Peek() > TimeSpan.FromSeconds(3))
             {
