@@ -29,6 +29,8 @@ public sealed class FaultInterpreterTests
         var after = _interpreter.Describe(module, fault, engineCodesValidated: true);
         Assert.False(after.Withheld);
         Assert.Equal("P2002", after.PCode!.Code);
+        // La tabla repite el código delante del texto; aquí ya va aparte.
+        Assert.DoesNotContain("P2002", after.PCode.Text.Original, StringComparison.Ordinal);
     }
 
     [Fact]

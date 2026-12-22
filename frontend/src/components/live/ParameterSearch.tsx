@@ -1,12 +1,8 @@
 import { useState } from "react";
 import type { CatalogEntry } from "../../api/types";
+import { search } from "./search";
 
-/** Sin acentos ni mayúsculas, para buscar. */
-function fold(text: string): string {
-  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-}
-
-const LIMIT = 20;
+const LIMIT = 30;
 
 /** Busca entre los parámetros del catálogo por nombre en español, técnico o original (F-21). */
 export function ParameterSearch({ catalog, selected, onAdd }: {
@@ -15,11 +11,7 @@ export function ParameterSearch({ catalog, selected, onAdd }: {
   onAdd: (name: string) => void;
 }) {
   const [query, setQuery] = useState("");
-  const wanted = fold(query.trim());
-  const matches = wanted.length < 2
-    ? []
-    : catalog.filter((e) => !selected.includes(e.name)
-        && [e.label, e.name, e.original].some((text) => text && fold(text).includes(wanted)));
+  const matches = search(catalog, query).filter((e) => !selected.includes(e.name));
 
   return (
     <div className="flex flex-col gap-1">
@@ -33,7 +25,7 @@ export function ParameterSearch({ catalog, selected, onAdd }: {
           onChange={(e) => setQuery(e.target.value)}
         />
       </label>
-      {wanted.length >= 2 && (
+      {query.trim().length >= 2 && (
         <ul className="card max-h-72 overflow-y-auto p-1" aria-label="Resultados">
           {matches.length === 0 && <li className="p-2 text-sm text-muted">Nada con ese texto.</li>}
           {matches.slice(0, LIMIT).map((e) => (

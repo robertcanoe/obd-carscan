@@ -149,10 +149,15 @@ public sealed class CatalogService(
             parameter.Id,
             Units.Display(parameter.Unit),
             Translations.Embedded.Parameter(engine.Sgbd, parameter.Name, parameter.Description)?.Text,
-            parameter.Description is "" or "-" ? null : parameter.Description,
+            Described(parameter) ? parameter.Description : null,
             Notes.GetValueOrDefault(parameter.Name),
             validated.TryGetValue(parameter.Name, out var at) ? at : null,
             Digits(parameter));
+
+    /// <summary>A algunos, las tablas de BMW les ponen como descripción su propio nombre: no dicen qué son.</summary>
+    private static bool Described(ParameterDefinition parameter) =>
+        parameter.Description is not ("" or "-")
+        && !string.Equals(parameter.Description.Replace(' ', '_'), parameter.Name, StringComparison.OrdinalIgnoreCase);
 
     private static int Digits(ParameterDefinition parameter)
     {

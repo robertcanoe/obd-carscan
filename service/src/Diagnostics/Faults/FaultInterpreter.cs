@@ -4,7 +4,7 @@ using ObdCarScan.Diagnostics.Scanning;
 
 namespace ObdCarScan.Diagnostics.Faults;
 
-public sealed record PCodeInfo(string Code, string? Text);
+public sealed record PCodeInfo(string Code, BmwText Text);
 
 /// <param name="Name">En español si hay traducción; si no, el original.</param>
 /// <param name="Translated">False si el nombre se queda en alemán.</param>
@@ -101,7 +101,7 @@ public sealed class FaultInterpreter(ProfileStore? profile, Translations transla
                     .Select(t => new BmwText(t.Text, translations.Extended(variant.Sgbd, t.Mask, t.Text)))]
                 : [],
             hasPCode && !withheld && profile!.Pcode(detail!.PCode!.Value) is { } pcode
-                ? new PCodeInfo(pcode.Code, pcode.Text)
+                ? new PCodeInfo(pcode.Code, new BmwText(PcodeMeaning(pcode), translations.Pcode(pcode.Code, PcodeMeaning(pcode))))
                 : null,
             withheld,
             detail?.Records.Select(r => new FaultReading(r.MileageKm, [.. r.Values.Select(v => Localize(variant, v))]))
@@ -109,6 +109,10 @@ public sealed class FaultInterpreter(ProfileStore? profile, Translations transla
             // Sin texto en esta variante no se sabe qué es el código: una ficha sería una suposición.
             original is null ? null : knowledge.Find(variant.Sgbd, fault.Code));
     }
+
+    /// <summary>La tabla repite el código delante de su texto.</summary>
+    private static string PcodeMeaning(PcodeText pcode) =>
+        pcode.Text.StartsWith(pcode.Code, StringComparison.Ordinal) ? pcode.Text[pcode.Code.Length..].Trim() : pcode.Text;
 
     private SymptomReading Localize(VariantData variant, SymptomEntry entry) => new(
         entry.Text,

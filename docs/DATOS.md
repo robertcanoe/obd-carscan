@@ -33,15 +33,17 @@ bruto, sin nombre: usar las tablas de otra sería inventar.
 
 ## Traducciones propias (`data/i18n/es`)
 
-Traducciones al español de las 30 variantes que puede llevar este coche: averías, causas, síntomas, datos
-ambientales, valores de lista y los parámetros en vivo más usados. Cada entrada guarda una huella del texto
-original: si el alemán cambia, la traducción deja de aplicarse en lugar de describir otra cosa.
+Traducciones al español de las 30 variantes que puede llevar este coche: averías, causas, síntomas, datos ambientales,
+valores de lista y todos los parámetros en vivo que tienen descripción, además de los códigos P. Cada entrada guarda una
+huella del texto original: si el alemán cambia, la traducción deja de aplicarse en lugar de describir otra cosa.
 
 - Están marcadas como `automatic`: **no las ha revisado una persona**. La interfaz lo dice en cada
   avería y siempre muestra el original.
 - El repositorio no contiene los textos originales en alemán.
-- Sin traducir: la descripción de los códigos P genéricos, que se muestra en alemán, tal como viene en la base de
-  datos.
+- **Códigos P:** están los 1.432 genéricos (P0, P2 y U0) que puede dar un diésel de cuatro cilindros. Los demás (gasolina,
+  híbridos, cambio y los propios de cada marca) se muestran en alemán, con su aviso.
+- **Parámetros en vivo:** de los 1.055 de la DDE `d71n47c0`, 1.005 tienen nombre en español. A los otros 50, las tablas de
+  BMW no les ponen más descripción que su nombre interno, y así se muestran.
 
 ## Fichas de causas y comprobaciones (`data/knowledge`)
 

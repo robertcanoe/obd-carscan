@@ -159,7 +159,7 @@ public static class HtmlReport
         if (fault.PCode is { } pcode)
         {
             html.Append("<tr><th>Código P</th><td>").Append(Encode(pcode.Code)).Append(' ')
-                .Append(Encode(pcode.Text ?? "")).Append("</td></tr>");
+                .Append(Encode(pcode.Text.Text)).Append("</td></tr>");
         }
 
         html.Append("<tr><th>Apariciones</th><td>")

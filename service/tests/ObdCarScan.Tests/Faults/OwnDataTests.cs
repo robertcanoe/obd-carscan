@@ -16,6 +16,8 @@ public sealed partial class OwnDataTests
         Assert.Equal(14, Engine.Symptoms.Count);
         Assert.Equal(290, Engine.Environment.Count);
         Assert.Equal(7, Engine.Extended!.Count);
+        // De los 1.055 parámetros en vivo, 50 no tienen en las tablas más descripción que su propio nombre.
+        Assert.Equal(1005, Engine.Parameters!.Count);
     }
 
     [Fact]
@@ -25,7 +27,7 @@ public sealed partial class OwnDataTests
         [
             "cas", "ccc_60", "cccg60", "cicr", "d70n47a0", "d70n47b0", "d71n47b0", "d71n47c0", "d71n47d0", "dsc_87",
             "ekpm60_2", "ekpm60_3", "eps_90", "frm_70", "frm_87", "fzd_87", "gs19b", "gs19d", "ihka87", "jbbf70",
-            "jbbf87", "komb87", "mrs5", "pdc_87", "rad1", "rad12r", "rad2", "rad2_gw", "rls_87", "ulf2_hi",
+            "jbbf87", "komb87", "mrs5", "pdc_87", "rad1", "rad12r", "rad2", "rad2_gw", "rls_87", "t_pcod", "ulf2_hi",
         ],
             Translations.Embedded.Files.Select(f => f.Sgbd).Order(StringComparer.Ordinal));
         // Nadie las ha revisado: la interfaz lo dice en cada texto.
@@ -41,6 +43,23 @@ public sealed partial class OwnDataTests
             .Select(e => $"{e.Sgbd} {e.Section} {e.Key}: {string.Join(" ", e.Value)}");
 
         Assert.Empty(problems);
+    }
+
+    /// <summary>Los códigos P que comparten el tipo de fallo tienen que acabar igual, y los de un cilindro, nombrarlo.</summary>
+    [Theory]
+    [InlineData("P0299", "Turbo (banco 1): presión demasiado baja")]
+    [InlineData("P0087", "Raíl o sistema de inyección (banco 1): presión demasiado baja")]
+    [InlineData("P0401", "EGR (banco 1): caudal demasiado bajo detectado")]
+    [InlineData("P2002", "Filtro de partículas (banco 1): rendimiento por debajo del límite")]
+    [InlineData("P0671", "Calentador del cilindro 1, circuito: fallo de funcionamiento o cable cortado")]
+    [InlineData("P0335", "Sensor del cigüeñal, circuito (banco 1): fallo de funcionamiento")]
+    [InlineData("U0121", "Se ha perdido la comunicación con: centralita del ABS")]
+    public void Los_codigos_P_de_un_diesel_estan_en_espanol(string code, string expected)
+    {
+        var pcodes = File("t_pcod").Pcodes!;
+
+        Assert.Equal(1432, pcodes.Count);
+        Assert.Equal(expected, pcodes[code][1]);
     }
 
     [Fact]
@@ -153,7 +172,7 @@ public sealed partial class OwnDataTests
             (nameof(file.Faults), file.Faults), (nameof(file.Symptoms), file.Symptoms),
             (nameof(file.Environment), file.Environment), (nameof(file.Parameters), file.Parameters),
             (nameof(file.Types), file.Types), (nameof(file.Extended), file.Extended),
-            (nameof(file.Values), file.Values), (nameof(file.Info), file.Info),
+            (nameof(file.Values), file.Values), (nameof(file.Info), file.Info), (nameof(file.Pcodes), file.Pcodes),
         }.SelectMany(t => (t.Table ?? []).Select(e => (t.Name, e.Key, e.Value)));
 
     /// <summary>Sin letras ni palabras alemanas, y escrita como un texto que se enseña tal cual.</summary>

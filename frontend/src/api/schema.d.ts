@@ -3205,7 +3205,7 @@ export interface components {
         };
         PCodeInfo: {
             code: string;
-            text: null | string;
+            text: components["schemas"]["BmwText"];
         };
         Panel: {
             name: string;

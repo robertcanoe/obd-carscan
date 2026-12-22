@@ -209,9 +209,9 @@ export function FaultCard({ fault, module, engine = false, open = false }: {
             <dd>{fault.pCode ? fault.pCode.code : fault.withheld ? "sin validar" : "no disponible"}</dd>
           </div>
         </dl>
-        {fault.pCode?.text && (
+        {fault.pCode && (
           <p className="text-sm">
-            Equivale a {fault.pCode.code}: <span lang="de">{fault.pCode.text}</span>
+            Equivale a {fault.pCode.code}: <Described of={fault.pCode.text} />
           </p>
         )}
         {fault.withheld && (

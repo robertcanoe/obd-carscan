@@ -4,6 +4,7 @@ import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { handle } from "../api/live";
+import { search } from "../components/live/search";
 import { appState, catalog, inventory, module, panels, sample, session } from "./fixtures";
 import { fakeService } from "./server";
 
@@ -125,5 +126,40 @@ describe("en vivo (fase 3)", () => {
 
     await waitFor(() => expect(calls.find((c) => c.method === "PUT" && c.path === "/api/thresholds")?.body)
       .toEqual({ thresholds: [{ parameter: "ITOEL", minimum: null, maximum: 118.5 }] }));
+  });
+});
+
+describe("buscar un parámetro", () => {
+  const entry = (name: string, label: string | null, original: string | null = null) => ({
+    name, label, original, id: 1, unit: null, note: null, validatedAt: null, digits: 0,
+  });
+  const all = [
+    entry("Exh_tAdapTPFltUs", "Temperatura ajustada antes del filtro de partículas"),
+    entry("ITAVO", "Temperatura de escape antes del catalizador"),
+    entry("OBD_PID05_CEngDsT_tSens", "Temperatura del refrigerante", "Kühlmitteltemperatur"),
+    entry("TrbCh_rSens", "Posición del actuador del turbo, linealizada"),
+    entry("IPLAD", "Presión de sobrealimentación (real)"),
+    entry("PCR_pDesBas_mp", "Consigna base de presión del turbo"),
+    entry("Gbx_dNPos", null),
+  ];
+  const names = (query: string) => search(all, query).map((e) => e.name);
+
+  it("encuentra todas las palabras en cualquier orden, sin acentos ni mayúsculas", () => {
+    expect(names("turbo PRESION")).toEqual(["PCR_pDesBas_mp"]);
+    expect(names("partículas temperatura")).toEqual(["Exh_tAdapTPFltUs"]);
+    expect(names("turbo aceite")).toEqual([]);
+  });
+
+  it("pone delante los que empiezan igual y son más cortos, y sabe buscar por el nombre técnico o el original", () => {
+    expect(names("temperatura")).toEqual(["OBD_PID05_CEngDsT_tSens", "ITAVO", "Exh_tAdapTPFltUs"]);
+    expect(names("presion")).toEqual(["IPLAD", "PCR_pDesBas_mp"]);
+    expect(names("kuhlmittel")).toEqual(["OBD_PID05_CEngDsT_tSens"]);
+    expect(names("gbx_")).toEqual(["Gbx_dNPos"]);
+  });
+
+  it("con signos o muy poco texto no falla ni enseña todo", () => {
+    expect(names("(real)")).toEqual(["IPLAD"]);
+    expect(names("[")).toEqual([]);
+    expect(names(" t ")).toEqual([]);
   });
 });

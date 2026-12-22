@@ -22,7 +22,11 @@ public sealed class Translations
         Dictionary<string, string[]>? Types = null,
         Dictionary<string, string[]>? Extended = null,
         Dictionary<string, string[]>? Values = null,
-        Dictionary<string, string[]>? Info = null);
+        Dictionary<string, string[]>? Info = null,
+        Dictionary<string, string[]>? Pcodes = null);
+
+    /// <summary>La tabla de códigos P, común a todas las variantes.</summary>
+    private const string PcodeTable = "t_pcod";
 
     private static readonly Lazy<Translations> EmbeddedInstance =
         new(() => new Translations(EmbeddedData.Load<File>("i18n/")));
@@ -61,6 +65,9 @@ public sealed class Translations
 
     /// <summary>Nombre en español de un parámetro en vivo.</summary>
     public Translation? Parameter(string sgbd, string name, string? german) => Find(sgbd, f => f.Parameters, name, german);
+
+    /// <summary>Significado de un código P, como «P0299». Están los de un motor diésel de cuatro cilindros.</summary>
+    public Translation? Pcode(string code, string? german) => Find(PcodeTable, f => f.Pcodes, code, german);
 
     public static string Digest(string german) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(german)))[..8];

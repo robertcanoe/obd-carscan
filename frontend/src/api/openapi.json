@@ -4196,10 +4196,7 @@
             "type": "string"
           },
           "text": {
-            "type": [
-              "null",
-              "string"
-            ]
+            "$ref": "#/components/schemas/BmwText"
           }
         }
       },
