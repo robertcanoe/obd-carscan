@@ -47,7 +47,7 @@ Cómo: pulsa «Desconectar», quita el contacto y saca el cable de la toma. Anot
 
    Si no aparece nada, prueba otro USB. Si `lsusb` tampoco lo ve, está averiado.
 4. Pulsa «Usar este cable». Debe salir **«Cable en el USB, sin respuesta del coche»**: es lo correcto, porque sin el coche no
-   tiene corriente.
+   tiene corriente. También vale «El coche no contesta»: depende de cómo esté hecho el cable.
 5. Pulsa «Desconectar». Desenchufa el USB, vuelve a enchufarlo y comprueba que reaparece.
 
 ## 3. El coche, antes de conectar

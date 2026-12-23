@@ -9,7 +9,10 @@ namespace ObdCarScan.Service.Launch;
 /// </summary>
 internal static class RunningInstance
 {
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(3);
+    /// <summary>
+    /// Solo se le pregunta cuando otro programa tiene los datos: está vivo, y con el ordenador ocupado puede tardar en contestar.
+    /// </summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
 
     public static string PathOf(ServiceOptions options) => options.Database + ".url";
 

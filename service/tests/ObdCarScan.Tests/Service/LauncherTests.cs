@@ -83,6 +83,25 @@ public sealed class LauncherTests : IDisposable
         Assert.Contains("ya está abierto con estos datos", program.Output, StringComparison.Ordinal);
     }
 
+    /// <summary>Con el ordenador ocupado, el que está abierto puede tardar: rendirse antes sería darlo por colgado.</summary>
+    [Fact]
+    public async Task Si_tarda_en_contestar_se_le_espera()
+    {
+        using var slow = new TcpListener(IPAddress.Loopback, 0);
+        slow.Start();
+        var url = $"http://127.0.0.1:{((IPEndPoint)slow.LocalEndpoint).Port}/#k=clave";
+        await File.WriteAllTextAsync(RunningInstance.PathOf(Options), url);
+        var answering = Task.Run(async () =>
+        {
+            using var client = await slow.AcceptTcpClientAsync();
+            await Task.Delay(5000);
+            await client.GetStream().WriteAsync("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}"u8.ToArray());
+        });
+
+        Assert.Equal(url, await RunningInstance.Find(Options));
+        await answering;
+    }
+
     /// <summary>El fichero solo lleva a este ordenador, y solo si quien contesta conoce la clave.</summary>
     [Theory]
     [InlineData("http://example.com/#k=clave")]

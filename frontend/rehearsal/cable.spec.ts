@@ -17,6 +17,8 @@ const everything: string[] = [];
 const banner = () => page.getByRole("banner");
 const state = (text: RegExp | string) => expect(banner()).toContainText(text, { timeout: 30_000 });
 const go = (section: string) => page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: section, exact: true }).click();
+/** Las filas de la tabla de escaneos, con la cabecera. */
+const savedScans = () => page.getByRole("table").filter({ hasText: "Descargar" }).getByRole("row");
 const step = (n: number) => page.getByRole("listitem").filter({ hasText: new RegExp(`(Hecho|Pendiente): ${n}\\.`) });
 
 async function unplug() {
@@ -85,14 +87,14 @@ test("actualizar desde la versión anterior conserva los datos y guarda una copi
   await state(/Conectado · DDE|Conectado/);
   await go("Averías");
   await scan();
-  await expect(page.getByRole("table").getByRole("row")).toHaveCount(2);
+  await expect(savedScans()).toHaveCount(2);
   await unplug();
   await close();
 
   expect(install(PACKAGE)).toContain("Instalado.");
   await enter(await open());
   await go("Averías");
-  await expect(page.getByRole("table").getByRole("row")).toHaveCount(2);
+  await expect(savedScans()).toHaveCount(2);
   expect(vm(`ls ${DATA}`)).toMatch(/antes-de-actualizar-v\d+-.*\.sqlite/);
   await go("Ajustes");
   await expect(page.getByRole("region", { name: "Copia de seguridad" })).toContainText("Solo en este ordenador: 1 escaneo.");
@@ -272,7 +274,9 @@ test("abrirlo otra vez lleva al que ya está abierto", async () => {
 
 test("una copia se restaura en una instalación nueva, y se puede cerrar y desinstalar", async () => {
   await go("Averías");
-  const before = await page.getByRole("table").getByRole("row").count();
+  // La cabecera y los tres escaneos enteros, más el que se cortó. Contar no espera: antes hay que ver la tabla.
+  await expect(savedScans().nth(3)).toBeVisible();
+  const before = await savedScans().count();
   await go("Ajustes");
   const [copy] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Descargar copia" }).click()]);
   const file = await copy.path();
@@ -297,5 +301,5 @@ test("una copia se restaura en una instalación nueva, y se puede cerrar y desin
   await page.getByRole("dialog").getByRole("button", { name: "Restaurar" }).click();
   await expect(page.getByText(/Restaurado: \d+ escaneos/)).toBeVisible({ timeout: 30_000 });
   await go("Averías");
-  await expect(page.getByRole("table").getByRole("row")).toHaveCount(before);
+  await expect(savedScans()).toHaveCount(before);
 });

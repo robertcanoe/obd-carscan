@@ -80,12 +80,19 @@ test("cada pantalla y la ficha de una centralita cumplen WCAG AA en los dos tema
   expect(found).toEqual([]);
 });
 
-/** Avanza con el tabulador hasta que el elemento tenga el foco. */
+/** Va con el tabulador hasta el elemento, hacia atrás si está antes: no todos los navegadores vuelven al principio al llegar al final. */
 async function tabTo(page: Page, target: Locator) {
   await expect(target).toBeVisible();
   for (let i = 0; i < 120; i++) {
-    if (await target.evaluate((element) => element === document.activeElement)) return;
-    await page.keyboard.press("Tab");
+    const where = await target.evaluate((element) => {
+      const focused = document.activeElement;
+      if (focused === element) return "here";
+      return focused && focused !== document.body && focused.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING
+        ? "before"
+        : "after";
+    });
+    if (where === "here") return;
+    await page.keyboard.press(where === "before" ? "Shift+Tab" : "Tab");
   }
 
   throw new Error(`Con el tabulador no se llega a ${target}`);
