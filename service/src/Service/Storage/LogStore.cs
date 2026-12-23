@@ -13,6 +13,7 @@ public sealed record TelegramRecord(
     string? Response, string Status, int? Nrc, double DurationMs, string? Error, bool Resent);
 
 /// <summary>Cuántas veces se ha enviado una petición y qué ha pasado con ella.</summary>
+/// <param name="Sent">Las que han salido por el cable: una pregunta a todas las centralitas es una, contesten las que contesten.</param>
 /// <param name="Ok">Con respuesta positiva.</param>
 /// <param name="Rejected">La centralita contestó que no.</param>
 /// <param name="Silent">Sin respuesta.</param>
@@ -81,11 +82,13 @@ public sealed partial class LogStore(Database database, TimeProvider time, ILogg
         ("$limit", limit), ("$job", jobId)));
 
     /// <summary>Todo lo anotado, contado por petición exacta.</summary>
+    /// <remarks>De una pregunta a todas se anota cada respuesta, con la misma hora: la del único envío.</remarks>
     public IReadOnlyList<RequestCount> RequestCounts() => database.Read(c => c.Query(
         """
-        SELECT request_hex, addressing, COUNT(*), SUM(status = 'Ok'), SUM(status = 'Rejected'),
+        SELECT request_hex, addressing, IIF(addressing = 'functional', COUNT(DISTINCT at), COUNT(*)),
+            SUM(status = 'Ok'), SUM(status = 'Rejected'),
             SUM(status IN ('NoResponse', 'StillBusy')), SUM(status = 'CommError'), SUM(status = 'CableError'),
-            SUM(IFNULL(resent, 0)), AVG(duration_ms)
+            IIF(addressing = 'functional', COUNT(DISTINCT IIF(resent = 1, at, NULL)), SUM(IFNULL(resent, 0))), AVG(duration_ms)
         FROM telegram GROUP BY request_hex, addressing ORDER BY request_hex
         """,
         r => new RequestCount(r.GetString(0), r.GetString(1), r.GetInt32(2), r.GetInt32(3), r.GetInt32(4), r.GetInt32(5),

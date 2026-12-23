@@ -110,8 +110,8 @@ public sealed class LostEchoTests
 
         _cable.Behaviour = null;
         var noted = service.Service<LogStore>().RequestCounts().Sum(r => r.Resent);
-        // La última puede haber quedado para después; la búsqueda general se anota una vez por centralita.
-        Assert.InRange(noted, lost - 1, lost + 16);
+        // La última puede haber quedado para después.
+        Assert.InRange(noted, lost - 1, lost);
         Assert.True(lost >= 5, $"{lost}");
         var export = await service.Get("/api/audit/export");
         Assert.Contains(export.GetProperty("telegrams").EnumerateArray(),

@@ -41,6 +41,8 @@ public sealed class BackupService(Database database, TimeProvider time)
 
     private const string NotABackup = "El fichero no es una copia de OBD CarScan.";
 
+    private const string NoRoom = "No queda sitio en el disco. No se ha cambiado nada: libera espacio y vuelve a intentarlo.";
+
     /// <summary>Las tablas propias, en un orden que respeta las referencias entre ellas.</summary>
     private static readonly string[] Tables =
     [
@@ -75,6 +77,7 @@ public sealed class BackupService(Database database, TimeProvider time)
     });
 
     /// <summary>Una copia coherente en un fichero temporal, que se borra al cerrar lo que se devuelve.</summary>
+    /// <exception cref="BackupException">No queda sitio para hacerla.</exception>
     public Stream Export()
     {
         var path = TemporaryPath("copia");
@@ -104,19 +107,28 @@ public sealed class BackupService(Database database, TimeProvider time)
 
             return summary with { PreviousCopy = previous };
         }
+        catch (Exception e) when (PrivateFiles.IsDiskFull(e))
+        {
+            throw new BackupException(NoRoom);
+        }
         finally
         {
-            Delete(uploaded);
-            Delete(rebuilt);
+            PrivateFiles.DeleteDatabase(uploaded);
+            PrivateFiles.DeleteDatabase(rebuilt);
         }
     }
 
-    /// <summary>SQLite respeta los permisos de un fichero vacío que ya exista.</summary>
     private void Copy(string path)
     {
-        PrivateFiles.Create(path);
         using var connection = database.Open();
-        connection.Execute("VACUUM INTO $path", ("$path", path));
+        try
+        {
+            PrivateFiles.CopyDatabase(connection, path);
+        }
+        catch (SqliteException e) when (PrivateFiles.IsDiskFull(e))
+        {
+            throw new BackupException(NoRoom);
+        }
     }
 
     private static async Task Save(Stream upload, string path, CancellationToken cancel)
@@ -241,7 +253,7 @@ public sealed class BackupService(Database database, TimeProvider time)
             transaction.Commit();
             return summary;
         }
-        catch (SqliteException e)
+        catch (SqliteException e) when (!PrivateFiles.IsDiskFull(e))
         {
             throw new BackupException($"La copia no se puede importar: {e.Message}");
         }
@@ -257,12 +269,4 @@ public sealed class BackupService(Database database, TimeProvider time)
     }
 
     private string TemporaryPath(string kind) => Path.Combine(Folder, $"{kind}-{Guid.NewGuid():N}.tmp");
-
-    private static void Delete(string path)
-    {
-        foreach (var file in new[] { path, path + "-wal", path + "-shm", path + "-journal" })
-        {
-            File.Delete(file);
-        }
-    }
 }

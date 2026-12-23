@@ -14,12 +14,20 @@ internal static class BackupEndpoints
 {
     public static void MapBackupApi(RouteGroupBuilder api, RouteGroupBuilder control)
     {
-        api.MapGet("/backup", (BackupService backup, LogStore log, Database database, TimeProvider time) =>
+        api.MapGet("/backup", Results<FileStreamHttpResult, Conflict<ErrorResponse>> (
+            BackupService backup, LogStore log, Database database, TimeProvider time) =>
         {
-            var copy = backup.Export();
-            log.Audit(BackupService.Exported, new { });
-            return TypedResults.File(copy, "application/vnd.sqlite3",
-                database.Origin.FileName($"obd-carscan-copia-{time.GetLocalNow():yyyy-MM-dd}.sqlite"));
+            try
+            {
+                var copy = backup.Export();
+                log.Audit(BackupService.Exported, new { });
+                return TypedResults.File(copy, "application/vnd.sqlite3",
+                    database.Origin.FileName($"obd-carscan-copia-{time.GetLocalNow():yyyy-MM-dd}.sqlite"));
+            }
+            catch (BackupException e)
+            {
+                return TypedResults.Conflict(new ErrorResponse(e.Message));
+            }
         });
 
         api.MapGet("/backup/status", (BackupService backup) => TypedResults.Ok(backup.Status()));

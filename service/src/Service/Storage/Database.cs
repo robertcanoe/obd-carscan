@@ -113,8 +113,7 @@ public sealed class Database
         var folder = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!;
         var copy = System.IO.Path.Combine(folder,
             $"{BeforeUpgrade}{version}-{DateTime.Now:yyyyMMdd-HHmmss-fff}-{System.IO.Path.GetFileName(Path)}");
-        PrivateFiles.Create(copy);
-        connection.Execute("VACUUM INTO $path", ("$path", copy));
+        PrivateFiles.CopyDatabase(connection, copy);
     }
 
     /// <summary>

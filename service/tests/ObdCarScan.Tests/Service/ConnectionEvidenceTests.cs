@@ -152,6 +152,29 @@ public sealed class ConnectionEvidenceTests : IDisposable
     }
 
     [Fact]
+    public async Task Las_veces_que_dice_que_ha_preguntado_son_las_que_ha_recibido_el_cable()
+    {
+        await using var service = await RunningService.Start();
+        await using var window = await service.OpenWindow();
+        await service.Connect(window);
+        await service.Scan(window);
+        await service.Scan(window);
+
+        // De la DDE no se compara quién es ni sus valores: son las lecturas automáticas, y las que salen bien no se anotan.
+        var received = service.Cable.Requests
+            .Where(r => r.Data[0] is 0x17 or 0x18 or 0x22 || r.Target == 0xEF)
+            .GroupBy(r => (Convert.ToHexString(r.Data), r.Target == 0xEF))
+            .ToDictionary(g => g.Key, g => g.Count());
+        var told = service.Service<LogStore>().RequestCounts()
+            .Where(c => c.Request[..2] is "17" or "18" or "22" || c.Addressing == "functional")
+            .ToDictionary(c => (c.Request, c.Addressing == "functional"), c => c.Sent);
+
+        Assert.Equal(received, told);
+        Assert.Equal(2, told[("1A80", true)]);
+        Assert.Equal(32, service.Service<LogStore>().RequestCounts().Single(c => c.Addressing == "functional").Ok);
+    }
+
+    [Fact]
     public async Task Vacio_tambien_se_puede_sacar_y_el_del_simulador_lo_dice()
     {
         await using var service = await RunningService.Start(configure: o => o with { Simulate = true });

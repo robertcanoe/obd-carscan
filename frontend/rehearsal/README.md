@@ -5,8 +5,8 @@ sin tener el cable. QEMU emula el chip FTDI y detrás se pone el coche inventado
 el chip emulado es otra revisión (FT232B) y no tiene los defectos de una copia.
 
 Es una sesión entera, desde el navegador: actualizar desde la versión anterior, instalar, conectar con cada botón, comprobar el
-cable, escanear, desenchufar en mal momento, compartir el puerto con otro programa, restaurar una copia y desinstalar. Al final
-comprueba, en el registro del propio cable, que al coche solo le han llegado lecturas conocidas.
+cable, escanear, desenchufar en mal momento, compartir el puerto con otro programa, intentar escribir por la API, restaurar una
+copia y desinstalar. Al final comprueba, en el registro del propio cable, que al coche solo le han llegado lecturas conocidas.
 
 ## La máquina virtual
 

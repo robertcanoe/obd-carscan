@@ -168,7 +168,7 @@ public static class ConnectionReport
         page.Heading("Qué se ha enviado al coche");
         page.Paragraph("Las lecturas automáticas que salen bien (valores en vivo, tensión y velocidad) no se anotan: serían miles.", "muted");
         page.Table(
-            ["Petición", "A quién", "Enviadas", "Bien", "Rechazadas", "Sin respuesta", "Dañadas", "Fallo del cable", "Repetidas", "Media"],
+            ["Petición", "A quién", "Veces", "Bien", "Rechazadas", "Sin respuesta", "Dañadas", "Fallo del cable", "Repetidas", "Media"],
             requests.GroupBy(r => (Kind: Name(r), r.Addressing)).Select(group => (IReadOnlyList<string?>)
             [
                 group.Key.Kind, group.Key.Addressing == "functional" ? "a todas" : "a una",
@@ -177,7 +177,9 @@ public static class ConnectionReport
                 Milliseconds(group.Sum(r => r.AverageMs * r.Sent) / group.Sum(r => r.Sent)),
             ]));
         page.Paragraph(
-            "«Repetidas»: se perdió su eco, que lo devuelve el propio cable, y se enviaron otra vez. Con un cable bueno son cero.", "muted");
+            "A una pregunta a todas contestan varias centralitas: por eso puede haber más respuestas que veces. Una lectura que se queda " +
+            "sin respuesta, o a la que le llega dañada, se intenta una segunda vez y aquí cuenta como una. «Repetidas»: se perdió su eco, " +
+            "que lo devuelve el propio cable. Con un cable bueno son cero.", "muted");
     }
 
     private static void Failures(ReportPage page, IReadOnlyList<TelegramRecord> failures)

@@ -34,8 +34,8 @@ function Status() {
         {data.automatic.length > 0 && (
           <>
             <p className="mt-2 text-muted">
-              Copias que ha guardado la aplicación ahí mismo, antes de restaurar otra o de actualizar los datos. Llevan el bastidor;
-              puedes borrarlas cuando no te hagan falta.
+              Copias que ha guardado la aplicación ahí mismo, antes de restaurar otra o de actualizar los datos. Para volver a una,
+              cópiala a otra carpeta y restáurala. Llevan el bastidor; puedes borrarlas cuando no te hagan falta.
             </p>
             <ul className="mt-1">
               {data.automatic.map((copy) => (

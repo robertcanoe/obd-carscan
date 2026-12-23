@@ -82,6 +82,8 @@ test("actualizar desde la versión anterior conserva los datos y guarda una copi
   expect(install(PREVIOUS!)).toContain("Instalado.");
   await enter(await open());
   cable = await Cable.plug();
+  // La 2.0.0 solo mira los puertos al entrar en la página: hay que darle tiempo al sistema a ponerle los permisos.
+  await pause(8000);
   await go("Conexión");
   await page.getByRole("button", { name: "Usar este cable" }).click();
   await state(/Conectado · DDE|Conectado/);
@@ -244,6 +246,42 @@ test("tras cinco minutos sin respuesta deja de preguntar, y «Volver a buscar el
   await go("Conexión");
   await page.getByRole("button", { name: "Volver a buscar el coche" }).click();
   await state(/Conectado · DDE/);
+});
+
+test("con el control y sin pasar por la interfaz, todo intento de escribir se rechaza y queda anotado", async () => {
+  const answers = await page.evaluate(async () => {
+    const key = sessionStorage.getItem("obdcs.key")!;
+    const socket = new WebSocket(`ws://${location.host}/ws`, ["obdcs.v1", `obdcs.key.${key}`]);
+    let id = "";
+    await new Promise<void>((controls) => {
+      socket.onmessage = (event) => {
+        const message = JSON.parse(event.data as string) as { type: string; data: { clientId?: string; controller?: boolean } };
+        if (message.type === "ping") socket.send(JSON.stringify({ v: 1, type: "heartbeat" }));
+        if (message.type === "hello") {
+          id = message.data.clientId!;
+          socket.send(JSON.stringify({ v: 1, type: "control.take" }));
+        }
+        if (message.type === "control" && message.data.controller) controls();
+      };
+    });
+    const post = async (path: string, body: object) => (await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Session-Key": key, "X-Client-Id": id },
+      body: JSON.stringify(body),
+    })).status;
+    const statuses: number[] = [];
+    for (let address = 0; address < 256; address++) {
+      statuses.push(await post("/api/operations/prepare", { operation: "clear-faults", module: address.toString(16) }));
+    }
+    statuses.push(await post("/api/operations/execute", { key: "x", confirmations: [], typedName: "x" }));
+    socket.close();
+    return statuses;
+  });
+  expect(answers).toHaveLength(257);
+  expect(new Set(answers)).toEqual(new Set([403]));
+
+  await go("Actividad");
+  await expect(page.getByText(/escritura bloqueada: solo lectura/i).first()).toBeVisible();
 });
 
 test("el informe de conexión dice que solo se ha leído, y el registro del cable lo confirma", async () => {

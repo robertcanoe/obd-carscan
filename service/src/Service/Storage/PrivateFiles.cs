@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using ObdCarScan.Diagnostics;
 
 namespace ObdCarScan.Service.Storage;
@@ -54,4 +55,42 @@ internal static class PrivateFiles
             UnixCreateMode = FileMode,
         });
     }
+
+    /// <summary>
+    /// Una copia entera de la base de datos en un fichero nuevo. Si no se puede terminar no queda a medias: con su nombre, parecería
+    /// una copia de la que fiarse.
+    /// </summary>
+    public static void CopyDatabase(SqliteConnection connection, string path)
+    {
+        // SQLite respeta los permisos de un fichero vacío que ya exista.
+        Create(path);
+        try
+        {
+            connection.Execute("VACUUM INTO $path", ("$path", path));
+        }
+        catch (SqliteException)
+        {
+            DeleteDatabase(path);
+            throw;
+        }
+    }
+
+    /// <summary>Borra una base de datos y los ficheros que la acompañan.</summary>
+    public static void DeleteDatabase(string path)
+    {
+        foreach (var file in new[] { path, path + "-wal", path + "-shm", path + "-journal" })
+        {
+            File.Delete(file);
+        }
+    }
+
+    /// <summary>Si algo ha fallado porque no queda sitio en el disco.</summary>
+    public static bool IsDiskFull(Exception error) => error switch
+    {
+        // SQLITE_FULL.
+        SqliteException { SqliteErrorCode: 13 } => true,
+        // ENOSPC en Linux y ERROR_DISK_FULL en Windows.
+        IOException { HResult: 28 or unchecked((int)0x80070070) } => true,
+        _ => false,
+    };
 }

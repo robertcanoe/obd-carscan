@@ -168,6 +168,8 @@ En **Ajustes → Copia de seguridad**:
   coche y el cable elegido no se restauran, y el perfil del E90 se genera de nuevo en cada equipo.
 - **Al actualizar la aplicación**, si cambia la forma de guardar los datos, antes hace una copia de cómo estaban
   (`antes-de-actualizar-….sqlite`), en la misma carpeta.
+- **Para volver a una de esas dos**, cópiala a Descargas y restáurala como cualquier otra. La carpeta de datos está oculta:
+  en Archivos, Ctrl+H enseña las ocultas.
 - Una copia hecha con el simulador se llama `SIMULADO-…` y **solo se restaura en el simulador**, y al revés.
 
 ## Actividad y dónde están tus datos

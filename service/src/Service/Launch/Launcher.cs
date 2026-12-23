@@ -100,8 +100,8 @@ internal static class Launcher
         SqliteException { SqliteErrorCode: 11 or 26 } =>
             $"Los datos guardados en {options.Database} están dañados y no se pueden abrir. No se ha tocado nada. Aparta ese fichero " +
             "(y los que empiezan igual), abre la aplicación y restaura en Ajustes tu última copia de seguridad.",
-        // SQLITE_FULL.
-        SqliteException { SqliteErrorCode: 13 } => $"No queda sitio en el disco para los datos de {options.DataDirectory}.",
+        _ when PrivateFiles.IsDiskFull(error) =>
+            $"No queda sitio en el disco para los datos de {options.DataDirectory}. No se ha tocado nada: libera espacio y vuelve a abrirlo.",
         SqliteException or UnauthorizedAccessException =>
             $"No se puede escribir en {options.DataDirectory}: {error.Message}",
         IOException => $"No se puede usar la carpeta de datos {options.DataDirectory}: {error.Message}",

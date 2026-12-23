@@ -47,6 +47,8 @@ Con pruebas automáticas (`ReadOnlyTests` y las del navegador), no en un coche:
   azar, la mitad de ellas lecturas con un solo bit cambiado. Al cable solo llegan lecturas.
 - Se prueba con datos guardados por una versión que sí ofrecía borrar, con variables de entorno y con opciones de arranque
   inventadas.
+- Con el programa **instalado** en Ubuntu 24.04 y un cable emulado, se repite el intento en las 256 direcciones y se mira el
+  registro del propio cable: solo le han llegado lecturas (`frontend/rehearsal`).
 
 Después de una sesión puedes comprobarlo tú: en **Actividad → «Exportar registro y telegramas»** consta cada petición. Las
 lecturas automáticas que salen bien no se anotan, porque serían miles.

@@ -57,6 +57,51 @@ public sealed class DatabaseTests
         Directory.Delete(directory, recursive: true);
     }
 
+    /// <summary>Con el nombre de una copia y a medias, parecería una de la que fiarse. Aquí falla porque los datos están dañados.</summary>
+    [Fact]
+    public void Si_la_copia_de_antes_no_se_puede_terminar_no_queda_a_medias_y_no_se_actualiza()
+    {
+        var directory = Directory.CreateTempSubdirectory("obd-carscan-db-").FullName;
+        var path = Path.Combine(directory, "v1.sqlite");
+        using (var connection = new SqliteConnection($"Data Source={path};Pooling=False"))
+        {
+            connection.Open();
+            connection.Execute("""
+                CREATE TABLE audit(id INTEGER PRIMARY KEY, at TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT NOT NULL);
+                INSERT INTO audit VALUES (1, '2026-12-01T09:00:00+00:00', 'servicio iniciado', '{"simulador":false}');
+                WITH RECURSIVE n(i) AS (SELECT 2 UNION ALL SELECT i + 1 FROM n WHERE i < 4000)
+                    INSERT INTO audit SELECT i, '2026-12-01T09:00:00+00:00', 'relleno', '{"texto":"' || hex(randomblob(40)) || '"}' FROM n;
+                PRAGMA user_version=1;
+                """);
+        }
+
+        var damaged = File.ReadAllBytes(path);
+        new Random(1).NextBytes(damaged.AsSpan(4096 * 60, 4096 * 4));
+        File.WriteAllBytes(path, damaged);
+
+        var error = Assert.Throws<SqliteException>(() => new Database(path, DataOrigin.Real, pooled: false).Initialize());
+
+        Assert.Equal(11, error.SqliteErrorCode);
+        Assert.Empty(Directory.GetFiles(directory, "antes-de-*"));
+        using (var after = new SqliteConnection($"Data Source={path};Mode=ReadOnly;Pooling=False"))
+        {
+            after.Open();
+            Assert.Equal(1, after.Query("PRAGMA user_version", r => r.GetInt32(0)).Single());
+        }
+
+        Directory.Delete(directory, recursive: true);
+    }
+
+    [Fact]
+    public void Se_reconoce_que_no_queda_sitio_en_el_disco()
+    {
+        Assert.True(PrivateFiles.IsDiskFull(new SqliteException("database or disk is full", 13)));
+        Assert.True(PrivateFiles.IsDiskFull(new IOException("No space left on device", 28)));
+        Assert.True(PrivateFiles.IsDiskFull(new IOException("Espacio en disco insuficiente", unchecked((int)0x80070070))));
+        Assert.False(PrivateFiles.IsDiskFull(new SqliteException("malformed", 11)));
+        Assert.False(PrivateFiles.IsDiskFull(new IOException("Input/output error", 5)));
+    }
+
     [Fact]
     public void Una_base_nueva_no_deja_copias()
     {

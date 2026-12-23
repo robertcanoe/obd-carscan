@@ -57,7 +57,8 @@ public sealed class SessionTests
         await window.WaitFor("telemetry", _ => true, TimeSpan.FromSeconds(10));
 
         await window.DisposeAsync();
-        await Task.Delay(1000);
+        // Más que el margen para recargar la página.
+        await Task.Delay(4000);
         service.Cable.ClearRequests();
         // Más que el intervalo del sondeo en reposo: sin ventanas no se pregunta nada.
         await Task.Delay(3000);

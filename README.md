@@ -86,7 +86,7 @@ de terceros, entre ellos [EdiabasLib](https://github.com/uholeschak/ediabaslib).
 dotnet test service/ObdCarScan.slnx             # motor, decodificador, política y API, con simulador
 cd frontend && pnpm lint && pnpm test           # interfaz: los cinco estados y los flujos principales
 pnpm build && dotnet build ../service/src/Service -c Release \
-  && dotnet build ../service/tools/DemoData -c Release && pnpm e2e   # en un navegador, con un perfil inventado
+  && dotnet build ../service/tools/DemoData -c Release && pnpm e2e   # en Chromium, con un perfil inventado (e2e:firefox, en Firefox)
 python3 ../scripts/check_repo.py                # impide subir ficheros de BMW, bastidores o bases de datos
 pnpm rehearsal                                  # el paquete instalado, con un cable emulado (frontend/rehearsal/README.md)
 ```
