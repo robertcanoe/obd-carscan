@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Cable y centralitas simulados. Todos los datos son inventados. -->
+  <PropertyGroup>
+    <AssemblyName>ObdCarScan.CableSimulator</AssemblyName>
+    <RootNamespace>ObdCarScan.CableSimulator</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Diagnostics/ObdCarScan.Diagnostics.csproj" />
+    <ProjectReference Include="../../src/Engine/ObdCarScan.Engine.csproj" />
+  </ItemGroup>
+</Project>

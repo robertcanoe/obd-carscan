@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pone el coche inventado del simulador detrás de un chip FTDI emulado por QEMU, para ensayar la aplicación instalada con el
+       controlador real de Linux y sin cable. No forma parte de la aplicación. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>obd-carscan-cable-bridge</AssemblyName>
+    <RootNamespace>ObdCarScan.CableBridge</RootNamespace>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../CableSimulator/ObdCarScan.CableSimulator.csproj" />
+    <ProjectReference Include="../DemoData/ObdCarScan.DemoData.csproj" />
+  </ItemGroup>
+</Project>

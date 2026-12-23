@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Servicio local: un solo proceso que sirve la interfaz, la API y habla con el coche. -->
+  <PropertyGroup>
+    <AssemblyName>obd-carscan</AssemblyName>
+    <RootNamespace>ObdCarScan.Service</RootNamespace>
+    <!-- Los tipos del frontend se generan desde este documento (T-106). -->
+    <OpenApiDocumentsDirectory>$(MSBuildThisFileDirectory)../../../frontend/src/api</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name openapi</OpenApiGenerateDocumentsOptions>
+    <!-- Un programa de escritorio para una sola persona: no hace falta el recolector de servidor. -->
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <!-- La compresión se hace al servir: las copias .br/.gz de la publicación no se usarían. -->
+    <CompressionEnabled>false</CompressionEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Diagnostics/ObdCarScan.Diagnostics.csproj" />
+    <ProjectReference Include="../Engine/ObdCarScan.Engine.csproj" />
+    <ProjectReference Include="../../tools/CableSimulator/ObdCarScan.CableSimulator.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- La interfaz compilada viaja junto al programa: se sirve desde su carpeta. -->
+    <Content Update="wwwroot/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ObdCarScan.Tests" />
+  </ItemGroup>
+</Project>

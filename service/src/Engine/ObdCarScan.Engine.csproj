@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Transporte de telegramas con EdiabasLib: cable K+DCAN real o un puerto virtual. -->
+  <PropertyGroup>
+    <AssemblyName>ObdCarScan.Engine</AssemblyName>
+    <RootNamespace>ObdCarScan.Engine</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Diagnostics/ObdCarScan.Diagnostics.csproj" />
+    <ProjectReference Include="../../vendor/ediabaslib/EdiabasLib.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ObdCarScan.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,15 @@
+OBD CarScan para Windows (x64)
+==============================
+
+No hace falta instalar .NET ni Node. Descomprime la carpeta y ejecuta app\obd-carscan.exe: se abre el
+navegador.
+
+Antes de usar el cable K+DCAN (FTDI): Administrador de dispositivos, Puertos, «USB Serial Port»,
+Propiedades, Configuración de puerto, Opciones avanzadas: temporizador de latencia en 1 ms.
+
+Conocerlo sin cable:  app\obd-carscan.exe --simulate
+Para cerrarlo, cierra su ventana o pulsa Ctrl+C.
+
+El destino principal es Linux. En Windows se comprueba que arranca; con un cable real no se ha probado.
+
+Manual de uso: MANUAL.md. Por qué no escribe nada en el coche: SOLO_LECTURA.md.

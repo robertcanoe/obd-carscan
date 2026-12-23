@@ -1,1 +1,195 @@
 @import "tailwindcss";
+
+/* Antracita y ámbar, como la iluminación del cuadro del E90. Contraste AA en los dos temas. */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-high: var(--high);
+  --color-medium: var(--medium);
+  --color-low: var(--low);
+  --color-ok: var(--ok);
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #121416;
+  --surface: #1a1d21;
+  --raised: #23272c;
+  --line: #3a4047;
+  --ink: #e9e6e0;
+  --muted: #a6adb5;
+  --accent: #ffa033;
+  --on-accent: #161616;
+  --high: #ff7a70;
+  --medium: #ffc857;
+  --low: #84bcff;
+  --ok: #62d69c;
+  /* Series de las gráficas (paleta validada para daltonismo sobre --surface). */
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f1ec;
+  --surface: #ffffff;
+  --raised: #ebe8e1;
+  --line: #c9c4ba;
+  --ink: #1b1d20;
+  --muted: #50575f;
+  --accent: #8f4a00;
+  --on-accent: #ffffff;
+  --high: #a8221b;
+  --medium: #7a4e00;
+  --low: #1a539f;
+  --ok: #17603d;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+}
+
+html {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Ubuntu", "Cantarell", sans-serif;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+
+.uplot {
+  font-family: inherit;
+}
+
+.uplot .u-legend {
+  color: var(--ink);
+  font-size: 0.8125rem;
+  text-align: left;
+}
+
+.uplot .u-select {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.uplot .u-cursor-x,
+.uplot .u-cursor-y {
+  border-color: var(--muted);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-line bg-surface p-4;
+  }
+
+  .label {
+    @apply text-xs font-semibold uppercase tracking-wider text-muted;
+  }
+
+  .button {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-raised px-3 py-2 text-sm font-medium text-ink hover:border-accent disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-line;
+  }
+
+  .button-primary {
+    @apply border-accent bg-accent text-on-accent hover:brightness-110;
+  }
+
+  .field {
+    @apply rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink;
+  }
+}
+
+/* Los documentos de la Ayuda llegan en HTML: sus elementos no llevan clases. */
+.document {
+  line-height: 1.6;
+
+  > * + * {
+    margin-top: 0.75rem;
+  }
+
+  h3,
+  h4,
+  h5 {
+    font-weight: 700;
+    scroll-margin-top: 1rem;
+  }
+
+  h3 {
+    margin-top: 1.75rem;
+    font-size: 1.125rem;
+  }
+
+  h4 {
+    margin-top: 1.25rem;
+  }
+
+  a {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  ul,
+  ol {
+    padding-left: 1.5rem;
+  }
+
+  ul {
+    list-style: disc;
+  }
+
+  ol {
+    list-style: decimal;
+  }
+
+  li + li,
+  li > * + * {
+    margin-top: 0.35rem;
+  }
+
+  code {
+    border-radius: 0.25rem;
+    background: var(--raised);
+    padding: 0.1rem 0.3rem;
+    font-size: 0.875em;
+    overflow-wrap: anywhere;
+  }
+
+  blockquote {
+    border-left: 3px solid var(--accent);
+    padding-left: 0.75rem;
+  }
+
+  table {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+
+  th,
+  td {
+    border: 1px solid var(--line);
+    padding: 0.35rem 0.6rem;
+    text-align: left;
+    vertical-align: top;
+  }
+}

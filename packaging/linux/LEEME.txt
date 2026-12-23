@@ -1,0 +1,24 @@
+OBD CarScan para Linux (x86-64)
+================================
+
+No hace falta instalar .NET ni Node.
+
+Instalar (desde la carpeta descomprimida):
+
+    ./instalar.sh
+
+Copia el programa a ~/.local/lib/obd-carscan, crea el acceso «OBD CarScan», pone la latencia del cable a
+1 ms y te añade al grupo dialout. Si te añade, lo dice: reinicia el ordenador antes de usar el cable. Las
+siguientes veces no hace falta reiniciar.
+
+Actualizar: cierra el programa y ejecuta el ./instalar.sh del paquete nuevo. Tus datos se conservan.
+Desinstalar: ./instalar.sh --quitar
+
+Probarlo sin instalar:     ./app/obd-carscan
+Conocerlo sin cable:       ./app/obd-carscan --simulate
+
+Al abrirlo se abre el navegador. En «Conexión», sigue los pasos en orden. La primera vez con el coche, lee antes
+PRIMERA_CONEXION.md. Para cerrarlo: Ajustes, «Cerrar OBD CarScan», o cierra su terminal.
+
+Los documentos están también dentro de la aplicación, en «Ayuda»: manual (MANUAL.md), por qué no escribe nada en
+el coche (SOLO_LECTURA.md) y qué se ha verificado y cómo (VERIFICACION.md).

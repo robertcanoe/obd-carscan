@@ -1,0 +1,2 @@
+# Latencia del chip FTDI del cable K+DCAN a 1 ms (trae 16 ms). Pendiente de probar con el cable real.
+ACTION=="add", SUBSYSTEM=="usb-serial", DRIVER=="ftdi_sio", ATTR{latency_timer}="1"

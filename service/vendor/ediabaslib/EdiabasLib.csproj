@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Proyecto propio que compila la copia fijada de EdiabasLib (ver UPSTREAM.md). -->
+  <PropertyGroup>
+    <AssemblyName>EdiabasLib</AssemblyName>
+    <RootNamespace>EdiabasLib</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- Código de terceros sin modificar: sus avisos no detienen la compilación. -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);CA1416;SYSLIB0001;SYSLIB0014;CS0162;CS0168;CS0414;CS0649</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" />
+    <PackageReference Include="Newtonsoft.Json" />
+    <PackageReference Include="System.IO.Ports" />
+  </ItemGroup>
+</Project>
