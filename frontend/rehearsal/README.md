@@ -20,7 +20,7 @@ qemu-system-x86_64 -enable-kvm -m 3072 -smp 2 -drive file=ubuntu-24.04.qcow2,if=
   -chardev socket,id=cable,path=/tmp/cable.sock,server=on,wait=off -device usb-serial,chardev=cable,bus=usb.0
 ```
 
-**Bórrale lo que quieras conservar antes: el ensayo instala, desinstala y borra los datos de la aplicación en esa máquina.**
+**Usa una máquina que no te importe:** el ensayo instala y desinstala la aplicación en ella, y borra los datos que tuviera.
 
 ## Lanzarlo
 
