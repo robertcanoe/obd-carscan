@@ -58,7 +58,8 @@ cuándo parar. Este es el resumen. En **Conexión**, seis pasos:
 6. **Lo que lees, contrastado** con el cuadro y un polímetro.
 
 «**Descargar el informe de conexión**» reúne qué cable es, qué ha contestado, qué ha fallado y qué se ha enviado. No lleva
-el bastidor: es lo que hay que enviar para pedir ayuda.
+el bastidor: es lo que hay que enviar para pedir ayuda. Si un telegrama se pierde por el camino, la aplicación lo repite una vez
+y sigue; el informe los cuenta en «Repetidas». Con un cable bueno son cero.
 
 ### Qué le pregunta al coche, y cuándo
 
@@ -176,6 +177,9 @@ ocultos; revísalo antes de compartirlo).
 
 Todo se guarda en `~/.local/share/obd-carscan` (Windows: `%LOCALAPPDATA%\obd-carscan`), en una carpeta que en Linux
 solo puede leer tu usuario. El simulador usa su propia base de datos, `simulador.sqlite`.
+
+**Para empezar de cero**, cierra el programa y cámbiale el nombre a esa carpeta: al abrirlo se crea otra vacía. Tendrás que
+generar el perfil otra vez.
 
 ## Si algo falla
 

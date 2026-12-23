@@ -69,7 +69,16 @@ jobs:
       - run: pnpm build
 
   e2e:
-    name: Main flows in a browser
+    name: Main flows in a browser (${{ matrix.browser }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            script: e2e
+          # The one that comes with Ubuntu.
+          - browser: firefox
+            script: e2e:firefox
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -86,9 +95,9 @@ jobs:
         working-directory: frontend
       - run: dotnet build service/src/Service -c Release
       - run: dotnet build service/tools/DemoData -c Release
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
         working-directory: frontend
-      - run: pnpm e2e --trace off
+      - run: pnpm ${{ matrix.script }} --trace off
         working-directory: frontend
 
   package:

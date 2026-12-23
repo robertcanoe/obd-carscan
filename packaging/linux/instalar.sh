@@ -33,7 +33,7 @@ en_marcha() {
 }
 
 if en_marcha; then
-    echo "OBD CarScan está abierto. Ciérralo (Ctrl+C en su terminal) y vuelve a ejecutar esto." >&2
+    echo "OBD CarScan está abierto. Ciérralo (en Ajustes, o cerrando su terminal) y vuelve a ejecutar esto." >&2
     exit 1
 fi
 

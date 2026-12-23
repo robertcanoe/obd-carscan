@@ -12,6 +12,7 @@ using ObdCarScan.DemoData;
 //   motor        además, con el motor en marcha
 //   callado      contacto quitado: hay eco, pero no contesta nadie
 //   suelto       el cable no está en la toma del coche: no tiene corriente y no devuelve ni el eco
+//   perder       el próximo telegrama se pierde: ni llega al coche ni vuelve su eco
 //   desenchufar  fin
 // En el registro queda cada telegrama que ha salido del ordenador, para comprobar que solo son lecturas.
 if (args.Length < 2)
@@ -53,9 +54,17 @@ void ReadOrders()
 {
     while (Console.ReadLine() is { } order && order != "desenchufar")
     {
-        cable.NoVehicleSupply = order == "suelto";
-        cable.IgnitionOn = order is "contacto" or "motor";
-        cable.Car.EngineRunning = order == "motor";
+        if (order == "perder")
+        {
+            cable.Losing = 1;
+        }
+        else
+        {
+            cable.NoVehicleSupply = order == "suelto";
+            cable.IgnitionOn = order is "contacto" or "motor";
+            cable.Car.EngineRunning = order == "motor";
+        }
+
         Note("ORDEN " + order);
         Console.WriteLine(order);
     }

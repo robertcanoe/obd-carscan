@@ -18,8 +18,14 @@ public sealed class ThresholdStore(Database database)
         r => new Threshold(r.GetString(0), r.IsDBNull(1) ? null : r.GetDouble(1), r.IsDBNull(2) ? null : r.GetDouble(2))));
 
     /// <returns>Null, o por qué no se puede guardar.</returns>
-    public string? Replace(IReadOnlyList<Threshold> thresholds)
+    public string? Replace(IReadOnlyList<Threshold>? thresholds)
     {
+        // Viene de un JSON: puede faltar cualquier cosa.
+        if (thresholds is null || thresholds.Any(t => t is null))
+        {
+            return "Faltan los datos de algún límite.";
+        }
+
         if (thresholds.Count > Maximum)
         {
             return $"Como máximo {Maximum} límites.";

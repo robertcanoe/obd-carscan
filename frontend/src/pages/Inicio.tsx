@@ -5,7 +5,7 @@ import { VehicleSummary } from "../components/home/VehicleSummary";
 import { ModuleTile } from "../components/ModuleTile";
 import { ScanControls } from "../components/ScanControls";
 import { Notice } from "../components/Badges";
-import { km, plural, when } from "../lib/format";
+import { km, number, plural, when } from "../lib/format";
 import { href } from "../lib/router";
 import { useStore } from "../state/store";
 import { useResource } from "../state/useResource";
@@ -43,7 +43,8 @@ function GettingStarted() {
 
 function Totals({ modules }: { modules: ModuleSummary[] }) {
   const present = modules.reduce((sum, m) => sum + m.presentCount, 0);
-  const stored = modules.reduce((sum, m) => sum + m.faultCount, 0);
+  // En la lista, «guardada» es la que ahora no está: el total no se puede llamar igual.
+  const total = modules.reduce((sum, m) => sum + m.faultCount, 0);
   const unread = modules.filter((m) => m.state === "no_response" || m.state === "unreadable" || m.state === "not_scanned");
   if (modules.every((m) => m.state === "not_scanned")) {
     return <p className="text-2xl font-semibold">Aún no escaneado</p>;
@@ -52,7 +53,9 @@ function Totals({ modules }: { modules: ModuleSummary[] }) {
   return (
     <>
       <p className="text-3xl font-bold">{plural(present, "avería presente", "averías presentes")}</p>
-      <p className="text-lg text-muted">{plural(stored, "guardada", "guardadas")}</p>
+      <p className="text-lg text-muted">
+        {total === 0 ? "Ninguna en la memoria" : `${number(total)} en total, contando las guardadas`}
+      </p>
       {unread.length > 0 && (
         <Notice>
           {plural(unread.length, "centralita sin leer", "centralitas sin leer")}: el recuento puede estar incompleto.

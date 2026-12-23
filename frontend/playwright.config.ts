@@ -6,5 +6,9 @@ export default defineConfig({
   globalSetup: "./e2e/service.ts",
   workers: 1,
   timeout: 90_000,
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    // El navegador que trae Ubuntu.
+    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+  ],
 });

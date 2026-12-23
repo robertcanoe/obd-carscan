@@ -8,7 +8,7 @@ cuánto te puedes fiar de ella.
 | **Código** | Pruebas automáticas de esa pieza, con datos preparados |
 | **Simulador** | El programa entero contra un coche inventado, también con fallos provocados |
 | **Grabación** | Telegramas reales de otro E90 con motor N47, que publica el proyecto EdiabasLib |
-| **Cable emulado** | El programa instalado en Ubuntu 24.04, con el controlador real de Linux y un chip FTDI emulado por software |
+| **Cable emulado** | El programa instalado en Ubuntu 24.04 (núcleos 6.8 y 7.0), con el controlador real de Linux, un chip FTDI emulado por software y el coche inventado detrás. Es un ensayo que se puede repetir: está en `frontend/rehearsal`, en el repositorio |
 | **Coche** | En tu BMW, con tu cable |
 
 ## Comunicación
@@ -18,14 +18,18 @@ cuánto te puedes fiar de ella.
 | Abrir el puerto y configurarlo (115200 baudios, latencia, permisos) | sí | — | — | sí | **no** |
 | Reconocer el cable, y avisos sobre su chip | sí | — | — | en parte | **no** |
 | Conectar, reintentar y volver a buscar | sí | sí | — | sí | **no** |
-| Desenchufarlo en cualquier momento, también a mitad de un escaneo | sí | sí | — | sí | **no** |
+| Desenchufarlo en cualquier momento: escaneando, comprobando el cable o en vivo | sí | sí | — | sí | **no** |
 | Puerto ocupado por otro programa | sí | — | — | sí | **no** |
-| Respuestas dañadas, tardías, repetidas o ajenas | sí | sí | — | en parte | **no** |
+| Respuestas dañadas, tardías, repetidas o ajenas | sí | sí | — | — | **no** |
+| Un telegrama que se pierde por el camino: se repite una vez y se anota | sí | sí | — | sí | **no** |
+| Con el ordenador ocupado, no dar por perdido lo que llegó bien | sí | — | — | sí | **no** |
 | Comprobación del cable | sí | sí | — | sí | **no** |
 | Dejar de preguntar con el contacto quitado | sí | sí | — | sí | **no** |
 
-El chip emulado se identifica con otra revisión (4.00, no 6.00) y no tiene los defectos de una copia. Los que se han probado son
-los que se han provocado a propósito.
+El chip emulado se identifica con otra revisión (4.00, no 6.00) y no tiene los defectos de una copia: los que se han probado son
+los que se han provocado a propósito. Aun así, ese ensayo encontró dos fallos que el simulador no podía enseñar, porque no usa un
+puerto de verdad: al desenchufar el cable en mal momento el programa se quedaba esperando para siempre, y con el ordenador ocupado
+se perdía alguna respuesta. Los dos están corregidos.
 
 ## Diagnosis
 
@@ -45,14 +49,17 @@ electrónica del motor es una versión anterior, con tablas provisionales, así 
 
 ## Datos, informes y programa
 
-| Función | Código | Simulador | Ubuntu 24.04 real |
+| Función | Código | Simulador | Ubuntu 24.04, instalado |
 |---|:-:|:-:|:-:|
 | Solo lectura: nada que no sea una lectura conocida llega al cable | sí | sí | sí |
 | Historial, comparación de escaneos y notas | sí | sí | — |
 | Informes, CSV y registro sin el bastidor | sí | sí | — |
 | Copia de seguridad y restauración | sí | sí | sí |
 | Instalar, actualizar desde la 2.0.0 y desinstalar | sí | — | sí |
-| Windows | arranca | — | — |
+| Descargar los datos del E90 y generar el perfil | sí | — | sí, con el paquete sin instalar |
+| La interfaz en Chromium | sí | sí | sí |
+| La interfaz en Firefox, el navegador de Ubuntu | — | sí, un recorrido completo por todas las páginas | — |
+| Windows | pasan las pruebas automáticas y el programa arranca | — | — |
 
 ## Lo que solo se puede comprobar en el coche
 

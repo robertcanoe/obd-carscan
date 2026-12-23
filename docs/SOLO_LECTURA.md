@@ -20,7 +20,7 @@ Estas son todas las peticiones que pueden salir por el cable, con su forma exact
 | `2C 10 …` | Valores en vivo | DDE |
 
 `2C 10` le da a la DDE una **lista temporal** con los valores que se quieren leer. Es la forma en que esa centralita los
-entrega: la lista se pierde al quitar el contacto y no cambia nada de lo que tiene guardado.
+entrega, y la que describen sus tablas para leerlos: no cambia nada de lo que tiene guardado.
 
 ## Cuatro cierres, uno detrás de otro
 

@@ -110,7 +110,7 @@ describe("flujos principales", () => {
     hello();
 
     expect(await screen.findByText("1 avería presente")).toBeInTheDocument();
-    expect(screen.getByText("3 guardadas")).toBeInTheDocument();
+    expect(screen.getByText("3 en total, contando las guardadas")).toBeInTheDocument();
     expect(screen.getByText(/el recuento puede estar incompleto/)).toBeInTheDocument();
   });
 

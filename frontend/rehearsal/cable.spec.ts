@@ -151,8 +151,11 @@ test("con el contacto puesto, «Reintentar ahora» conecta y el cable pasa la co
   await expect(step(4)).toContainText(/^Hecho/);
 });
 
-test("tres escaneos leen lo mismo y los valores en vivo se renuevan", async () => {
-  for (let i = 0; i < 3; i++) await scan(step(5).getByRole("button", { name: "Escanear" }));
+test("tres escaneos leen lo mismo aunque se pierda algún telegrama, y los valores en vivo se renuevan", async () => {
+  for (let i = 0; i < 3; i++) {
+    await cable!.order("perder");
+    await scan(step(5).getByRole("button", { name: "Escanear" }));
+  }
   await expect(step(5)).toContainText("Los últimos 3 escaneos han leído lo mismo.");
 
   await go("En vivo");
@@ -250,6 +253,10 @@ test("el informe de conexión dice que solo se ha leído, y el registro del cabl
   const html = readFileSync(await report.path(), "utf8");
   expect(html).toContain("y todas son lecturas conocidas.");
   expect(html).toContain("Ubuntu 24.04");
+  // Los tres telegramas perdidos se repitieron, y no se ha escondido.
+  const repeated = [...html.matchAll(/<td>(\d+)<\/td><td>[^<]*<\/td><\/tr>/g)];
+  expect(html).toContain("<th>Repetidas</th>");
+  expect(repeated.reduce((sum, [, count]) => sum + Number(count), 0)).toBeGreaterThanOrEqual(3);
 
   const sent = [...everything, ...cable!.requests()];
   // Solo la comprobación del cable son 600: con menos, este registro no demostraría nada.

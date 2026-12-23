@@ -92,7 +92,7 @@ export class Cable {
     throw new Error(`El cable no ha contestado «${answer}».`);
   }
 
-  async order(order: "contacto" | "motor" | "callado" | "suelto"): Promise<void> {
+  async order(order: "contacto" | "motor" | "callado" | "suelto" | "perder"): Promise<void> {
     this.answers.length = 0;
     this.process.stdin!.write(`${order}\n`);
     await this.heard(order);

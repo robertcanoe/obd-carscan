@@ -102,8 +102,13 @@ public sealed class TelemetryService(
 
     /// <summary>Elige lo que se lee.</summary>
     /// <returns>Null, o por qué no se puede.</returns>
-    public string? Subscribe(IReadOnlyList<string> names)
+    public string? Subscribe(IReadOnlyList<string>? names)
     {
+        if (names is null || names.Any(n => n is null))
+        {
+            return "Falta decir qué valores se quieren leer.";
+        }
+
         var wanted = names.Distinct(StringComparer.Ordinal).ToList();
         var engine = session.VariantAt(KwpRequests.EngineAddress);
         if (engine is null || engine.IsImmature)

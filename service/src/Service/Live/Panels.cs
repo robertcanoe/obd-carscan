@@ -46,8 +46,14 @@ public sealed partial class PanelStore(Database database)
     }
 
     /// <returns>Null, o por qué no se puede guardar.</returns>
-    public string? Save(IReadOnlyList<Panel> panels)
+    public string? Save(IReadOnlyList<Panel>? panels)
     {
+        // Viene de un JSON: puede faltar cualquier cosa.
+        if (panels is null || panels.Any(p => p?.Parameters is null || p.Parameters.Any(n => n is null)))
+        {
+            return "Faltan datos de algún panel.";
+        }
+
         if (panels.Count is 0 or > MaximumPanels)
         {
             return $"Debe haber entre 1 y {MaximumPanels} paneles.";
