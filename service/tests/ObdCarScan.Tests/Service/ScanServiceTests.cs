@@ -84,7 +84,7 @@ public sealed class ScanServiceTests(ITestOutputHelper output)
         await window.WaitFor("scan.progress", _ => true, TimeSpan.FromSeconds(10));
 
         await window.DisposeAsync();
-        await Task.Delay(1000);
+        await Task.Delay(4000);
         service.Cable.ClearRequests();
         await Task.Delay(1500);
 
@@ -92,6 +92,24 @@ public sealed class ScanServiceTests(ITestOutputHelper output)
         var scans = await service.Get("/api/scans");
         Assert.False(scans[0].GetProperty("complete").GetBoolean());
         Assert.Equal("Escaneo cancelado.", scans[0].GetProperty("problem").GetString());
+    }
+
+    [Fact]
+    public async Task Recargar_la_pagina_no_corta_el_escaneo()
+    {
+        await using var service = await RunningService.Start();
+        var before = await service.OpenWindow();
+        await service.Connect(before);
+        service.Cable.ResponseDelay = TimeSpan.FromMilliseconds(60);
+        (await service.Send(HttpMethod.Post, "/api/scans", before)).EnsureSuccessStatusCode();
+        await before.WaitFor("scan.progress", _ => true, TimeSpan.FromSeconds(10));
+
+        await before.DisposeAsync();
+        await Task.Delay(1500);
+        await using var after = await service.OpenWindow();
+
+        var done = await after.WaitFor("scan.done", _ => true, TimeSpan.FromSeconds(60));
+        Assert.True(done.GetProperty("complete").GetBoolean(), $"{done}");
     }
 
     [Fact]
@@ -105,7 +123,7 @@ public sealed class ScanServiceTests(ITestOutputHelper output)
         await window.WaitFor("telemetry", _ => true, TimeSpan.FromSeconds(10));
 
         window.Mute = true;
-        await Task.Delay(5500);
+        await Task.Delay(14_500);
         service.Cable.ClearRequests();
         await Task.Delay(1000);
         Assert.Empty(service.Cable.Requests);

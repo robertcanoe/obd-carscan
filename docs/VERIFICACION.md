@@ -58,7 +58,7 @@ electrónica del motor es una versión anterior, con tablas provisionales, así 
 | Instalar, actualizar desde la 2.0.0 y desinstalar | sí | — | sí |
 | Descargar los datos del E90 y generar el perfil | sí | — | sí, con el paquete sin instalar |
 | La interfaz en Chromium | sí | sí | sí |
-| La interfaz en Firefox, el navegador de Ubuntu | — | sí, un recorrido completo por todas las páginas | — |
+| La interfaz en Firefox, el navegador de Ubuntu | — | sí | — |
 | Windows | pasan las pruebas automáticas y el programa arranca | — | — |
 
 ## Lo que solo se puede comprobar en el coche

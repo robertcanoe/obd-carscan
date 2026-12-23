@@ -15,9 +15,18 @@ public sealed class ClientHub : IDisposable
 {
     public const int ProtocolVersion = 1;
 
-    private static readonly TimeSpan HeartbeatTimeout = TimeSpan.FromSeconds(3.5);
-    /// <summary>Margen para que recargar la página no cuente como que se ha ido todo el mundo.</summary>
-    private static readonly TimeSpan LeaveGrace = TimeSpan.FromMilliseconds(500);
+    /// <summary>
+    /// Una ventana que no contesta en este tiempo se da por ida. Es amplio porque la aplicación solo lee: un navegador atascado unos
+    /// segundos no hace daño, y cortar por eso un escaneo sí molesta. Mover un componente pediría un latido mucho más estricto.
+    /// </summary>
+    private static readonly TimeSpan HeartbeatTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Margen para que recargar la página, o un corte del que la interfaz se recupera al cabo de un segundo, no cuente como que se ha
+    /// ido todo el mundo.
+    /// </summary>
+    private static readonly TimeSpan LeaveGrace = TimeSpan.FromSeconds(3);
+
     private static readonly TimeSpan TickPeriod = TimeSpan.FromMilliseconds(250);
 
     private sealed class Client(string id, WebSocket socket, long order)

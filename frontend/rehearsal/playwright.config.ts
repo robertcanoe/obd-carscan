@@ -6,6 +6,8 @@ export default defineConfig({
   testMatch: "*.spec.ts",
   workers: 1,
   timeout: 300_000,
+  // Una máquina virtual puede ir muy despacio, sobre todo sin aceleración.
+  expect: { timeout: 20_000 },
   reporter: "list",
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 1000 } } }],
 });

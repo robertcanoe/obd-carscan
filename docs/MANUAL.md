@@ -29,10 +29,11 @@ Necesitas un cable **K+DCAN con chip FTDI** (USB `0403:6001`). Los adaptadores E
 - **Sin cable:** arranca con `--simulate` para conocer la aplicación con un coche inventado. Lo verás escrito en
   todas las pantallas y en todo lo que descargues.
 
-Al arrancar se abre el navegador con una dirección que lleva una clave; también aparece en la terminal. Solo
-funciona en este ordenador. Si hay varias pestañas, solo una tiene el control: en las demás, «Tomar el control».
+Al arrancar se abre el navegador (vale Firefox, el de Ubuntu, o Chrome) con una dirección que lleva una clave; también
+aparece en la terminal. Solo funciona en este ordenador. Si hay varias pestañas, solo una tiene el control: en las demás, «Tomar el control».
 
-- **Has cerrado la pestaña:** ábrelo otra vez desde el menú y vuelve a la misma sesión, sin interrumpir nada.
+- **Has cerrado la pestaña:** ábrelo otra vez desde el menú y vuelves a donde estabas. Recargarla no corta nada. Si no vuelves
+  en unos segundos, se paran el escaneo o la comprobación que hubiera en marcha, y lo leído se guarda; una grabación sigue.
 - **Para cerrarlo del todo:** Ajustes → «Cerrar OBD CarScan», o cierra su terminal. Lo que hubiera en marcha se guarda.
 
 Este manual y los demás documentos están también dentro de la aplicación, en **Ayuda**.

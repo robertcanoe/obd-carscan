@@ -39,13 +39,15 @@ let tunnel: ChildProcess | null = null;
 
 /** Abre el programa instalado y devuelve su dirección, a la que se llega por un túnel. */
 export async function open(...options: string[]): Promise<string> {
-  vm(`mkdir -p ~/ensayo && setsid -f sh -c '~/.local/bin/obd-carscan --no-browser --port ${PORT} ${options.join(" ")} > ~/ensayo/salida.txt 2>&1' < /dev/null > /dev/null 2>&1`);
+  // La dirección del arranque anterior llevaría una clave que ya no vale.
+  vm(`mkdir -p ~/ensayo && : > ~/ensayo/salida.txt && setsid -f sh -c '~/.local/bin/obd-carscan --no-browser --port ${PORT} ${options.join(" ")} > ~/ensayo/salida.txt 2>&1' < /dev/null > /dev/null 2>&1`);
   tunnel ??= spawn("ssh", [...SSH, "-N", "-L", `${PORT}:127.0.0.1:${PORT}`], { stdio: "ignore" });
   for (let i = 0; i < 120; i++) {
     const url = /http:\/\/\S+#k=\S+/.exec(vm("cat ~/ensayo/salida.txt"));
     if (url) {
       // El túnel tarda un momento.
-      if (await fetch(url[0].split("#")[0]).then((r) => r.ok, () => false)) return url[0];
+      const [base, key] = url[0].split("#k=");
+      if (await fetch(`${base}api/session`, { headers: { "X-Session-Key": key } }).then((r) => r.ok, () => false)) return url[0];
     }
     await pause(500);
   }
