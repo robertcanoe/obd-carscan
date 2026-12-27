@@ -33,7 +33,7 @@ function Row({ item }: { item: ServiceItem }) {
   );
 }
 
-/** Los intervalos que guardan DDE, DSC, cuadro y climatizador (F-41). Solo lectura. */
+/** Los intervalos que guardan DDE, DSC, cuadro y climatizador (F-41), o por qué en este coche no se leen. Solo lectura. */
 export function ServiceIntervals() {
   const { data, error } = useResource<ServiceView>("/api/service");
   return (
@@ -41,10 +41,11 @@ export function ServiceIntervals() {
       <h3 id="intervalos" className="label">
         Intervalos de servicio
       </h3>
-      <p className="text-sm text-muted">
-        Lo que guardan las centralitas en el último escaneo; la aplicación no los cambia. Todavía no se han comparado con
-        los que muestra el cuadro de tu coche.
-      </p>
+      {data && (
+        <p className="text-sm text-muted">
+          {data.unsupported ?? "Lo que guardan las centralitas en el último escaneo; la aplicación no los cambia. Todavía no se han comparado con los que muestra el cuadro de tu coche."}
+        </p>
+      )}
       {error && <Notice tone="text-high">{error}</Notice>}
       {!data && !error && <p className="text-muted">Cargando…</p>}
       {data && data.items.length > 0 && (

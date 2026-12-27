@@ -85,6 +85,7 @@ describe("qué dice una avería", () => {
     show({
       records: [{
         mileageKm: 187_000,
+        incomplete: false,
         values: [
           { name: "Régimen", original: "Drehzahl", translated: true, unit: "rpm", value: 830, text: null, raw: 1660 },
           { name: "Zustand", original: "Zustand", translated: false, unit: null, value: 3, text: { original: "Leerlauf", translation: null, text: "Leerlauf" }, raw: 3 },

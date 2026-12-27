@@ -1,5 +1,5 @@
 import type {
-  AppState, Catalog, CatalogEntry, Fault, FilterView, Inventory, MaintenanceView, ModuleSummary, PanelSet, ServiceView,
+  AppState, Car, Catalog, CatalogEntry, Fault, FilterView, Inventory, MaintenanceView, ModuleSummary, PanelSet, ServiceView,
   Session, TelemetrySample, VehicleCard,
 } from "../api/types";
 
@@ -27,10 +27,20 @@ export function session(change: Partial<Session> = {}): Session {
   };
 }
 
-export function appState(change: Partial<Session> = {}): AppState {
+export const e90: Car = {
+  id: "e90", version: "320d", chassis: "E90", year: "2009", body: "Berlina", name: "BMW 320d E90", intervals: true, milestones: true,
+};
+
+export const f31: Car = {
+  id: "f31", version: "318d", chassis: "F31", year: "2015", body: "Touring", name: "BMW 318d F31", intervals: false, milestones: false,
+};
+
+export function appState(change: Partial<Session> = {}, car: Car = e90): AppState {
   return {
     version: "0.0.0",
     readOnly: true,
+    car,
+    cars: [e90, f31],
     session: session(change),
     profile: {
       available: true,
@@ -89,6 +99,7 @@ export function fault(change: Partial<Fault> = {}): Fault {
     withheld: false,
     frequency: null,
     counter: null,
+    urgency: null,
     records: [],
     knowledge: null,
     detailStatus: "ok",

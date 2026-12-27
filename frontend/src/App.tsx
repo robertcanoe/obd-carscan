@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { takeControl } from "./api/live";
 import { Notice } from "./components/Badges";
 import { DrivingView } from "./components/DrivingView";
@@ -103,8 +103,12 @@ export default function App() {
   const moving = useStore((s) => s.app?.session.moving ?? false);
   const movedAt = useStore((s) => s.movedAt);
   const manual = useStore((s) => s.driving);
+  const car = useStore((s) => s.app?.car);
   const now = useNow();
   const driving = moving || manual || (movedAt !== null && now - movedAt < STOPPED_FOR);
+  useEffect(() => {
+    document.title = car ? `OBD CarScan · ${car.version} ${car.chassis}` : "OBD CarScan";
+  }, [car]);
 
   if (closed) {
     return (

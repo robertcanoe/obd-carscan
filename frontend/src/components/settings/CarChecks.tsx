@@ -54,8 +54,14 @@ function Form({ data }: { data: Milestones }) {
     <fieldset className="card flex flex-col gap-3">
       <legend className="label px-1">Comprobaciones en tu coche</legend>
       <p className="text-sm text-muted">
-        Dejan constancia de que la aplicación lee bien <strong>tu</strong> coche. Márcalas cuando lo hayas comprobado: cada una se
-        apoya en una lectura guardada y no vale para otro. No habilitan ninguna escritura.{" "}
+        {data.checks.length > 0 ? (
+          <>
+            Dejan constancia de que la aplicación lee bien <strong>tu</strong> coche. Márcalas cuando lo hayas comprobado: cada una
+            se apoya en una lectura guardada y no vale para otro. No habilitan ninguna escritura.
+          </>
+        ) : (
+          "En este coche solo hay que contrastar los valores en vivo: se marcan uno a uno."
+        )}{" "}
         {data.vehicle ? (
           <>
             Coche: <span className="font-mono">{data.vehicle}</span>.
@@ -72,9 +78,11 @@ function Form({ data }: { data: Milestones }) {
           onChange={(checked) => setChecks((c) => ({ ...c, [check.id]: checked }))}
         />
       ))}
-      <button type="button" className="button self-start" disabled={!controller || !data.vehicle} onClick={() => void save()}>
-        Guardar comprobaciones
-      </button>
+      {data.checks.length > 0 && (
+        <button type="button" className="button self-start" disabled={!controller || !data.vehicle} onClick={() => void save()}>
+          Guardar comprobaciones
+        </button>
+      )}
       {data.hito2At && (
         <p className="text-sm text-muted">
           Guardado {when(data.hito2At)}.{" "}

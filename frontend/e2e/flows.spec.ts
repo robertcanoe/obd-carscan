@@ -83,6 +83,50 @@ test("en vivo: cifras y gráficas, grabar, marcar, reproducir y modo de conducci
   expect(problems).toEqual([]);
 });
 
+test("el otro coche: elegir el F31, escanearlo, ver sus valores y volver al E90 sin mezclar datos", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  page.on("response", (r) => {
+    if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`);
+  });
+
+  await page.goto(process.env.OBDCS_URL!);
+  await expect(page.getByText(/Conectado ·/).first()).toBeVisible({ timeout: 30_000 });
+  const take = page.getByRole("button", { name: "Tomar el control" });
+  if (await take.isVisible()) await take.click();
+  const cars = page.getByRole("group", { name: "Coche" });
+  await cars.getByRole("button", { name: "318d F31" }).click();
+  await expect(cars.getByRole("button", { name: "318d F31" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("region", { name: "Vehículo" })).toContainText("BMW 318d F31");
+  await expect(page.getByText(/Conectado ·/).first()).toBeVisible({ timeout: 30_000 });
+
+  await page.getByRole("button", { name: "Escanear" }).click();
+  await expect(page.getByText("Escaneo terminado.")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("region", { name: "Vehículo" })).toContainText("148.320 km");
+  await expect(page.getByRole("region", { name: "Próximos servicios" })).toContainText("no los lee");
+  await page.getByRole("link", { name: "Averías", exact: true }).click();
+  await expect(page.getByText("DDE · 242000")).toBeVisible();
+  await expect(page.getByText("REM · 804840")).toBeVisible();
+  await expect(page.getByText(/4CE0/)).toHaveCount(0);
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: /Descargar el informe/ }).first().click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^SIMULADO-informe-f31-.*\.html$/);
+
+  await page.getByRole("link", { name: "En vivo", exact: true }).click();
+  await expect(page.getByText(/Frecuencia medida/)).toBeVisible({ timeout: 30_000 });
+  const rpm = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "INMOT", exact: true }) });
+  await expect(rpm).toContainText(/\d+\s*rpm/);
+
+  await cars.getByRole("button", { name: "320d E90" }).click();
+  await expect(cars.getByRole("button", { name: "320d E90" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("link", { name: "Averías", exact: true }).click();
+  await expect(page.getByText(/242000|804840/)).toHaveCount(0);
+
+  expect(problems).toEqual([]);
+});
+
 test("vehículo y mantenimiento: tarjetas de inicio, intervalos, filtro y libro", async ({ page }) => {
   const problems: string[] = [];
   page.on("pageerror", (e) => problems.push(e.message));

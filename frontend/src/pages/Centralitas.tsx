@@ -33,10 +33,15 @@ export function Centralitas() {
 
 function Identification({ detail }: { detail: ModuleDetail }) {
   const id = detail.identification;
-  const rows: [string, string][] = id
+  // Un serie F solo dice qué variante es: lo que no da no se enseña.
+  const brief = id !== null && id.partNumber === null && id.supplier === null;
+  const variant: [string, string] = ["Variante", detail.summary.identified ? (detail.summary.sgbd ?? "—") : "no identificado"];
+  const rows: [string, string][] = id && brief
+    ? [variant, ["Índice de variante", id.variantIndex.toString(16).toUpperCase().padStart(6, "0")]]
+    : id
     ? [
         ["Número de pieza", id.partNumber ?? "no disponible"],
-        ["Variante", detail.summary.identified ? (detail.summary.sgbd ?? "—") : "no identificado"],
+        variant,
         ["Fecha de fabricación", id.productionDate ? new Date(id.productionDate).toLocaleDateString("es-ES") : "no disponible"],
         ["Versión de hardware", String(id.hardwareVersion)],
         ["Índice de codificación", String(id.codingIndex)],
@@ -62,6 +67,9 @@ function Identification({ detail }: { detail: ModuleDetail }) {
         </dl>
       ) : (
         <p className="text-sm text-muted">No disponible.</p>
+      )}
+      {brief && (
+        <p className="mt-2 text-xs text-muted">Al buscarlas, las centralitas de este coche solo dicen qué variante son.</p>
       )}
       {detail.summary.immature && (
         <Notice>

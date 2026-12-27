@@ -1,5 +1,5 @@
 import { number } from "../lib/format";
-import { record } from "../state/history";
+import { clearHistory, record } from "../state/history";
 import { getStore, notify, update } from "../state/store";
 import { resync } from "../state/subscription";
 import { get } from "./client";
@@ -88,11 +88,24 @@ export function handle(message: ServerMessage): void {
 
       return;
     }
+    case "car": {
+      const { car, recognized } = message.data;
+      // Lo que se estaba mirando en vivo era del otro coche.
+      clearHistory();
+      update((s) => ({
+        app: s.app && { ...s.app, car },
+        sample: null,
+        liveView: { ...s.liveView, custom: null, charted: null },
+        version: s.version + 1,
+      }));
+      if (recognized) notify("info", `El coche conectado es el ${car.name}: se muestran sus datos.`);
+      return;
+    }
     case "profile": {
       const before = getStore().app?.profile;
       if (before?.generating && !message.data.generating) {
         notify(message.data.available ? "ok" : "error",
-          message.data.available ? "Perfil del E90 generado." : (message.data.problem ?? "No se pudo generar el perfil."));
+          message.data.available ? "Datos de BMW generados." : (message.data.problem ?? "No se pudieron generar los datos de BMW."));
       }
 
       update((s) => (s.app ? { app: { ...s.app, profile: message.data }, version: s.version + 1 } : {}));
@@ -142,6 +155,7 @@ export function handle(message: ServerMessage): void {
 
 function announce(before: Session | undefined, after: Session): void {
   if (!before || before.state === after.state) return;
-  if (before.state === "connected") notify("error", `Se ha perdido la conexión con el coche. ${after.problem ?? ""}`.trim());
+  if (before.state === "connected" && !after.wantsConnection) notify("info", "Desconectado del coche.");
+  else if (before.state === "connected") notify("error", `Se ha perdido la conexión con el coche. ${after.problem ?? ""}`.trim());
   else if (after.state === "connected") notify("ok", "Conectado con el coche.");
 }

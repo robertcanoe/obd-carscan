@@ -3,12 +3,14 @@ import { act, get } from "../../api/client";
 import type { VehicleCard } from "../../api/types";
 import { date, km, when } from "../../lib/format";
 import { href } from "../../lib/router";
+import { useStore } from "../../state/store";
 import { useResource } from "../../state/useResource";
 import { Notice } from "../Badges";
 
 /** La ficha del vehículo (F-40): el bastidor no se pide hasta que se quiere ver. */
 export function VehicleSummary() {
   const { data, error } = useResource<VehicleCard>("/api/vehicle");
+  const car = useStore((s) => s.app?.car);
   const [vin, setVin] = useState<string | null>(null);
 
   return (
@@ -16,6 +18,11 @@ export function VehicleSummary() {
       <h2 id="vehiculo" className="label">
         Vehículo
       </h2>
+      {car && (
+        <p className="text-sm">
+          <span className="font-semibold">{car.name}</span> <span className="text-muted">· {car.body}, {car.year}</span>
+        </p>
+      )}
       {error && <Notice tone="text-high">{error}</Notice>}
       {data && (
         <>

@@ -23,7 +23,7 @@ function GettingStarted() {
       <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm">
         {!profile && (
           <li>
-            En <a className="underline" href={href("conexion")}>Conexión</a>, genera los datos del E90. Hace falta internet, solo esta vez.
+            En <a className="underline" href={href("conexion")}>Conexión</a>, genera los datos de BMW. Hace falta internet, solo esta vez.
           </li>
         )}
         <li>

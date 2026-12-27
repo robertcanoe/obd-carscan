@@ -1320,6 +1320,55 @@
         }
       }
     },
+    "/api/car": {
+      "put": {
+        "tags": [
+          "obd-carscan"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CarRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/cable-checks/current": {
       "delete": {
         "tags": [
@@ -2097,6 +2146,8 @@
         "required": [
           "version",
           "readOnly",
+          "car",
+          "cars",
           "session",
           "profile",
           "telemetry",
@@ -2109,6 +2160,15 @@
           },
           "readOnly": {
             "type": "boolean"
+          },
+          "car": {
+            "$ref": "#/components/schemas/CarView"
+          },
+          "cars": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CarView"
+            }
           },
           "session": {
             "$ref": "#/components/schemas/SessionSnapshot"
@@ -2554,6 +2614,59 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "CarRequest": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CarView": {
+        "required": [
+          "id",
+          "version",
+          "chassis",
+          "year",
+          "body",
+          "name",
+          "intervals",
+          "milestones"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "chassis": {
+            "type": "string"
+          },
+          "year": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "intervals": {
+            "type": "boolean"
+          },
+          "milestones": {
+            "type": "boolean"
           }
         }
       },
@@ -3103,12 +3216,16 @@
       "FaultReading": {
         "required": [
           "mileageKm",
-          "values"
+          "values",
+          "incomplete"
         ],
         "type": "object",
         "properties": {
           "mileageKm": {
-            "type": "integer",
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "int32"
           },
           "values": {
@@ -3116,6 +3233,9 @@
             "items": {
               "$ref": "#/components/schemas/EnvironmentReading"
             }
+          },
+          "incomplete": {
+            "type": "boolean"
           }
         }
       },
@@ -3164,6 +3284,7 @@
           "withheld",
           "frequency",
           "counter",
+          "urgency",
           "records",
           "knowledge",
           "detailStatus",
@@ -3251,6 +3372,13 @@
             "format": "int32"
           },
           "counter": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "urgency": {
             "type": [
               "null",
               "integer"
@@ -3467,16 +3595,22 @@
             ]
           },
           "hardwareVersion": {
-            "type": "integer",
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "uint8"
           },
           "codingIndex": {
-            "type": "integer",
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "uint8"
           },
           "variantIndex": {
             "type": "integer",
-            "format": "uint16"
+            "format": "int32"
           },
           "family": {
             "type": [
@@ -3492,7 +3626,10 @@
             "format": "date"
           },
           "supplier": {
-            "type": "integer",
+            "type": [
+              "null",
+              "integer"
+            ],
             "format": "uint8"
           },
           "softwareVersions": {
@@ -5411,6 +5548,7 @@
         "required": [
           "id",
           "vehicleId",
+          "car",
           "startedAt",
           "finishedAt",
           "complete",
@@ -5430,6 +5568,9 @@
           "vehicleId": {
             "type": "integer",
             "format": "int64"
+          },
+          "car": {
+            "$ref": "#/components/schemas/CarView"
           },
           "startedAt": {
             "type": "string",
@@ -5615,6 +5756,12 @@
             "items": {
               "$ref": "#/components/schemas/ServiceSource"
             }
+          },
+          "unsupported": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

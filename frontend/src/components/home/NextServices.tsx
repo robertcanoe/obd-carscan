@@ -19,7 +19,11 @@ export function NextServices() {
         Próximos servicios
       </h2>
       {error && <Notice tone="text-high">{error}</Notice>}
-      {service.data && items.length === 0 && <p className="text-sm text-muted">Sin intervalos: escanea el coche.</p>}
+      {service.data && items.length === 0 && (
+        <p className="text-sm text-muted">
+          {service.data.unsupported ? "En este coche la aplicación no los lee. Puedes apuntar recordatorios." : "Sin intervalos: escanea el coche."}
+        </p>
+      )}
       <ul className="flex flex-col gap-1">
         {items.map((item) => (
           <li key={`${item.address}-${item.kind}`} className="flex justify-between gap-3 text-sm">

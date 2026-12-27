@@ -3,6 +3,7 @@ import type { components } from "./schema";
 type Schema<T extends keyof components["schemas"]> = components["schemas"][T];
 
 export type AppState = Schema<"AppStateResponse">;
+export type Car = Schema<"CarView">;
 export type Session = Schema<"SessionSnapshot">;
 export type ProfileStatus = Schema<"ProfileStatus">;
 export type Inventory = Schema<"InventoryView">;
@@ -111,6 +112,8 @@ export type ServerMessage =
   | { type: "hello"; data: { clientId: string; controller: boolean; state: AppState } }
   | { type: "ping" }
   | { type: "session"; data: Session }
+  /** Se ha elegido otro coche o, al conectar, ha contestado el otro. */
+  | { type: "car"; data: { car: Car; recognized: boolean } }
   | { type: "profile"; data: ProfileStatus }
   | { type: "telemetry"; data: TelemetrySample }
   | { type: "alert"; data: ThresholdAlert }

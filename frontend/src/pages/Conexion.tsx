@@ -119,14 +119,13 @@ function Profile() {
     <>
       {profile.available ? (
         <p className="text-sm">
-          Perfil generado {when(profile.generatedAt)}.{" "}
+          Datos de los dos coches generados {when(profile.generatedAt)}.{" "}
           <span className="text-muted break-all">Origen SHA-256 {profile.sourceSha256?.slice(0, 16)}…</span>
         </p>
       ) : (
         <p className="text-sm">
-          Para nombrar las averías y leer valores hace falta el perfil del E90. Se descarga la base de datos pública
-          gediz/bmw-unified-db, se comprueba su suma y se genera en este ordenador. Sus textos son de BMW: no se
-          redistribuyen.
+          Hacen falta para nombrar las averías y leer valores. Se descarga la base de datos pública gediz/bmw-unified-db, se
+          comprueba su suma y se saca de ella lo de los dos coches, en este ordenador. Sus textos son de BMW: no se redistribuyen.
         </p>
       )}
       {profile.problem && <Notice>{profile.problem}</Notice>}
@@ -136,7 +135,7 @@ function Profile() {
             className="h-2 w-full accent-(--accent)"
             value={profile.progress ?? undefined}
             max={1}
-            aria-label="Progreso del perfil"
+            aria-label="Progreso de los datos de BMW"
           />
           <p className="text-sm text-muted">{profile.step}</p>
         </div>
@@ -147,7 +146,7 @@ function Profile() {
           disabled={!controller}
           onClick={() => act(() => request("POST", "/api/profile/generate"))}
         >
-          <Icon name="download" /> {profile.available ? "Volver a generar" : "Generar perfil"}
+          <Icon name="download" /> {profile.available ? "Volver a generar" : "Generar los datos"}
         </button>
       )}
     </>
@@ -227,6 +226,9 @@ export function Conexion() {
   if (!app) return <p className="text-muted">Cargando…</p>;
   const session = app.session;
   const state = describeSession(session);
+  const values = milestones.data?.values ?? [];
+  // En un serie F no hay hito que declarar: basta con haber contrastado los valores en vivo.
+  const checked = app.car.milestones ? (milestones.data?.hito2Passed ?? false) : values.length > 0 && values.every((v) => v.validatedAt);
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-xl font-bold">Conexión</h2>
@@ -243,6 +245,9 @@ export function Conexion() {
           {session.nextRetryAt && ` · reintento ${when(session.nextRetryAt)}`}
         </p>
         {session.problem && <Notice>{session.problem}</Notice>}
+        <p className="text-sm text-muted">
+          Coche elegido: {app.car.name}. Se cambia arriba; si el cable está en el otro, se reconoce al conectar.
+        </p>
         <div className="flex gap-2">
           {(!session.wantsConnection || session.state !== "connected") && (
             <button
@@ -267,7 +272,7 @@ export function Conexion() {
         </div>
       </section>
       <ol className="flex flex-col gap-3">
-        <Step done={app.profile.available} title="1. Datos del E90">
+        <Step done={app.profile.available} title="1. Datos de BMW">
           <Profile />
         </Step>
         <Step
@@ -295,10 +300,17 @@ export function Conexion() {
         >
           <RepeatedScans reading={repeated.data} />
         </Step>
-        <Step done={!session.simulated && (milestones.data?.hito2Passed ?? false)} title="6. Lo que lees, contrastado">
+        <Step done={!session.simulated && checked} title="6. Lo que lees, contrastado">
           <p className="text-sm text-muted">
             Abre <a className="underline" href={href("vivo")}>En vivo</a> y compara la tensión con un polímetro y el régimen con el
-            cuadro. Después apunta en <a className="underline" href={href("ajustes")}>Ajustes</a> lo que hayas comprobado en tu coche.
+            cuadro.{" "}
+            {app.car.milestones ? (
+              <>
+                Después apunta en <a className="underline" href={href("ajustes")}>Ajustes</a> lo que hayas comprobado en tu coche.
+              </>
+            ) : (
+              "Marca allí mismo cada valor que hayas contrastado."
+            )}
           </p>
         </Step>
       </ol>

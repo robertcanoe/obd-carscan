@@ -3,6 +3,7 @@ import { age, number } from "../lib/format";
 import { useNow } from "../lib/useNow";
 import { useStore } from "../state/store";
 import { Tag } from "./Badges";
+import { CarName, CarPicker } from "./CarPicker";
 import { Icon } from "./Icon";
 import { describeSession } from "./status";
 
@@ -13,6 +14,7 @@ export function Header({ theme = "dark", onTheme, buttons = true }: {
   buttons?: boolean;
 }) {
   const session = useStore((s) => s.app?.session);
+  const car = useStore((s) => s.app?.car);
   const locked = useStore((s) => s.app?.readOnly ?? false);
   const controller = useStore((s) => s.controller);
   const now = useNow();
@@ -24,9 +26,7 @@ export function Header({ theme = "dark", onTheme, buttons = true }: {
 
   return (
     <header className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line bg-surface px-4 py-3">
-      <span className="text-lg font-bold tracking-tight">
-        320d <span className="text-accent">E90</span> · 2009
-      </span>
+      {buttons ? <CarPicker /> : car && <span className="text-lg font-bold tracking-tight"><CarName car={car} /></span>}
       <span className={`flex items-center gap-1.5 text-sm font-medium ${state.tone}`} role="status">
         <Icon name={state.icon} />
         {state.label}

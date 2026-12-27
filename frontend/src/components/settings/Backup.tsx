@@ -75,8 +75,8 @@ export function Backup() {
         Copia de seguridad
       </h3>
       <p className="text-sm text-muted">
-        Escaneos, libro, grabaciones, ajustes y registro en un solo fichero. Lleva el bastidor de tu coche: guárdalo como
-        un documento privado. El perfil del E90 no va dentro: en otro equipo se genera de nuevo. Una copia del simulador
+        Escaneos, libro, grabaciones, ajustes y registro de los dos coches en un solo fichero. Lleva sus bastidores: guárdalo como
+        un documento privado. Los datos de BMW no van dentro: en otro equipo se generan de nuevo. Una copia del simulador
         solo se restaura en el simulador.
       </p>
       <Status />

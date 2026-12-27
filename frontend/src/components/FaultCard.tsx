@@ -33,7 +33,7 @@ function History({ fault }: { fault: Fault }) {
 
 function Records({ fault }: { fault: Fault }) {
   const records = [...fault.records].reverse();
-  const withValues = records.filter((r) => r.values.length > 0);
+  const withValues = records.filter((r) => r.values.length > 0 || r.incomplete);
   if (withValues.length === 0) return null;
   return (
     <div>
@@ -61,6 +61,13 @@ function Records({ fault }: { fault: Fault }) {
                 </td>
               </tr>
             ))}
+            {record.incomplete && (
+              <tr className="border-t border-line text-muted">
+                <td colSpan={2} className="py-1">
+                  Mandó más datos, que las tablas de BMW no describen.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       ))}
@@ -98,6 +105,13 @@ function Knowledge({ fault, live }: { fault: Fault; live: boolean }) {
     </div>
   );
 }
+
+/** Lo que dice la centralita que corre prisa (serie F). */
+const URGENCY: Record<number, string> = {
+  1: "revisarla en la próxima visita al taller",
+  2: "revisarla en la próxima parada",
+  4: "revisarla de inmediato",
+};
 
 const cause = (fault: Fault) => (fault.symptom?.specific ? fault.symptom : null);
 
@@ -185,6 +199,11 @@ export function FaultCard({ fault, module, engine = false, open = false }: {
               {specific && `: ${specific.original}`}
             </span>{" "}
             <Tag>{fault.translation.review === "automatic" ? "traducción propia automática" : "traducción revisada"}</Tag>
+          </p>
+        )}
+        {fault.urgency !== null && URGENCY[fault.urgency] && (
+          <p className="text-sm">
+            Lo que pide BMW: <strong className="font-semibold">{URGENCY[fault.urgency]}</strong>.
           </p>
         )}
         {fault.status.warningLamp && (

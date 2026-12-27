@@ -114,6 +114,7 @@ async function importCopy(file: File): Promise<void> {
 /** El libro de mantenimiento, con su copia en un fichero (F-42). */
 export function Entries({ book }: { book: MaintenanceView }) {
   const controller = useStore((s) => s.controller);
+  const car = useStore((s) => s.app?.car.id ?? "coche");
   const [editing, setEditing] = useState<MaintenanceEntry | null>(null);
   const [doomed, setDoomed] = useState<MaintenanceEntry | null>(null);
 
@@ -124,7 +125,7 @@ export function Entries({ book }: { book: MaintenanceView }) {
           Libro de mantenimiento
         </h3>
         <span className="ml-auto flex flex-wrap items-center gap-2">
-          <button type="button" className="button" onClick={() => act(() => download("/api/maintenance/export", `libro-e90-${today()}.json`))}>
+          <button type="button" className="button" onClick={() => act(() => download("/api/maintenance/export", `libro-${car}-${today()}.json`))}>
             Exportar copia
           </button>
           <button type="button" className="button" onClick={() => act(() => download("/api/maintenance/report", "libro.html"))}>

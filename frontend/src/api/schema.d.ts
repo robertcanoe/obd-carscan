@@ -1841,6 +1841,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/car": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CarRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CarView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cable-checks/current": {
         parameters: {
             query?: never;
@@ -2910,6 +2967,8 @@ export interface components {
         AppStateResponse: {
             version: string;
             readOnly: boolean;
+            car: components["schemas"]["CarView"];
+            cars: components["schemas"]["CarView"][];
             session: components["schemas"]["SessionSnapshot"];
             profile: components["schemas"]["ProfileStatus"];
             telemetry: string[];
@@ -3023,6 +3082,19 @@ export interface components {
             declared: null | components["schemas"]["Evidence"];
             evidence: null | components["schemas"]["Evidence"];
             missing: null | string;
+        };
+        CarRequest: {
+            id: null | string;
+        };
+        CarView: {
+            id: string;
+            version: string;
+            chassis: string;
+            year: string;
+            body: string;
+            name: string;
+            intervals: boolean;
+            milestones: boolean;
         };
         CatalogEntry: {
             name: string;
@@ -3160,8 +3232,9 @@ export interface components {
         FaultPresence: "not_occurred" | "stored" | "pending" | "active";
         FaultReading: {
             /** Format: int32 */
-            mileageKm: number;
+            mileageKm: null | number;
             values: components["schemas"]["EnvironmentReading"][];
+            incomplete: boolean;
         };
         FaultStatusView: {
             /** Format: int32 */
@@ -3190,6 +3263,8 @@ export interface components {
             frequency: null | number;
             /** Format: int32 */
             counter: null | number;
+            /** Format: int32 */
+            urgency: null | number;
             records: components["schemas"]["FaultReading"][];
             knowledge: null | components["schemas"]["KnowledgeCard"];
             detailStatus: components["schemas"]["ResultStatus"];
@@ -3235,16 +3310,16 @@ export interface components {
         Identification: {
             partNumber: null | string;
             /** Format: uint8 */
-            hardwareVersion: number;
+            hardwareVersion: null | number;
             /** Format: uint8 */
-            codingIndex: number;
-            /** Format: uint16 */
+            codingIndex: null | number;
+            /** Format: int32 */
             variantIndex: number;
             family: null | string;
             /** Format: date */
             productionDate: null | string;
             /** Format: uint8 */
-            supplier: number;
+            supplier: null | number;
             softwareVersions: string[];
         };
         ImportResult: {
@@ -3702,6 +3777,7 @@ export interface components {
             id: number;
             /** Format: int64 */
             vehicleId: number;
+            car: components["schemas"]["CarView"];
             /** Format: date-time */
             startedAt: string;
             /** Format: date-time */
@@ -3751,6 +3827,7 @@ export interface components {
         ServiceView: {
             items: components["schemas"]["ServiceItem"][];
             sources: components["schemas"]["ServiceSource"][];
+            unsupported?: null | string;
         };
         SessionSnapshot: {
             state: components["schemas"]["ConnectionState"];
