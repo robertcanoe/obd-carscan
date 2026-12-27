@@ -5,8 +5,10 @@ namespace ObdCarScan.CableSimulator;
 /// <summary>Valores inventados pero verosímiles, codificados con las escalas de la variante.</summary>
 internal static class DemoValues
 {
+    /// <param name="own">Lo que vale en este coche lo que cambia de uno a otro, como el kilometraje.</param>
     public static byte[]? Live(
-        VariantData? variant, ushort id, double seconds, bool engineRunning, bool chargerConnected)
+        VariantData? variant, ushort id, double seconds, bool engineRunning, bool chargerConnected,
+        IReadOnlyDictionary<string, double> own)
     {
         var parameter = variant?.Parameters.FirstOrDefault(p => p.Id == id && p.Size > 0);
         if (parameter is null)
@@ -26,7 +28,7 @@ internal static class DemoValues
                 "IPLAD" or "SPLAD" or "IPUMG" => 1008,
                 _ => null,
             };
-        double physical = stopped ?? parameter.Name switch
+        double physical = stopped ?? (own.TryGetValue(parameter.Name, out var here) ? here : null as double?) ?? parameter.Name switch
         {
             "INMOT" or "OBD_PID0C_Epm_nEngRaw" => 830 + (25 * wave),
             "OBD_PID0D_VehV_vSens" or "IVKMH" => 0,
@@ -106,7 +108,7 @@ internal static class DemoValues
 
         if (layout.Counter)
         {
-            answer.Add(40);
+            answer.Add(fault.Counter);
         }
 
         var km = fault.MileageKm / 8;
@@ -129,27 +131,61 @@ internal static class DemoValues
                 return null;
             }
 
-            var physical = definition.Unit?.ToUpperInvariant() switch
-            {
-                "RPM" => 1850,
-                "DEGC" => 78,
-                "BAR" => 320,
-                "HPA" => 1010,
-                "MV" => 13_600,
-                "VOLT" => 13.6,
-                "KM/H" => 62,
-                "%" => 18,
-                "MG/HUB" => 420,
-                "H" => 290,
-                _ => 0,
-            };
-            answer.AddRange(definition.Mask is null && definition.ListTable is null
-                ? Encode(physical, definition.Size, definition.Signed, definition.LittleEndian,
-                    definition.Multiplier, definition.Divisor, definition.Offset)
-                : new byte[definition.Size]);
+            answer.AddRange(Saved(definition));
         }
 
         return [.. answer];
+    }
+
+    /// <summary>
+    /// Serie F: lo que se guardó la primera vez y, si se ha repetido, la última. Cada registro lleva el kilometraje, la hora del
+    /// coche, lo que pide BMW y los datos propios de la avería.
+    /// </summary>
+    public static byte[] Snapshot(VariantData? variant, SimulatedFault fault)
+    {
+        var own = fault.Saved.Select(id => variant?.Environment.GetValueOrDefault(id))
+            .OfType<EnvironmentDefinition>().Where(d => d.Size > 0).ToList();
+        var answer = new List<byte>();
+        byte number = 1;
+        foreach (var km in fault.Frequency > 1 ? [fault.MileageKm - 1_250, fault.MileageKm] : new[] { fault.MileageKm })
+        {
+            answer.AddRange([number++, (byte)(3 + own.Count)]);
+            answer.AddRange([0x17, 0x00, (byte)(km >> 16), (byte)(km >> 8), (byte)km]);
+            answer.AddRange([0x17, 0x01, 0x05, (byte)(km >> 12), (byte)(km >> 4), 0x00]);
+            answer.AddRange([0x17, 0x31, fault.Urgency]);
+            foreach (var definition in own)
+            {
+                answer.AddRange([(byte)(definition.Id >> 8), (byte)definition.Id, .. Saved(definition)]);
+            }
+        }
+
+        return [.. answer];
+    }
+
+    /// <summary>Un dato guardado con una avería, inventado según su unidad.</summary>
+    private static byte[] Saved(EnvironmentDefinition definition)
+    {
+        if (definition.Mask is not null || definition.ListTable is not null)
+        {
+            return new byte[definition.Size];
+        }
+
+        var physical = definition.Unit?.ToUpperInvariant() switch
+        {
+            "RPM" => 1850,
+            "DEGC" => 78,
+            "BAR" => 320,
+            "HPA" => 1010,
+            "MV" => 13_600,
+            "VOLT" or "V" => 13.6,
+            "KM/H" => 62,
+            "%" => 18,
+            "MG/HUB" => 420,
+            "H" => 290,
+            _ => 0,
+        };
+        return Encode(physical, definition.Size, definition.Signed, definition.LittleEndian,
+            definition.Multiplier, definition.Divisor, definition.Offset);
     }
 
     public static byte[] Encode(

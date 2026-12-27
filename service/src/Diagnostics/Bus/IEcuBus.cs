@@ -80,7 +80,7 @@ public interface IEcuBus : IDisposable
 
     Exchange Send(byte address, ReadOnlySpan<byte> request, ExchangeOptions options);
 
-    /// <summary>Petición a todas las centralitas a la vez (dirección funcional <c>EF</c>).</summary>
+    /// <summary>Petición a todas las centralitas a la vez (dirección funcional <c>EF</c> o, en la serie F, <c>DF</c>).</summary>
     /// <returns>
     /// Una entrada por centralita que contesta. Si el cable falla o nadie contesta, una sola
     /// entrada con <see cref="ExchangeStatus.CableError"/> o <see cref="ExchangeStatus.NoResponse"/>.

@@ -1,12 +1,25 @@
 using ObdCarScan.Diagnostics.Profile;
 using ObdCarScan.Diagnostics.Protocol;
+using ObdCarScan.Diagnostics.Vehicle;
 
 namespace ObdCarScan.CableSimulator;
 
 /// <summary>Las centralitas de un coche simulado.</summary>
 public sealed class SimulatedCar
 {
-    public SimulatedCar(IEnumerable<SimulatedEcu> ecus) => Ecus = [.. ecus.OrderBy(e => e.Address)];
+    private SimulatedCar(CarModel model, IEnumerable<SimulatedEcu> ecus)
+    {
+        Model = model;
+        Ecus = [.. ecus.OrderBy(e => e.Address)];
+    }
+
+    /// <summary>Un serie E con esas centralitas.</summary>
+    public SimulatedCar(IEnumerable<SimulatedEcu> ecus)
+        : this(CarModel.E90, ecus)
+    {
+    }
+
+    public CarModel Model { get; }
 
     public IReadOnlyList<SimulatedEcu> Ecus { get; }
 
@@ -38,19 +51,32 @@ public sealed class SimulatedCar
 
     public SimulatedEcu Ecu(byte address) => Ecus.First(e => e.Address == address);
 
+    /// <summary>A quién le llega: cada generación atiende a su propia dirección general.</summary>
     public IEnumerable<SimulatedEcu> Targets(byte target) =>
-        target == BmwFastFrame.FunctionalAddress ? Ecus : Ecus.Where(e => e.Address == target);
+        target == (Model.Protocol == DiagnosticProtocol.Uds ? BmwFastFrame.UdsFunctionalAddress : BmwFastFrame.FunctionalAddress)
+            ? Ecus
+            : Ecus.Where(e => e.Address == target);
 
     /// <summary>Bastidor claramente falso (contiene I, que ningún bastidor real usa).</summary>
     public const string DemoVin = "VINDEPRUEBA000001";
+
+    /// <summary>El del F31 simulado, igual de falso.</summary>
+    public const string DemoTouringVin = "VINDEPRUEBA000002";
+
+    /// <summary>El coche simulado de cada modelo.</summary>
+    /// <param name="variants">Perfil con el que sintetizar detalles y datos en vivo.</param>
+    public static SimulatedCar CreateDemo(CarModel model, Func<string, VariantData?>? variants = null) =>
+        model == CarModel.F31 ? CreateTouring(variants) : CreateSaloon(variants);
+
+    /// <summary>El mismo coche con otra centralita en el sitio de una de las suyas.</summary>
+    public SimulatedCar With(SimulatedEcu ecu) => new(Model, Ecus.Where(e => e.Address != ecu.Address).Append(ecu));
 
     /// <summary>
     /// Un E90 inventado con 16 módulos. Las direcciones, índices y familias son los de la tabla de
     /// asignación de BMW para poder reconocerlos; el resto de datos es inventado. La dirección
     /// <c>92</c> contesta con una identificación vacía, como en el coche grabado.
     /// </summary>
-    /// <param name="variants">Perfil con el que sintetizar detalles y datos en vivo.</param>
-    public static SimulatedCar CreateDemo(Func<string, VariantData?>? variants = null)
+    private static SimulatedCar CreateSaloon(Func<string, VariantData?>? variants)
     {
         SimulatedEcu Module(byte address, string sgbd, ushort index, string family, int part, byte supplier = 0x05) =>
             new(address, Identification(part, index, family, new DateOnly(2009, 3, 12), supplier))
@@ -96,6 +122,91 @@ public sealed class SimulatedCar
             jbe, airbag, dde, pump, dsc, eps, cas, phone, rain, cluster, gateway, radio, parking, lights, climate,
             unknown,
         ]);
+    }
+
+    /// <summary>
+    /// Un F31 inventado con 14 módulos. Las direcciones y los índices son los de la tabla de asignación de BMW para poder
+    /// reconocerlos; el resto de datos es inventado.
+    /// </summary>
+    private static SimulatedCar CreateTouring(Func<string, VariantData?>? variants)
+    {
+        SimulatedEcu Module(byte address, string sgbd, int index) => new(address, UdsIdentification(index))
+        {
+            Protocol = DiagnosticProtocol.Uds,
+            Assembly = UdsAssembly(address),
+            Values = address == KwpRequests.EngineAddress ? TouringEngine : new Dictionary<string, double>(),
+            VariantSource = () => variants?.Invoke(sgbd),
+        };
+
+        var airbag = Module(0x01, "acsm4", 0x0F16E0);
+        var tailgate = Module(0x0D, "hkfm11", 0x0F1738);
+        var gateway = Module(0x10, "zgw_01", 0x0F1310);
+        var dde = Module(0x12, "d72n47a0", 0x0F1740);
+        var chassis = Module(0x1C, "icm_25", 0x0F1650);
+        var dsc = Module(0x29, "dsc_25", 0x0F1860);
+        var steering = Module(0x30, "eps_20", 0x0F1800);
+        var front = Module(0x40, "fem_20", 0x0F16B0);
+        var roof = Module(0x56, "fzd_20", 0x0F16D0);
+        var cluster = Module(0x60, "komb25", 0x0F1634);
+        var radio = Module(0x63, "entrynav", 0x0F1BE0);
+        var knob = Module(0x67, "zbel20", 0x0F18B0);
+        var rear = Module(0x72, "rem_20", 0x0F16C0);
+        var climate = Module(0x78, "ihka20", 0x0F17C0);
+
+        gateway.Vin = DemoTouringVin;
+        gateway.InfoMemory.Add((0x100001, 0x28));
+        dde.Faults.Add(new SimulatedFault(0x242000, 0x2F)
+        {
+            MileageKm = 148_190, Frequency = 6, Counter = 0, Urgency = 1, Saved = [0x5955, 0x5205, 0x4202, 0x4C16],
+        });
+        dde.Faults.Add(new SimulatedFault(0x24E200, 0x28)
+        {
+            MileageKm = 146_720, Frequency = 2, Counter = 11, Saved = [0x5955, 0x5205, 0x4848, 0x4C16],
+        });
+        front.Faults.Add(new SimulatedFault(0x80402F, 0x28) { MileageKm = 141_030, Frequency = 1, Counter = 25, Saved = [0x4040, 0x4060] });
+        rear.Faults.Add(new SimulatedFault(0x804840, 0x68) { MileageKm = 147_550, Frequency = 4, Counter = 2 });
+        radio.Faults.Add(new SimulatedFault(0xB7F80F, 0x2F) { MileageKm = 148_310, Frequency = 1, Counter = 0 });
+
+        return new SimulatedCar(CarModel.F31,
+        [
+            airbag, tailgate, gateway, dde, chassis, dsc, steering, front, roof, cluster, radio, knob, rear, climate,
+        ]);
+    }
+
+    /// <summary>Lo que distingue al F31 inventado del E90: kilómetros y estado del filtro de partículas.</summary>
+    private static readonly Dictionary<string, double> TouringEngine = new()
+    {
+        ["ISKME"] = 148_320,
+        ["PCBS_lSumDPFChng"] = 148_320,
+        ["PCBS_lDistanceOut"] = 96_400,
+        ["IDSLRE"] = 212_400,
+        ["IKMZWREG"] = 455,
+        ["IMRUP"] = 8.4,
+        ["IMPAS"] = 8.1,
+        ["PFltRgn_ctRgnSucEEP_mp"] = 318,
+        ["PFltRgn_tiSnceRgn"] = 14_700,
+        ["IKMRE0"] = 148_107_600,
+        ["IKMRE1"] = 147_655_000,
+        ["IKMRE2"] = 147_190_000,
+        ["IKMRE3"] = 146_760_000,
+        ["IKMRE4"] = 146_270_000,
+    };
+
+    /// <summary>Respuesta a <c>22 F1 50</c>: el índice de la variante y nada más.</summary>
+    public static byte[] UdsIdentification(int variantIndex) =>
+        [0x62, 0xF1, 0x50, (byte)(variantIndex >> 16), (byte)(variantIndex >> 8), (byte)variantIndex];
+
+    /// <summary>Respuesta inventada a <c>22 F1 01</c>, tan larga como las de una grabación: cabecera y ocho bytes por pieza.</summary>
+    private static byte[] UdsAssembly(byte address)
+    {
+        const byte pieces = 7;
+        var answer = new List<byte> { 0x62, 0xF1, 0x01, 0x01, 0x01, 0x00, pieces, 0x15, 0x02, 0x10, 0x00, 0x00, 0x00, 0x00 };
+        for (byte piece = 1; piece <= pieces; piece++)
+        {
+            answer.AddRange([piece, 0x00, 0x00, address, piece, 0x01, 0x02, 0x03]);
+        }
+
+        return [.. answer];
     }
 
     /// <summary>Respuesta a <c>1A 80</c> con la estructura del anexo E.</summary>

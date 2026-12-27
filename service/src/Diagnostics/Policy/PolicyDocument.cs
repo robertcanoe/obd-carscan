@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using ObdCarScan.Diagnostics.Protocol;
 
 namespace ObdCarScan.Diagnostics.Policy;
 
@@ -120,7 +121,8 @@ public sealed record PolicyDocument(
 
         // Una regla solo se acepta si todo lo que describe cabe dentro de los límites del código.
         var sample = pattern.Select(b => (byte)(b ?? 0)).Concat(openEnded ? new byte[2] : []).ToArray();
-        var shape = HardLimits.Shape(sample);
+        // «Un dato en vivo» solo cabe en el tramo de las medidas: se comprueba con uno de dentro.
+        var shape = HardLimits.Shape(pattern is [0x22, null, null] ? [0x22, 0x40, 0x00] : sample);
         if (shape is null || pattern.Count == 0 || pattern[0] is null)
         {
             reason = "describe una petición que la aplicación no envía";
@@ -140,7 +142,7 @@ public sealed record PolicyDocument(
             return false;
         }
 
-        if (functional && !pattern.SequenceEqual([0x1A, 0x80]))
+        if (functional && (openEnded || pattern.Contains(null) || !Answers.IsIdentification(sample)))
         {
             reason = "solo la identificación se pregunta a todas las centralitas a la vez";
             return false;

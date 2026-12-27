@@ -26,7 +26,7 @@ public sealed class ConnectionEvidenceTests : IDisposable
     {
         _database = new Database(Path.Combine(_directory, "datos.sqlite"), DataOrigin.Real, pooled: false);
         _database.Initialize();
-        _store = new ScanStore(_database, TimeProvider.System);
+        _store = Cars.Scans(_database);
     }
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);

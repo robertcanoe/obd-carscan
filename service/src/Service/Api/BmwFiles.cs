@@ -1,4 +1,4 @@
-using ObdCarScan.Diagnostics.Profile;
+using ObdCarScan.Diagnostics.Vehicle;
 
 namespace ObdCarScan.Service.Api;
 
@@ -8,7 +8,7 @@ namespace ObdCarScan.Service.Api;
 /// </summary>
 public static class BmwFiles
 {
-    public static IReadOnlyList<string>? Missing(string? folder, ProfileStore? profile, IEnumerable<string> sgbds)
+    public static IReadOnlyList<string>? Missing(string? folder, CarModel model, IEnumerable<string> sgbds)
     {
         if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
         {
@@ -18,7 +18,11 @@ public static class BmwFiles
         var present = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
             .Select(f => Path.GetFileName(f))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var wanted = sgbds.Select(s => s + ".prg").Append("T_PCOD.prg").Append("D_MOTOR.grp").Append("D_CAS.grp")
+        // Los ficheros de grupo de cada generación se llaman de otra manera.
+        var groups = model.Protocol == DiagnosticProtocol.Uds
+            ? new[] { "G_MOTOR.grp", "G_CAS.grp" }
+            : ["T_PCOD.prg", "D_MOTOR.grp", "D_CAS.grp"];
+        var wanted = sgbds.Select(s => s + ".prg").Concat(groups)
             .Distinct(StringComparer.OrdinalIgnoreCase);
         return wanted.Where(f => !present.Contains(f)).Order(StringComparer.OrdinalIgnoreCase).ToList();
     }

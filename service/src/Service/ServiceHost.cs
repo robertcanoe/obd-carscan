@@ -3,6 +3,7 @@ using System.Net;
 using Microsoft.Extensions.FileProviders;
 using ObdCarScan.CableSimulator;
 using ObdCarScan.Diagnostics.Policy;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Api;
 using ObdCarScan.Service.Backup;
 using ObdCarScan.Service.Cable;
@@ -62,6 +63,7 @@ public static class ServiceHost
         services.AddSingleton(_ => new DataLock(options.Database));
         services.AddSingleton<LogStore>();
         services.AddSingleton<SettingsStore>();
+        services.AddSingleton<CarSelection>();
         services.AddSingleton<ScanStore>();
         services.AddSingleton<CarChecks>();
         services.AddSingleton<Milestones>();
@@ -131,9 +133,13 @@ public static class ServiceHost
             return new SerialCableFactory(services.GetRequiredService<IPortScanner>(), services.GetRequiredService<SettingsStore>());
         }
 
+        // Hay un coche simulado de cada modelo, y el cable está en el que se elija.
         var profile = services.GetRequiredService<ProfileManager>();
-        return new SimulatorCableFactory(new SimulatedCable(
-            SimulatedCar.CreateDemo(sgbd => profile.Store?.Variant(sgbd))));
+        var cars = services.GetRequiredService<CarSelection>();
+        var simulated = CarModel.All.ToDictionary(m => m, m => SimulatedCar.CreateDemo(m, sgbd => profile.Store?.Variant(sgbd)));
+        var cable = new SimulatedCable(simulated[cars.Current]);
+        cars.Changed += (model, _) => cable.Car = simulated[model];
+        return new SimulatorCableFactory(cable);
     }
 
     /// <summary>Base de datos, perfil, avisos entre piezas, y arranque y parada ordenados.</summary>
@@ -159,7 +165,15 @@ public static class ServiceHost
         }
 
         telemetry.AddSink(recordings);
-        telemetry.AddSink(services.GetRequiredService<ThresholdMonitor>());
+        var thresholds = services.GetRequiredService<ThresholdMonitor>();
+        telemetry.AddSink(thresholds);
+        services.GetRequiredService<CarSelection>().Changed += (model, recognized) =>
+        {
+            // Lo que se estuviera grabando era del otro coche.
+            recordings.Stop("Se ha conectado otro coche.");
+            thresholds.Reload();
+            hub.Publish("car", new { car = CarView.From(model), recognized });
+        };
         profile.Load();
         session.HasClients = () => hub.HasClients || recordings.KeepsReading;
         session.Changed += snapshot => hub.Publish("session", snapshot);

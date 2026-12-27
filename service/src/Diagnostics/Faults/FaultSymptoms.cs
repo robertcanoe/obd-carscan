@@ -18,7 +18,7 @@ public static class FaultSymptoms
     private static readonly byte[] Bits = [1, 2, 4, 8];
 
     /// <summary>Lo que señala el estado, o null si el estado no señala nada que BMW describa.</summary>
-    public static SymptomEntry? Read(VariantData variant, ushort code, FaultStatus status)
+    public static SymptomEntry? Read(VariantData variant, int code, FaultStatus status)
     {
         var specific = Possible(variant, code);
         if (specific.Count == 0)
@@ -35,7 +35,7 @@ public static class FaultSymptoms
     }
 
     /// <summary>Las causas concretas que BMW asocia a una avería, sin repetir.</summary>
-    public static IReadOnlyList<SymptomEntry> Possible(VariantData variant, ushort code) =>
+    public static IReadOnlyList<SymptomEntry> Possible(VariantData variant, int code) =>
     [
         .. Bits.Select(bit => variant.FaultTypes.TryGetValue((code, bit), out var type) ? type : (ushort)0)
             .Where(type => type != 0 && variant.TypeTexts.ContainsKey(type))

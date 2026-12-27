@@ -23,7 +23,7 @@ public sealed class KnowledgeBase
     private static readonly Lazy<KnowledgeBase> EmbeddedInstance =
         new(() => new KnowledgeBase(EmbeddedData.Load<File>("knowledge/")));
 
-    private readonly Dictionary<(string Sgbd, ushort Code), KnowledgeCard> _cards = [];
+    private readonly Dictionary<(string Sgbd, int Code), KnowledgeCard> _cards = [];
 
     public KnowledgeBase(IEnumerable<File> files)
     {
@@ -35,7 +35,7 @@ public sealed class KnowledgeBase
                     file.Source, file.Date, file.Reviewer);
                 foreach (var code in card.Codes)
                 {
-                    var number = ushort.Parse(code, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+                    var number = int.Parse(code, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
                     foreach (var sgbd in file.Variants)
                     {
                         if (!_cards.TryAdd((sgbd, number), entry))
@@ -50,7 +50,7 @@ public sealed class KnowledgeBase
 
     public static KnowledgeBase Embedded => EmbeddedInstance.Value;
 
-    public KnowledgeCard? Find(string sgbd, ushort code) => _cards.GetValueOrDefault((sgbd, code));
+    public KnowledgeCard? Find(string sgbd, int code) => _cards.GetValueOrDefault((sgbd, code));
 
-    public IReadOnlyCollection<(string Sgbd, ushort Code)> Covered => _cards.Keys;
+    public IReadOnlyCollection<(string Sgbd, int Code)> Covered => _cards.Keys;
 }

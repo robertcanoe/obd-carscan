@@ -1,4 +1,4 @@
-using ObdCarScan.Diagnostics.Modules;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Service.Live;
 using ObdCarScan.Service.Operations;
@@ -16,6 +16,7 @@ public sealed record CarCheck(string Id, string Text, Evidence? Declared, Eviden
 public sealed record InterlockValue(string Name, string Label, DateTimeOffset? ValidatedAt);
 
 /// <param name="Vehicle">El coche del que se habla, con el bastidor oculto; null si no se ha leído ninguno.</param>
+/// <param name="Checks">Vacía en un serie F: allí solo se contrastan los valores en vivo.</param>
 /// <param name="FirstClear">El primer borrado comprobado de este coche (hito 3).</param>
 /// <param name="Simulated">Con el simulador no hace falta declarar nada: no hay coche.</param>
 public sealed record MilestonesResponse(
@@ -48,6 +49,7 @@ public sealed class MilestoneViews(
             car is null ? null : Vin.Mask(car.Vin!),
             declared?.At,
             declared?.Passed == true,
+            !Declarable ? [] :
             [
                 Check("intervalsMatch", "Los intervalos de servicio coinciden con los del cuadro.", declared?.Intervals,
                     checks.Intervals),
@@ -62,14 +64,25 @@ public sealed class MilestoneViews(
                     checks.EngineCodes),
             ],
             Values(car),
-            first is null ? null : new FirstClear(first.At, E90Modules.Find((byte)first.Address).ShortName),
+            first is null ? null : new FirstClear(first.At, CarModel.E90.Module((byte)first.Address).ShortName),
             milestones.ChargerAvailable,
             options.Simulate);
     }
 
+    /// <summary>
+    /// De esas comprobaciones dependen los códigos P de la DDE y el borrado, que en un serie F no existen: allí solo se contrastan
+    /// los valores en vivo.
+    /// </summary>
+    private bool Declarable => session.Model.Protocol == DiagnosticProtocol.Kwp;
+
     /// <returns>Null, o por qué no se puede declarar.</returns>
     public string? Declare(Hito2Request request)
     {
+        if (!Declarable)
+        {
+            return "En este coche no hay nada que declarar: basta con contrastar los valores en vivo.";
+        }
+
         if (Car() is not { } car)
         {
             return NoCar;

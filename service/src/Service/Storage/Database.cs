@@ -11,7 +11,7 @@ public sealed class WrongDatabaseException(string message) : Exception(message);
 /// </summary>
 public sealed class Database
 {
-    public const int SchemaVersion = 7;
+    public const int SchemaVersion = 8;
 
     /// <summary>Cómo empieza el nombre de las copias que se guardan antes de actualizar los datos.</summary>
     public const string BeforeUpgrade = "antes-de-actualizar-v";
@@ -85,7 +85,21 @@ public sealed class Database
         }
 
         using var transaction = connection.BeginTransaction();
+        // Antes de la 8 los límites eran de un solo coche, y su clave no se puede cambiar sin rehacer la tabla.
+        var oneCar = version is > 0 and < 8 && connection.Query(
+            "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'threshold'", _ => 1).Count > 0;
+        if (oneCar)
+        {
+            connection.Execute("ALTER TABLE threshold RENAME TO threshold_e90");
+        }
+
         connection.Execute(Schema);
+        if (oneCar)
+        {
+            connection.Execute("INSERT INTO threshold(parameter, minimum, maximum) SELECT parameter, minimum, maximum FROM threshold_e90");
+            connection.Execute("DROP TABLE threshold_e90");
+        }
+
         // Las tablas recién creadas ya traen todas las columnas; a las de versiones anteriores se añaden las
         // que les falten.
         if (version > 0 && version < SchemaVersion)
@@ -98,6 +112,9 @@ public sealed class Database
             AddColumn(connection, "scan", "voltage", "REAL");
             AddColumn(connection, "scan", "note");
             AddColumn(connection, "telegram", "resent", "INTEGER");
+            // Hasta ahora solo había un modelo.
+            AddColumn(connection, "vehicle", "model", OneModel);
+            AddColumn(connection, "panel", "model", OneModel);
         }
 
         connection.Execute(
@@ -151,6 +168,8 @@ public sealed class Database
         }
     }
 
+    private const string OneModel = "TEXT NOT NULL DEFAULT 'e90'";
+
     private const string Schema = """
         CREATE TABLE IF NOT EXISTS origin(
             id INTEGER PRIMARY KEY CHECK(id = 1), kind TEXT NOT NULL CHECK(kind IN ('real', 'simulated')));
@@ -160,7 +179,7 @@ public sealed class Database
             BEGIN SELECT RAISE(ABORT, 'El origen de los datos no cambia'); END;
 
         CREATE TABLE IF NOT EXISTS vehicle(
-            id INTEGER PRIMARY KEY, vin TEXT UNIQUE, created_at TEXT NOT NULL);
+            id INTEGER PRIMARY KEY, vin TEXT UNIQUE, created_at TEXT NOT NULL, model TEXT NOT NULL DEFAULT 'e90');
         CREATE TABLE IF NOT EXISTS module(
             vehicle_id INTEGER NOT NULL REFERENCES vehicle(id), address INTEGER NOT NULL, sgbd TEXT,
             part_number TEXT, variant_index INTEGER, family TEXT, production_date TEXT, coding_index INTEGER,
@@ -205,9 +224,11 @@ public sealed class Database
             recording_id INTEGER NOT NULL REFERENCES recording(id) ON DELETE CASCADE, t_ms INTEGER NOT NULL,
             label TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS panel(
-            id INTEGER PRIMARY KEY, name TEXT NOT NULL, position INTEGER NOT NULL, parameters TEXT NOT NULL);
+            id INTEGER PRIMARY KEY, name TEXT NOT NULL, position INTEGER NOT NULL, parameters TEXT NOT NULL,
+            model TEXT NOT NULL DEFAULT 'e90');
         CREATE TABLE IF NOT EXISTS threshold(
-            parameter TEXT PRIMARY KEY, minimum REAL, maximum REAL);
+            model TEXT NOT NULL DEFAULT 'e90', parameter TEXT NOT NULL, minimum REAL, maximum REAL,
+            PRIMARY KEY(model, parameter));
         CREATE TABLE IF NOT EXISTS setting(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS cable_check(id INTEGER PRIMARY KEY, at TEXT NOT NULL, result_json TEXT NOT NULL);
 

@@ -1,9 +1,7 @@
 using System.Globalization;
 using ObdCarScan.Diagnostics.Faults;
-using ObdCarScan.Diagnostics.Modules;
 using ObdCarScan.Diagnostics.Profile;
 using ObdCarScan.Diagnostics.Protocol;
-using ObdCarScan.Diagnostics.Scanning;
 using ObdCarScan.Diagnostics.Sources;
 using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Live;
@@ -24,8 +22,10 @@ public sealed record ServiceItem(
 /// <param name="Problem">Por qué faltan sus intervalos, o null.</param>
 public sealed record ServiceSource(byte Address, string Module, DateTimeOffset? ReadAt, string? Problem);
 
-/// <summary>Los intervalos de DDE, DSC, KOMBI e IHKA juntos (F-41).</summary>
-public sealed record ServiceView(IReadOnlyList<ServiceItem> Items, IReadOnlyList<ServiceSource> Sources);
+/// <summary>Los intervalos que guardan las centralitas, juntos (F-41).</summary>
+/// <param name="Unsupported">Por qué no se leen en este coche, o null si se leen.</param>
+public sealed record ServiceView(
+    IReadOnlyList<ServiceItem> Items, IReadOnlyList<ServiceSource> Sources, string? Unsupported = null);
 
 public sealed record FilterValue(string Name, string Label, double Value, string? Unit, int Digits, bool Validated);
 
@@ -40,8 +40,12 @@ public sealed record FilterView(
     IReadOnlyList<int> LastRegenerationsKm, int? Request, int? Block, string? StatusRegister, string? Missing = null);
 
 /// <summary>Lo que se sabe del vehículo por los escaneos guardados.</summary>
-public sealed class VehicleViews(ScanStore store, ProfileManager profile, CatalogService catalog)
+public sealed class VehicleViews(ScanStore store, ProfileManager profile, CatalogService catalog, CarSelection cars)
 {
+    private const string UnknownIntervals =
+        "La aplicación no lee los intervalos de servicio de este coche: BMW cambió su formato en la serie F y no hay con qué " +
+        "comprobar cómo se interpreta. Míralos en el cuadro o en el iDrive, y apunta aquí lo que hagas.";
+
     private static readonly string[] MileageNames = ["IKMRE0", "IKMRE1", "IKMRE2", "IKMRE3", "IKMRE4"];
 
     public VehicleCard Card()
@@ -64,6 +68,12 @@ public sealed class VehicleViews(ScanStore store, ProfileManager profile, Catalo
 
     public ServiceView Service()
     {
+        var model = cars.Current;
+        if (model.IntervalModules.Count == 0)
+        {
+            return new([], [], UnknownIntervals);
+        }
+
         var vehicle = store.CurrentVehicle();
         var good = vehicle is null ? [] : store.LatestIntervals(vehicle.Id);
         var latest = vehicle is null ? [] : store.LatestReads(vehicle.Id);
@@ -72,9 +82,9 @@ public sealed class VehicleViews(ScanStore store, ProfileManager profile, Catalo
         var scanned = vehicle is not null && store.LatestFullScan(vehicle.Id) is not null;
         var items = new List<ServiceItem>();
         var sources = new List<ServiceSource>();
-        foreach (var address in Scanner.IntervalModules)
+        foreach (var address in model.IntervalModules)
         {
-            var name = E90Modules.Find(address).ShortName;
+            var name = model.Module(address).ShortName;
             var attempt = latest.FirstOrDefault(r => r.Module.Address == address)?.Module;
             var read = good.FirstOrDefault(r => r.Address == address);
             var problem = attempt switch
@@ -156,7 +166,7 @@ public sealed class VehicleViews(ScanStore store, ProfileManager profile, Catalo
             { Status: ResultStatus.Ok, Immature: true } =>
                 $"Los datos de BMW de tu DDE ({engine.Sgbd}) son provisionales: no se leen valores con ellos.",
             { Status: ResultStatus.Ok, Sgbd: null } => profile.Store is null
-                ? "Genera el perfil del E90 en Conexión y vuelve a escanear."
+                ? "Genera los datos de BMW en Conexión y vuelve a escanear."
                 : "No se reconoce la variante de tu DDE: no se sabe cómo leer sus valores.",
             { Status: ResultStatus.Ok } => "La DDE no dio los valores del filtro.",
             not null => "La DDE no contestó en el último escaneo.",

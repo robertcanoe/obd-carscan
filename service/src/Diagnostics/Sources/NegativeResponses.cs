@@ -1,6 +1,6 @@
 namespace ObdCarScan.Diagnostics.Sources;
 
-/// <summary>Textos para los códigos de rechazo de KWP2000 (<c>7F</c>).</summary>
+/// <summary>Textos para los códigos de rechazo (<c>7F</c>). Los que se usan son los mismos en KWP2000 y en UDS.</summary>
 public static class NegativeResponses
 {
     public static string Describe(byte code) => code switch

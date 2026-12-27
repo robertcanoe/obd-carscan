@@ -1,8 +1,7 @@
 namespace ObdCarScan.Diagnostics.Protocol;
 
 /// <summary>
-/// Las únicas peticiones que la fuente de base de datos sabe enviar (anexo E del roadmap). No se
-/// construye ninguna otra.
+/// Las únicas peticiones que se envían a un serie E (KWP2000). No se construye ninguna otra.
 /// </summary>
 public static class KwpRequests
 {
@@ -20,7 +19,7 @@ public static class KwpRequests
 
     public static byte[] ClearFaults => [0x14, 0xFF, 0xFF];
 
-    public static byte[] FaultDetail(ushort code) => [0x17, (byte)(code >> 8), (byte)code];
+    public static byte[] FaultDetail(int code) => [0x17, (byte)(code >> 8), (byte)code];
 
     public static byte[] LiveDefine(IReadOnlyList<ushort> ids)
     {
@@ -39,27 +38,6 @@ public static class KwpRequests
         }
 
         return request;
-    }
-
-    /// <summary>
-    /// Si una respuesta positiva es de esa petición: servicio + <c>0x40</c> y, en los servicios que lo repiten, el mismo
-    /// identificador. Una rezagada de otra petición del mismo servicio no vale.
-    /// </summary>
-    public static bool IsAnswerTo(ReadOnlySpan<byte> request, ReadOnlySpan<byte> data)
-    {
-        if (data.IsEmpty || data[0] != (byte)(request[0] + 0x40))
-        {
-            return false;
-        }
-
-        return request[0] switch
-        {
-            0x1A or 0x2C => data.Length >= 2 && data[1] == request[1],
-            0x22 => data.Length >= 3 && data[1] == request[1] && data[2] == request[2],
-            // 57 00 es «sin detalle»: no repite el código.
-            0x17 => data.Length >= 2 && (data[1] == 0 || (data.Length >= 4 && data[2] == request[1] && data[3] == request[2])),
-            _ => true,
-        };
     }
 
     /// <summary>Máximo de parámetros por petición (T-302).</summary>

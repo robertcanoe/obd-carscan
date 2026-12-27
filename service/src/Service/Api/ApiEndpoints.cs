@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.AspNetCore.Http.HttpResults;
 using ObdCarScan.Diagnostics.Faults;
 using ObdCarScan.Diagnostics.Policy;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Cable;
 using ObdCarScan.Service.Connection;
 using ObdCarScan.Service.Faults;
@@ -16,6 +17,7 @@ using ObdCarScan.Service.Scans;
 using ObdCarScan.Service.Session;
 using ObdCarScan.Service.Storage;
 using ObdCarScan.Service.Telemetry;
+using ObdCarScan.Service.Vehicle;
 using ObdCarScan.Service.Worker;
 
 namespace ObdCarScan.Service.Api;
@@ -83,6 +85,38 @@ public static class ApiEndpoints
             }));
         });
 
+        control.MapPut("/car", async Task<Results<Ok<CarView>, BadRequest<ErrorResponse>, Conflict<ErrorResponse>>> (
+            CarRequest request, CarSelection cars, DiagnosisWorker worker, DiagnosisSession session, ScanService scans,
+            OperationService operations, CableCheckService checks, RecordingService recordings, TelemetryService telemetry) =>
+        {
+            if (CarModel.Find(request.Id) is not { } model)
+            {
+                return TypedResults.BadRequest(new ErrorResponse("No se conoce ese coche."));
+            }
+
+            if (model != cars.Current)
+            {
+                if (scans.Running || operations.Busy || checks.Running)
+                {
+                    return TypedResults.Conflict(new ErrorResponse("Espera a que termine lo que está en curso."));
+                }
+
+                if (recordings.Current is not null)
+                {
+                    return TypedResults.Conflict(new ErrorResponse("Detén antes la grabación."));
+                }
+
+                telemetry.Unsubscribe();
+                await worker.Run("change-car", JobPriority.Read, () =>
+                {
+                    session.ChangeCar(model);
+                    return true;
+                });
+            }
+
+            return TypedResults.Ok(CarView.From(cars.Current));
+        });
+
         api.MapGet("/ports", (IPortScanner ports) => TypedResults.Ok(ports.Scan()));
 
         control.MapPost("/cable-checks", Results<Accepted<JobStarted>, Conflict<ErrorResponse>> (
@@ -119,12 +153,11 @@ public static class ApiEndpoints
                 ? TypedResults.Accepted("/api/profile")
                 : TypedResults.Conflict(new ErrorResponse("Ya se está generando.")));
 
-        api.MapGet("/settings", (SettingsStore settings, ProfileManager profile, DiagnosisSession session) =>
-            TypedResults.Ok(Settings(settings, profile, session)));
+        api.MapGet("/settings", (SettingsStore settings, DiagnosisSession session) =>
+            TypedResults.Ok(Settings(settings, session)));
 
         control.MapPut("/settings", Results<Ok<SettingsResponse>, BadRequest<ErrorResponse>> (
-            SettingsRequest request, SettingsStore settings, ProfileManager profile, DiagnosisSession session,
-            LogStore log) =>
+            SettingsRequest request, SettingsStore settings, DiagnosisSession session, LogStore log) =>
         {
             if (!string.IsNullOrWhiteSpace(request.BmwFolder) && !Directory.Exists(request.BmwFolder))
             {
@@ -133,7 +166,7 @@ public static class ApiEndpoints
 
             settings.Set(BmwFolderKey, string.IsNullOrWhiteSpace(request.BmwFolder) ? null : request.BmwFolder);
             log.Audit("ajustes", new { carpetaBmw = !string.IsNullOrWhiteSpace(request.BmwFolder) });
-            return TypedResults.Ok(Settings(settings, profile, session));
+            return TypedResults.Ok(Settings(settings, session));
         });
 
         control.MapPost("/scans", Results<Accepted<JobStarted>, BadRequest<ErrorResponse>, Conflict<ErrorResponse>> (
@@ -189,7 +222,7 @@ public static class ApiEndpoints
             log.Audit("informe de comparación", new { antes = from, despues = to });
             var html = ComparisonReport.Write(before, after, diff, time.GetLocalNow(), database.Origin);
             return TypedResults.File(Encoding.UTF8.GetBytes(html), "text/html; charset=utf-8", database.Origin.FileName(
-                $"comparacion-e90-{before.StartedAt.ToLocalTime():yyyyMMdd-HHmm}-{after.StartedAt.ToLocalTime():yyyyMMdd-HHmm}.html"));
+                $"comparacion-{after.Car.Id}-{before.StartedAt.ToLocalTime():yyyyMMdd-HHmm}-{after.StartedAt.ToLocalTime():yyyyMMdd-HHmm}.html"));
         });
 
         api.MapGet("/scans/{id:long}/csv", Results<FileContentHttpResult, NotFound> (
@@ -203,7 +236,7 @@ public static class ApiEndpoints
             log.Audit("averías en CSV", new { escaneo = id });
             // Con la marca de orden de bytes, las hojas de cálculo reconocen los acentos.
             return TypedResults.File([.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(ScanCsv.Write(scan, database.Origin))],
-                "text/csv; charset=utf-8", database.Origin.FileName($"averias-e90-{scan.StartedAt.ToLocalTime():yyyyMMdd-HHmm}.csv"));
+                "text/csv; charset=utf-8", database.Origin.FileName($"averias-{scan.Car.Id}-{scan.StartedAt.ToLocalTime():yyyyMMdd-HHmm}.csv"));
         });
 
         control.MapPut("/scans/{id:long}/note", Results<NoContent, NotFound, BadRequest<ErrorResponse>> (
@@ -229,7 +262,7 @@ public static class ApiEndpoints
             log.Audit("informe", new { escaneo = id, conBastidor = number is not null });
             var html = HtmlReport.Write(scan, number, time.GetLocalNow(), database.Origin);
             return TypedResults.File(Encoding.UTF8.GetBytes(html), "text/html; charset=utf-8",
-                database.Origin.FileName($"informe-e90-{scan.StartedAt.ToLocalTime():yyyyMMdd-HHmm}.html"));
+                database.Origin.FileName($"informe-{scan.Car.Id}-{scan.StartedAt.ToLocalTime():yyyyMMdd-HHmm}.html"));
         });
 
         api.MapGet("/modules", (DiagnosisViews views) => TypedResults.Ok(views.Inventory()));
@@ -279,18 +312,19 @@ public static class ApiEndpoints
     private static byte? ParseAddress(string text) =>
         byte.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var address) ? address : null;
 
-    private static SettingsResponse Settings(SettingsStore settings, ProfileManager profile, DiagnosisSession session)
+    private static SettingsResponse Settings(SettingsStore settings, DiagnosisSession session)
     {
         var folder = settings.Get<string>(BmwFolderKey);
         var sgbds = session.KnownModules.Select(session.SgbdAt).OfType<string>().ToList();
-        return new SettingsResponse(folder, BmwFiles.Missing(folder, profile.Store, sgbds));
+        return new SettingsResponse(folder, BmwFiles.Missing(folder, session.Model, sgbds));
     }
 }
 
 /// <summary>El estado que la interfaz necesita al arrancar.</summary>
 public sealed class AppState(
-    DiagnosisSession session, ProfileManager profile, TelemetryService telemetry, RecordingService recordings, WriteLock writes)
+    DiagnosisSession session, ProfileManager profile, TelemetryService telemetry, RecordingService recordings, WriteLock writes,
+    CarSelection cars)
 {
     public AppStateResponse Current() =>
-        new(AppInfo.Version, !writes.IsOpen, session.Snapshot, profile.Status, telemetry.Selection, recordings.Current);
+        new(AppInfo.Version, !writes.IsOpen, CarView.From(cars.Current), CarView.All, session.Snapshot, profile.Status, telemetry.Selection, recordings.Current);
 }

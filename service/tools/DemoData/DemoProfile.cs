@@ -1,10 +1,11 @@
 using ObdCarScan.CableSimulator;
 using ObdCarScan.Diagnostics.Profile;
+using ObdCarScan.Diagnostics.Vehicle;
 
 namespace ObdCarScan.DemoData;
 
 /// <summary>
-/// Perfil mínimo para el coche simulado. Nombres, textos y datos inventados; las escalas de los
+/// Perfil mínimo para los coches simulados. Nombres, textos y datos inventados; las escalas de los
 /// ejemplos del anexo E y los parámetros del anexo A sirven para reproducir sus resultados.
 /// </summary>
 public static class DemoProfile
@@ -19,18 +20,17 @@ public static class DemoProfile
     public static VariantData Variant(string sgbd) =>
         Store.Variant(sgbd) ?? throw new InvalidOperationException($"Falta la variante {sgbd}.");
 
-    public static SimulatedCar CreateCar() => SimulatedCar.CreateDemo(sgbd => Store.Variant(sgbd));
+    /// <summary>El E90 simulado.</summary>
+    public static SimulatedCar CreateCar() => CreateCar(CarModel.E90);
 
-    /// <summary>El mismo coche con otra variante de DDE.</summary>
-    public static SimulatedCar CarWithEngine(string sgbd, ushort index)
+    public static SimulatedCar CreateCar(CarModel model) => SimulatedCar.CreateDemo(model, sgbd => Store.Variant(sgbd));
+
+    /// <summary>El E90 con otra variante de DDE.</summary>
+    public static SimulatedCar CarWithEngine(string sgbd, ushort index) => CreateCar().With(new SimulatedEcu(0x12,
+        SimulatedCar.Identification(9_999_003, index, "WB", new DateOnly(2009, 3, 12), 0x05))
     {
-        var engine = new SimulatedEcu(0x12,
-            SimulatedCar.Identification(9_999_003, index, "WB", new DateOnly(2009, 3, 12), 0x05))
-        {
-            VariantSource = () => Variant(sgbd),
-        };
-        return new SimulatedCar(CreateCar().Ecus.Select(e => e.Address == 0x12 ? engine : e));
-    }
+        VariantSource = () => Variant(sgbd),
+    });
 
     private static (string, ProfileStore) Build()
     {
@@ -61,6 +61,7 @@ public static class DemoProfile
         AnnexExamples(s);
         Symptoms(s);
         Services(s);
+        Touring(s);
         s.Table("t_pcod", "PCODETEXTE", ["PCODE", "STRING", "TEXT"],
             ["0x0299", "P0299", "Prueba: presión de sobrealimentación baja"],
             ["0x2002", "P2002", "Prueba: eficiencia del filtro de partículas"]);
@@ -192,6 +193,82 @@ public static class DemoProfile
 
         s.Services("pdc_87");
     }
+
+    /// <summary>
+    /// Las centralitas del F31. Su DDE publica los mismos valores que la del E90, con otros identificadores: aquí van tal cual los
+    /// da BMW, porque también se comprueba que solo se piden los de su tramo.
+    /// </summary>
+    private static void Touring(MiniSource s)
+    {
+        const string dde = "d72n47a0";
+        foreach (var (sgbd, address, index) in new (string, byte, int)[]
+        {
+            ("acsm4", 0x01, 0x0F16E0), ("hkfm11", 0x0D, 0x0F1738), ("zgw_01", 0x10, 0x0F1310), (dde, 0x12, 0x0F1740),
+            ("icm_25", 0x1C, 0x0F1650), ("dsc_25", 0x29, 0x0F1860), ("eps_20", 0x30, 0x0F1800), ("fem_20", 0x40, 0x0F16B0),
+            ("fzd_20", 0x56, 0x0F16D0), ("komb25", 0x60, 0x0F1634), ("entrynav", 0x63, 0x0F1BE0), ("zbel20", 0x67, 0x0F18B0),
+            ("rem_20", 0x72, 0x0F16C0), ("ihka20", 0x78, 0x0F17C0),
+        })
+        {
+            s.Variant(sgbd).RouteUds(sgbd, address, index).UdsServices(sgbd);
+        }
+
+        s.Engine(dde, "N47");
+        // Otro motor de la misma generación: no puede ser el del F31 y no debe entrar en el perfil.
+        s.Variant("motor_ajeno").RouteUds("motor_ajeno", 0x12, 0x0F9990).Engine("motor_ajeno", "N55");
+
+        s.Fault(dde, 0x242000, "Prueba: bujía de precalentamiento del cilindro 1, circuito abierto")
+            .Fault(dde, 0x24E200, "Prueba: termostato, temperatura demasiado baja")
+            .Fault("fem_20", 0x80402F, "Prueba: batería muy descargada")
+            .Fault("rem_20", 0x804840, "Prueba: contacto del portón")
+            .Fault("entrynav", 0xB7F80F, "Prueba: antena GPS, circuito abierto")
+            .Info("zgw_01", 0x100001, "Prueba: entrada informativa");
+        s.Table(dde, "FUMWELTTEXTE", UwColumns,
+            ["0x5955", "Prueba régimen", "rpm", "-", "unsigned int", "-", "0.5", "1", "0"],
+            ["0x5205", "Prueba temperatura del motor", "degC", "-", "unsigned char", "-", "1", "1", "-40"],
+            ["0x4202", "Prueba tensión de la batería", "mV", "-", "unsigned char", "-", "100", "1", "0"],
+            ["0x4848", "Prueba temperatura del aire", "degC", "-", "unsigned char", "-", "1", "1", "-50"],
+            ["0x4C16", "Prueba velocidad", "km/h", "-", "unsigned char", "-", "1", "1", "0"],
+            // Un bloque interno de tres bytes sin escala, y uno que nadie sabe cuánto ocupa.
+            ["0x4F00", "Prueba bloque interno", "-", "-", "3", "-", "-", "-", "-"],
+            ["0x4F01", "Prueba dato sin tamaño", "-", "-", "data[n]", "-", "-", "-", "-"]);
+        s.Table("fem_20", "FUMWELTTEXTE", UwColumns,
+            ["0x4040", "Prueba tensión de a bordo", "V", "-", "unsigned char", "-", "1", "1", "0"],
+            ["0x4041", "Prueba estado del contacto", "0-n", "-", "0xFF", "TAB_CONTACTO", "1", "1", "0"],
+            ["0x4060", "Prueba temperatura exterior", "degC", "-", "unsigned char", "-", "1", "1", "-40"]);
+        s.Table("fem_20", "TAB_CONTACTO", ["WERT", "TEXT"], ["0x00", "quitado"], ["0x01", "puesto"]);
+        s.Table(dde, "SG_FUNKTIONEN",
+            [
+                "ARG", "ID", "RESULTNAME", "INFO", "EINHEIT", "LABEL", "L/H", "DATENTYP", "NAME", "MUL", "DIV", "ADD", "SG_ADR",
+                "SERVICE", "ARG_TABELLE", "RES_TABELLE",
+            ],
+            [
+                .. Parameters().Select(p => Reading(p[0]!, TouringIds[p[0]!], p[2]!, p[4]!, p[5]!, p[7]!)),
+                // Lo que no es un valor suelto: una orden, una lectura con argumentos y una que devuelve una tabla.
+                ["ORDEN", "0x4F10", "-", "Prueba orden", "-", "-", "-", "-", "-", "-", "-", "-", "12", "31", "-", "-"],
+                ["CON_ARG", "0x4F11", "-", "Prueba argumentos", "-", "-", "-", "unsigned int", "-", "1", "1", "0", "12", "22", "ARG_X", "-"],
+                ["CON_TABLA", "0x4F12", "-", "Prueba tabla", "-", "-", "-", "unsigned int", "-", "1", "1", "0", "12", "22", "-", "RES_X"],
+            ]);
+    }
+
+    private static string?[] Reading(string name, int id, string type, string unit, string mul, string add) =>
+    [
+        name, $"0x{id:X4}", $"STAT_{name}_WERT", $"Prueba {name}", unit, name, "-", type, "-", mul, "-", add, "12", "22;2C", "-", "-",
+    ];
+
+    /// <summary>Los identificadores de esos mismos valores en la DDE del F31.</summary>
+    private static readonly Dictionary<string, int> TouringIds = new()
+    {
+        ["INMOT"] = 0x5955, ["OBD_PID0D_VehV_vSens"] = 0x520D, ["IFPWG"] = 0x4232, ["OBD_PID05_CEngDsT_tSens"] = 0x5205,
+        ["ITMOT"] = 0x4BC3, ["ITOEL"] = 0x4517, ["ITKRS"] = 0x4459, ["ITLAL"] = 0x4843, ["ITUMG"] = 0x50A6, ["IUBAT2"] = 0x4200,
+        ["IIBAT"] = 0x4286, ["IPLAD"] = 0x4841, ["SPLAD"] = 0x42C8, ["IPUMG"] = 0x4CF0, ["IPRDR"] = 0x4746, ["SPRDR"] = 0x4715,
+        ["OBD_PID10_AFS_dmSens"] = 0x5210, ["ILMMG"] = 0x47DD, ["SLMMG"] = 0x4872, ["IMEIA"] = 0x45D4, ["IMOAK"] = 0x48A5,
+        ["IAAGR"] = 0x4C8D, ["ITAVO"] = 0x44F2, ["ITAVP1"] = 0x44EF, ["IPDIP"] = 0x44F8, ["IMRUP"] = 0x44BE, ["IMPAS"] = 0x44C1,
+        ["IDSLRE"] = 0x44BF, ["IKMZWREG"] = 0x44C7, ["PFltRgn_numRgn"] = 0x44BB, ["CoEOM_stOpModeAct"] = 0x467E,
+        ["ISRBF"] = 0x44C2, ["PCBS_lDistanceOut"] = 0x4C78, ["ISOED"] = 0x4B61, ["ISKME"] = 0x46B1, ["IKMRE0"] = 0x44D1,
+        ["IKMRE1"] = 0x44D2, ["IKMRE2"] = 0x44D3, ["IKMRE3"] = 0x44D4, ["IKMRE4"] = 0x44D5, ["PFltRgn_tiSnceRgn"] = 0x44B7,
+        ["PFltRgn_ctRgnSucEEP_mp"] = 0x44B8, ["PCBS_lSumDPFChng"] = 0x4C79, ["IUBAT"] = 0x5242, ["IVKMH"] = 0x4C14,
+        ["OBD_PID0C_Epm_nEngRaw"] = 0x520C, ["T15_stRaw"] = 0x4FAD,
+    };
 
     /// <summary>Los parámetros del anexo A (nombre, identificador, tipo, unidad y escala).</summary>
     private static string?[][] Parameters()

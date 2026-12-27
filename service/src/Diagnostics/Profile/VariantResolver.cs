@@ -16,7 +16,7 @@ public static partial class VariantResolver
     private static partial Regex E8xE9xChassis();
 
     public static VariantMatch Resolve(
-        IReadOnlyList<RoutingEntry> routing, byte address, ushort variantIndex, string? family)
+        IReadOnlyList<RoutingEntry> routing, byte address, int variantIndex, string? family)
     {
         // Una familia distinta descarta el candidato: es otra centralita aunque coincida el índice.
         var candidates = routing

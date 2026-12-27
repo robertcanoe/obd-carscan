@@ -21,7 +21,7 @@ public sealed class DecoderTests
         Assert.Equal(0x0040, identification.VariantIndex);
         Assert.Equal("WB", identification.Family);
         Assert.Equal(new DateOnly(2009, 3, 12), identification.ProductionDate);
-        Assert.Equal(0x05, identification.Supplier);
+        Assert.Equal((byte)0x05, identification.Supplier);
         Assert.Equal(["01.02.03", "04.05.06", "07.08.09"], identification.SoftwareVersions);
     }
 

@@ -1,5 +1,5 @@
 using Microsoft.Data.Sqlite;
-using ObdCarScan.Diagnostics.Modules;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Diagnostics.Scanning;
@@ -143,7 +143,7 @@ public sealed partial class OperationService
                 if (!_announced)
                 {
                     Service._operations.WillSend(
-                        Id, pending.Address, E90Modules.Find(pending.Address).ShortName, pending.CopyScanId);
+                        Id, pending.Address, CarModel.E90.Module(pending.Address).ShortName, pending.CopyScanId);
                     _announced = true;
                 }
             }

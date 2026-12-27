@@ -1,4 +1,4 @@
-using ObdCarScan.Diagnostics.Modules;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Service.Storage;
 
@@ -23,7 +23,7 @@ public sealed class CarChecks(Database database)
             """,
             vehicleId,
             text => "Intervalos de " + string.Join(", ", text.Split(',')
-                .Select(a => E90Modules.Find(byte.Parse(a, System.Globalization.CultureInfo.InvariantCulture)).ShortName))),
+                .Select(a => CarModel.E90.Module(byte.Parse(a, System.Globalization.CultureInfo.InvariantCulture)).ShortName))),
         "Falta un escaneo de este coche con los intervalos de servicio leídos.");
 
     public CheckEvidence Scan(long vehicleId) => Found(

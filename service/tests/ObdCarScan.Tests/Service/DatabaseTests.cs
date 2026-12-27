@@ -1,5 +1,8 @@
 using Microsoft.Data.Sqlite;
+using ObdCarScan.Diagnostics.Vehicle;
+using ObdCarScan.Service.Live;
 using ObdCarScan.Service.Storage;
+using ObdCarScan.Tests.Support;
 
 namespace ObdCarScan.Tests.Service;
 
@@ -30,7 +33,7 @@ public sealed class DatabaseTests
 
         var database = new Database(path, DataOrigin.Real);
         database.Initialize();
-        var scans = new ScanStore(database, TimeProvider.System).List();
+        var scans = Cars.Scans(database).List();
 
         var scan = Assert.Single(scans);
         Assert.Equal(1234, scan.OdometerKm);
@@ -115,6 +118,62 @@ public sealed class DatabaseTests
         Directory.Delete(directory, recursive: true);
     }
 
+    /// <summary>Hasta la 7 solo había un coche: lo guardado, con sus paneles y sus límites, es del E90.</summary>
+    [Fact]
+    public void Lo_guardado_cuando_solo_habia_un_coche_sigue_siendo_del_E90()
+    {
+        var directory = Directory.CreateTempSubdirectory("obd-carscan-db-").FullName;
+        var path = Path.Combine(directory, "v7.sqlite");
+        var old = new Database(path, DataOrigin.Real, pooled: false);
+        old.Initialize();
+        using (var connection = new SqliteConnection($"Data Source={path};Pooling=False"))
+        {
+            // La base de ahora, con las tablas como eran en la 7.
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                DROP TABLE threshold;
+                CREATE TABLE threshold(parameter TEXT PRIMARY KEY, minimum REAL, maximum REAL);
+                INSERT INTO threshold VALUES ('ITOEL', NULL, 120);
+                ALTER TABLE panel DROP COLUMN model;
+                INSERT INTO panel(name, position, parameters) VALUES ('Mío', 0, '["INMOT"]');
+                ALTER TABLE vehicle DROP COLUMN model;
+                INSERT INTO vehicle(id, vin, created_at) VALUES (1, 'VINDEPRUEBA00000A', '2026-12-01T10:00:00+00:00');
+                INSERT INTO scan(id, vehicle_id, started_at, complete) VALUES (1, 1, '2026-12-01T10:00:00+00:00', 1);
+                PRAGMA user_version=7;
+                """;
+            command.ExecuteNonQuery();
+        }
+
+        var database = new Database(path, DataOrigin.Real, pooled: false);
+        database.Initialize();
+        var cars = Cars.In(database);
+        var scans = new ScanStore(database, TimeProvider.System, cars);
+        var panels = new PanelStore(database, cars);
+        var thresholds = new ThresholdStore(database, cars);
+
+        Assert.Equal(CarModel.E90, scans.CurrentVehicle()!.Model);
+        Assert.Single(scans.List());
+        Assert.Equal("Mío", Assert.Single(panels.Get().Panels).Name);
+        Assert.Equal(new Threshold("ITOEL", null, 120), Assert.Single(thresholds.List()));
+
+        cars.Select(CarModel.F31);
+
+        Assert.Null(scans.CurrentVehicle());
+        Assert.Empty(scans.List());
+        Assert.False(panels.Get().Custom);
+        Assert.Empty(thresholds.List());
+        // Los límites de uno no pisan los del otro, aunque sean del mismo valor.
+        Assert.Null(thresholds.Replace([new Threshold("ITOEL", null, 110)]));
+        cars.Select(CarModel.E90);
+        Assert.Equal(120, Assert.Single(thresholds.List()).Maximum);
+
+        // Y volver a abrirla no repite nada.
+        new Database(path, DataOrigin.Real, pooled: false).Initialize();
+        Assert.Equal(120, Assert.Single(thresholds.List()).Maximum);
+        Directory.Delete(directory, recursive: true);
+    }
+
     [Fact]
     public void Una_base_de_la_version_2_recibe_los_intervalos_y_el_filtro()
     {
@@ -146,7 +205,7 @@ public sealed class DatabaseTests
 
         var database = new Database(path, DataOrigin.Real);
         database.Initialize();
-        var store = new ScanStore(database, TimeProvider.System);
+        var store = Cars.Scans(database);
 
         var module = Assert.Single(store.Get(1)!.Result.Modules);
         Assert.Equal("d71n47c0", module.Sgbd);

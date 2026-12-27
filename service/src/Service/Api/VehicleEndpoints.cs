@@ -129,9 +129,11 @@ public static class VehicleEndpoints
 
         api.MapGet("/maintenance/export", (MaintenanceStore book) => TypedResults.Ok(book.Export()));
 
-        api.MapGet("/maintenance/report", (MaintenanceStore book, Database database, TimeProvider time) =>
-            TypedResults.File(Encoding.UTF8.GetBytes(MaintenanceReport.Write(book.View(), time.GetLocalNow(), database.Origin)),
-                "text/html; charset=utf-8", database.Origin.FileName($"libro-e90-{time.GetLocalNow():yyyyMMdd}.html")));
+        api.MapGet("/maintenance/report", (MaintenanceStore book, CarSelection cars, Database database, TimeProvider time) =>
+            TypedResults.File(
+                Encoding.UTF8.GetBytes(MaintenanceReport.Write(book.View(), cars.Current, time.GetLocalNow(), database.Origin)),
+                "text/html; charset=utf-8",
+                database.Origin.FileName($"libro-{cars.Current.Id}-{time.GetLocalNow():yyyyMMdd}.html")));
 
         control.MapPost("/maintenance/import", Results<Ok<ImportResult>, BadRequest<ErrorResponse>> (
             MaintenanceExport data, MaintenanceStore book, LogStore log) =>

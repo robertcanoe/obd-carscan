@@ -63,7 +63,7 @@ public sealed class PortFailureTests
         Assert.All(results.Where(r => !r.IsOk),
             r => Assert.True(r.Status is ExchangeStatus.CableError or ExchangeStatus.CommError or ExchangeStatus.NoResponse, $"{r.Status}: {r.Error}"));
         // Lo que se da por bueno es la respuesta entera, no un trozo.
-        Assert.All(results.Where(r => r is { IsOk: true, Address: 0x12 }), r => Assert.True(KwpRequests.IsAnswerTo(r.Request, r.Response)));
+        Assert.All(results.Where(r => r is { IsOk: true, Address: 0x12 }), r => Assert.True(Answers.IsAnswerTo(r.Request, r.Response)));
 
         port.Repair();
         Assert.True(bus.Send(0x12, KwpRequests.Identification, ExchangeOptions.Unattended).IsOk);

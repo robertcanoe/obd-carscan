@@ -1,10 +1,11 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using Microsoft.Data.Sqlite;
+using ObdCarScan.Diagnostics.Vehicle;
 
 namespace ObdCarScan.Diagnostics.Profile;
 
-public sealed record RoutingEntry(byte Address, ushort VariantIndex, string? Family, string Sgbd, string Chassis);
+public sealed record RoutingEntry(byte Address, int VariantIndex, string? Family, string Sgbd, string Chassis);
 
 public sealed record PcodeText(string Code, string Text);
 
@@ -98,7 +99,7 @@ public sealed class ProfileStore
         var entries = new List<RoutingEntry>();
         while (reader.Read())
         {
-            entries.Add(new RoutingEntry((byte)reader.GetInt64(0), (ushort)reader.GetInt64(1),
+            entries.Add(new RoutingEntry((byte)reader.GetInt64(0), reader.GetInt32(1),
                 reader.IsDBNull(2) ? null : reader.GetString(2), reader.GetString(3), reader.GetString(4)));
         }
 
@@ -115,8 +116,9 @@ public sealed class ProfileStore
         string fingerprint;
         DocumentedServices services;
         string? extendedGroups;
+        DiagnosticProtocol protocol;
         using (var reader = Query(connection,
-            "SELECT ecu_name, revision, comment, immature, fingerprint, services, extended_groups FROM variant " +
+            "SELECT ecu_name, revision, comment, immature, fingerprint, services, extended_groups, protocol FROM variant " +
             "WHERE sgbd = $p0", sgbd))
         {
             if (!reader.Read())
@@ -131,34 +133,36 @@ public sealed class ProfileStore
             fingerprint = reader.GetString(4);
             services = (DocumentedServices)reader.GetInt32(5);
             extendedGroups = reader.IsDBNull(6) ? null : reader.GetString(6);
+            protocol = reader.GetString(7) == "uds" ? DiagnosticProtocol.Uds : DiagnosticProtocol.Kwp;
         }
 
-        var faultTexts = new Dictionary<ushort, string>();
-        var infoTexts = new Dictionary<ushort, string>();
+        var faultTexts = new Dictionary<int, string>();
+        var infoTexts = new Dictionary<int, string>();
         var symptomTexts = new Dictionary<ushort, string>();
         var typeTexts = new Dictionary<ushort, string>();
         using (var reader = Query(connection, "SELECT kind, code, text FROM text WHERE sgbd = $p0", sgbd))
         {
             while (reader.Read())
             {
-                var target = reader.GetString(0) switch
+                var code = reader.GetInt32(1);
+                var text = reader.GetString(2);
+                _ = reader.GetString(0) switch
                 {
-                    "fault" => faultTexts,
-                    "info" => infoTexts,
-                    "symptom" => symptomTexts,
-                    "type" => typeTexts,
-                    _ => null,
+                    "fault" => faultTexts.TryAdd(code, text),
+                    "info" => infoTexts.TryAdd(code, text),
+                    "symptom" => symptomTexts.TryAdd((ushort)code, text),
+                    "type" => typeTexts.TryAdd((ushort)code, text),
+                    _ => false,
                 };
-                target?.TryAdd((ushort)reader.GetInt64(1), reader.GetString(2));
             }
         }
 
-        var faultTypes = new Dictionary<(ushort Code, byte Bit), ushort>();
+        var faultTypes = new Dictionary<(int Code, byte Bit), ushort>();
         using (var reader = Query(connection, "SELECT code, bit, type FROM fault_type WHERE sgbd = $p0", sgbd))
         {
             while (reader.Read())
             {
-                faultTypes.TryAdd(((ushort)reader.GetInt64(0), (byte)reader.GetInt64(1)), (ushort)reader.GetInt64(2));
+                faultTypes.TryAdd((reader.GetInt32(0), (byte)reader.GetInt64(1)), (ushort)reader.GetInt64(2));
             }
         }
 
@@ -172,7 +176,7 @@ public sealed class ProfileStore
             }
         }
 
-        var lists = new Dictionary<ushort, IReadOnlyList<ushort>>();
+        var lists = new Dictionary<int, IReadOnlyList<ushort>>();
         IReadOnlyList<ushort>? defaultList = null;
         using (var reader = Query(connection, "SELECT code, uws FROM env_list WHERE sgbd = $p0", sgbd))
         {
@@ -185,14 +189,14 @@ public sealed class ProfileStore
                 }
                 else
                 {
-                    lists.TryAdd((ushort)reader.GetInt64(0), ids);
+                    lists.TryAdd(reader.GetInt32(0), ids);
                 }
             }
         }
 
         var environment = new Dictionary<ushort, EnvironmentDefinition>();
         using (var reader = Query(connection,
-            "SELECT uw, name, unit, type, little_endian, list_table, mul, div, off FROM env_def WHERE sgbd = $p0", sgbd))
+            "SELECT uw, name, unit, type, little_endian, list_table, mul, div, off, bytes FROM env_def WHERE sgbd = $p0", sgbd))
         {
             while (reader.Read())
             {
@@ -200,7 +204,10 @@ public sealed class ProfileStore
                 environment[id] = new EnvironmentDefinition(id, reader.GetString(1),
                     reader.IsDBNull(2) ? null : reader.GetString(2), reader.GetString(3), reader.GetInt64(4) != 0,
                     reader.IsDBNull(5) ? null : reader.GetString(5), reader.GetDouble(6), reader.GetDouble(7),
-                    reader.GetDouble(8));
+                    reader.GetDouble(8))
+                {
+                    Bytes = reader.IsDBNull(9) ? null : reader.GetInt32(9),
+                };
             }
         }
 
@@ -265,6 +272,7 @@ public sealed class ProfileStore
             Revision = revision,
             Comment = comment,
             IsImmature = immature,
+            Protocol = protocol,
             Fingerprint = fingerprint,
             FaultTexts = faultTexts,
             InfoTexts = infoTexts,

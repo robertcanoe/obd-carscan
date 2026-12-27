@@ -7,11 +7,8 @@ namespace ObdCarScan.Service.Faults;
 
 public sealed record FaultStatusView(int Raw, FaultPresence Presence, bool TestNotCompleted, bool WarningLamp, bool Present)
 {
-    public static FaultStatusView From(byte raw)
-    {
-        var status = new FaultStatus(raw);
-        return new FaultStatusView(raw, status.Presence, status.TestNotCompleted, status.WarningLamp, status.IsPresent);
-    }
+    public static FaultStatusView From(FaultStatus status) =>
+        new(status.Raw, status.Presence, status.TestNotCompleted, status.WarningLamp, status.IsPresent);
 }
 
 /// <param name="Read">False si ese día no se pudo leer la lista: no significa que la avería no estuviera.</param>
@@ -24,6 +21,8 @@ public sealed record FaultHistoryView(long ScanId, DateTimeOffset At, bool Read,
 /// <param name="PossibleCauses">Si el estado no señala una causa, las que BMW asocia al código.</param>
 /// <param name="Extended">Lo que añade el byte de tipo ampliado.</param>
 /// <param name="Withheld">Hay código P de la DDE sin contrastar en el coche y no se muestra.</param>
+/// <param name="Counter">Contador de olvido (serie E) o ciclos seguidos sin repetirse (serie F).</param>
+/// <param name="Urgency">Lo que pide BMW: 1 próxima visita al taller, 2 próxima parada, 4 de inmediato; null si no lo dice.</param>
 public sealed record FaultView(
     int Code,
     string CodeHex,
@@ -40,6 +39,7 @@ public sealed record FaultView(
     bool Withheld,
     int? Frequency,
     int? Counter,
+    int? Urgency,
     IReadOnlyList<FaultReading> Records,
     KnowledgeCard? Knowledge,
     ResultStatus DetailStatus,
@@ -49,7 +49,7 @@ public sealed record FaultView(
 
 public enum ModuleState
 {
-    /// <summary>Lo lleva todo E90 y aún no se ha leído.</summary>
+    /// <summary>Lo llevan todos los de su modelo y aún no se ha leído.</summary>
     NotScanned,
     NoResponse,
     /// <summary>Contestó, pero sus averías no se pudieron leer.</summary>

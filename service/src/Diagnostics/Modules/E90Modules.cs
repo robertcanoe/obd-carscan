@@ -1,27 +1,7 @@
 namespace ObdCarScan.Diagnostics.Modules;
 
-/// <summary>Con qué certeza lleva un E90 un módulo.</summary>
-public enum ModulePresence
-{
-    /// <summary>Lo lleva todo E90: si no contesta, se dice.</summary>
-    Always,
-    /// <summary>Depende del equipamiento: si no contesta a la búsqueda general, se le pregunta una vez.</summary>
-    Optional,
-    /// <summary>Poco habitual en un 320d: solo aparece si contesta a la búsqueda general.</summary>
-    Rare,
-}
-
-/// <summary>Un módulo del mapa del E90 (sección 2.3 del roadmap y tablas de asignación de BMW).</summary>
-/// <param name="SafetyProtected">Seguridad o inmovilizador.</param>
-/// <param name="NoWriteReason">Por qué la aplicación no escribe en él; null si puede llegar a hacerlo.</param>
-public sealed record ModuleInfo(
-    byte Address, string ShortName, string Name, ModulePresence Presence, bool SafetyProtected = false,
-    string? NoWriteReason = null)
-{
-    public bool Core => Presence == ModulePresence.Always;
-}
-
-public static class E90Modules
+/// <summary>Los módulos del 320d E90.</summary>
+internal static class E90Modules
 {
     private const string Safety = "Es un sistema de seguridad o el inmovilizador.";
     private const string Unchecked = "No se ha comprobado cómo se borra.";
@@ -62,13 +42,4 @@ public static class E90Modules
         new(0x73, "CID", "Pantalla central", ModulePresence.Rare, NoWriteReason: Unchecked),
         new(0x78, "IHKA", "Climatización", ModulePresence.Optional),
     ];
-
-    private static readonly Dictionary<byte, ModuleInfo> ByAddress = All.ToDictionary(m => m.Address);
-
-    /// <summary>Datos del módulo; una dirección fuera del mapa se muestra como desconocida.</summary>
-    public static ModuleInfo Find(byte address) =>
-        ByAddress.TryGetValue(address, out var module)
-            ? module
-            : new ModuleInfo(address, $"{address:X2}", $"Módulo desconocido ({address:X2})", ModulePresence.Rare,
-                NoWriteReason: "No se sabe qué módulo es.");
 }

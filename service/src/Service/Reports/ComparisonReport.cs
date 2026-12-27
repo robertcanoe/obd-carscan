@@ -9,7 +9,8 @@ public static class ComparisonReport
 {
     public static string Write(ScanView before, ScanView after, DiffView diff, DateTimeOffset generatedAt, DataOrigin origin)
     {
-        var page = new ReportPage("Comparación de diagnósticos E90", "Comparación de diagnósticos · BMW E90", origin);
+        var page = new ReportPage(
+            $"Comparación de diagnósticos {after.Car.Chassis}", $"Comparación de diagnósticos · {after.Car.Name}", origin);
         page.Paragraph($"Informe del {ReportPage.Date(generatedAt)} · OBD CarScan {AppInfo.Version}", "muted");
         page.Table(["", "Fecha", "Kilometraje", "Batería", "Alcance", "Nota"], [Header("Antes", before), Header("Después", after)]);
         if (diff.Problem is not null)

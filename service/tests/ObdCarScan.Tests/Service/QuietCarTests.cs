@@ -198,7 +198,8 @@ public sealed class QuietCarTests : IDisposable
         _car.Session.Connect(SessionHarness.Port);
         _car.Pass(TimeSpan.FromSeconds(5));
         _car.Session.Remember(0x72, null, "frm_87");
-        _car.Session.Recognize(new ObdCarScan.Service.Storage.VehicleRecord(1, null, _car.Time.GetUtcNow()));
+        _car.Session.Recognize(new ObdCarScan.Service.Storage.VehicleRecord(
+            1, null, _car.Time.GetUtcNow(), ObdCarScan.Diagnostics.Vehicle.CarModel.E90));
 
         _car.Watching = false;
         _car.Pass(TimeSpan.FromMinutes(2));

@@ -1,4 +1,5 @@
 using System.Numerics;
+using ObdCarScan.Diagnostics.Vehicle;
 
 namespace ObdCarScan.Diagnostics.Profile;
 
@@ -25,8 +26,18 @@ public sealed record EnvironmentDefinition(
 
     public bool Signed => Type is "signed char" or "signed int" or "signed long" or "s int" or "s l";
 
+    /// <summary>
+    /// Bytes que ocupa según el perfil, si los dice. En la serie F una máscara tiene tantos bytes como cifras (<c>0x0001</c> son dos)
+    /// y hay datos sin interpretar de una longitud dada.
+    /// </summary>
+    public int? Bytes { get; init; }
+
+    /// <summary>Un número, y no un bloque de datos internos sin escala.</summary>
+    public bool IsNumeric => Mask is not null || Type.Contains("char", StringComparison.Ordinal)
+        || Type.Contains("int", StringComparison.Ordinal) || Type.Contains("long", StringComparison.Ordinal);
+
     /// <summary>Bytes que ocupa; 0 si el tipo no se conoce (entonces no se decodifica nada).</summary>
-    public int Size => Type switch
+    public int Size => Bytes ?? Type switch
     {
         "unsigned char" or "signed char" or "u c" => 1,
         "unsigned int" or "signed int" or "u int" or "s int" => 2,
@@ -46,7 +57,7 @@ public sealed record EnvironmentDefinition(
     }
 }
 
-/// <summary>Un parámetro en vivo (tabla <c>MESSWERTETAB</c>).</summary>
+/// <summary>Un parámetro en vivo (tabla <c>MESSWERTETAB</c> en la serie E y <c>SG_FUNKTIONEN</c> en la F).</summary>
 public sealed record ParameterDefinition(
     string Name,
     ushort Id,
@@ -120,12 +131,15 @@ public sealed class VariantData
 
     public string? Comment { get; init; }
 
+    /// <summary>Cómo se le pregunta.</summary>
+    public DiagnosticProtocol Protocol { get; init; }
+
     /// <summary>Huella SHA-256 de las tablas usadas, para detectar cambios no revisados.</summary>
     public required string Fingerprint { get; init; }
 
-    public required IReadOnlyDictionary<ushort, string> FaultTexts { get; init; }
+    public required IReadOnlyDictionary<int, string> FaultTexts { get; init; }
 
-    public required IReadOnlyDictionary<ushort, string> InfoTexts { get; init; }
+    public required IReadOnlyDictionary<int, string> InfoTexts { get; init; }
 
     /// <summary>Textos de síntoma genéricos, por el valor de los cuatro bits bajos del estado.</summary>
     public IReadOnlyDictionary<ushort, string> SymptomTexts { get; init; } = new Dictionary<ushort, string>();
@@ -134,8 +148,8 @@ public sealed class VariantData
     /// Causa concreta que BMW da a cada avería según el bit de síntoma (tabla <c>FARTTYP</c>), como número de
     /// <see cref="TypeTexts"/>. Vacío en las variantes que solo usan los síntomas genéricos.
     /// </summary>
-    public IReadOnlyDictionary<(ushort Code, byte Bit), ushort> FaultTypes { get; init; } =
-        new Dictionary<(ushort, byte), ushort>();
+    public IReadOnlyDictionary<(int Code, byte Bit), ushort> FaultTypes { get; init; } =
+        new Dictionary<(int, byte), ushort>();
 
     /// <summary>Textos de las causas concretas (tabla <c>FARTTEXTEINDIVIDUELL</c>).</summary>
     public IReadOnlyDictionary<ushort, string> TypeTexts { get; init; } = new Dictionary<ushort, string>();
@@ -152,7 +166,7 @@ public sealed class VariantData
 
     public DetailLayout? Layout { get; init; }
 
-    public required IReadOnlyDictionary<ushort, IReadOnlyList<ushort>> EnvironmentByCode { get; init; }
+    public required IReadOnlyDictionary<int, IReadOnlyList<ushort>> EnvironmentByCode { get; init; }
 
     public IReadOnlyList<ushort>? DefaultEnvironment { get; init; }
 

@@ -3,8 +3,9 @@ using System.Globalization;
 using System.Net.Sockets;
 using ObdCarScan.CableSimulator;
 using ObdCarScan.DemoData;
+using ObdCarScan.Diagnostics.Vehicle;
 
-// obd-carscan-cable-bridge SOCKET REGISTRO [latencia_ms]
+// obd-carscan-cable-bridge SOCKET REGISTRO [latencia_ms] [e90|f31]
 //
 // Al conectar con el socket, QEMU enchufa el «cable» al USB de la máquina virtual; al terminar, lo desenchufa. Las órdenes llegan
 // por la entrada, una por línea:
@@ -17,12 +18,13 @@ using ObdCarScan.DemoData;
 // En el registro queda cada telegrama que ha salido del ordenador, para comprobar que solo son lecturas.
 if (args.Length < 2)
 {
-    Console.Error.WriteLine("Uso: obd-carscan-cable-bridge SOCKET REGISTRO [latencia_ms]");
+    Console.Error.WriteLine("Uso: obd-carscan-cable-bridge SOCKET REGISTRO [latencia_ms] [e90|f31]");
     return 2;
 }
 
 var latency = args.Length > 2 ? int.Parse(args[2], CultureInfo.InvariantCulture) : 0;
-var cable = new SimulatedCable(DemoProfile.CreateCar()) { ResponseDelay = TimeSpan.FromMilliseconds(4) };
+var model = args.Length > 3 ? CarModel.Find(args[3]) ?? throw new ArgumentException($"No se conoce el coche «{args[3]}».") : CarModel.E90;
+var cable = new SimulatedCable(DemoProfile.CreateCar(model)) { ResponseDelay = TimeSpan.FromMilliseconds(4) };
 using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
 socket.Connect(new UnixDomainSocketEndPoint(args[0]));
 cable.Open();

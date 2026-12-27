@@ -1,11 +1,11 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using ObdCarScan.Diagnostics.Modules;
 using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Diagnostics.Scanning;
 using ObdCarScan.Diagnostics.Sources;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Faults;
 using ObdCarScan.Service.Live;
 using ObdCarScan.Service.Profiles;
@@ -203,7 +203,7 @@ public sealed partial class OperationService
                 throw new OperationInputException("Marca todas las casillas.");
             }
 
-            var name = E90Modules.Find(pending.Address).ShortName;
+            var name = _session.Model.Module(pending.Address).ShortName;
             if (!string.Equals(request.TypedName?.Trim(), name, StringComparison.OrdinalIgnoreCase))
             {
                 throw new OperationInputException($"Escribe {name} para confirmar.");
@@ -232,10 +232,10 @@ public sealed partial class OperationService
     }
 
     /// <summary>
-    /// Si la operación existe para este módulo. Antes del hito 2 las escrituras están ocultas; con el simulador
+    /// Si la operación existe para este módulo: en un serie F, para ninguno. Antes del hito 2 las escrituras están ocultas; con el simulador
     /// no hay coche que comprobar.
     /// </summary>
-    private bool Offered(byte address) => _writes.IsOpen
+    private bool Offered(byte address) => _writes.IsOpen && _session.Model.Protocol == DiagnosticProtocol.Kwp
         && (_options.Simulate || _milestones.Hito2((_session.Vehicle ?? _store.CurrentVehicle())?.Vin)?.Passed == true)
         && HardLimits.Writable.Contains(address)
         && _policy.Document.Rules.Any(r => r.Class == OperationClass.ServiceWrite
@@ -340,7 +340,7 @@ public sealed partial class OperationService
         .Where(r => HardLimits.Comfort.Contains(r.Module.Address) && r.Module.Faults is { Count: > 0 }
             && _policy.Check(r.Module.Address, KwpRequests.ClearFaults, Addressing.Physical,
                 _session.VariantAt(r.Module.Address)).Allowed)
-        .Select(r => E90Modules.Find(r.Module.Address).ShortName)
+        .Select(r => _session.Model.Module(r.Module.Address).ShortName)
         .ToList();
 
     private void CheckIdle()

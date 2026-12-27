@@ -5,7 +5,7 @@ namespace ObdCarScan.Diagnostics.Faults;
 
 /// <param name="Before">Estado en el primer escaneo, o null si no estaba.</param>
 /// <param name="After">Estado en el segundo escaneo, o null si ya no está.</param>
-public sealed record ComparedFault(ushort Code, byte? Before, byte? After);
+public sealed record ComparedFault(int Code, byte? Before, byte? After);
 
 /// <param name="Comparable">False si el módulo no se leyó en alguno de los dos: no se concluye nada.</param>
 public sealed record ModuleComparison(
@@ -63,7 +63,7 @@ public static class ScanComparison
     /// <summary>
     /// Estado de cada avería. Si una centralita repite un código en su lista, cuentan juntos los dos estados.
     /// </summary>
-    private static Dictionary<ushort, byte> Statuses(ModuleScan module) => module.Faults!
+    private static Dictionary<int, byte> Statuses(ModuleScan module) => module.Faults!
         .GroupBy(f => f.Code).ToDictionary(g => g.Key, g => (byte)g.Aggregate(0, (all, f) => all | f.Status));
 
     private static string? Unreadable(ModuleScan? module, string which) => module switch

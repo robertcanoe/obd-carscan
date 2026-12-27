@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ObdCarScan.Service.Storage;
+using ObdCarScan.Service.Vehicle;
 
 namespace ObdCarScan.Service.Live;
 
@@ -9,8 +10,11 @@ public sealed record Panel(string Name, IReadOnlyList<string> Parameters);
 /// <param name="Custom">False si son los paneles de serie.</param>
 public sealed record PanelSet(bool Custom, IReadOnlyList<Panel> Panels);
 
-/// <summary>Paneles de la vista en vivo (T-305). Se guardan en orden; restaurar vuelve a los de serie.</summary>
-public sealed partial class PanelStore(Database database)
+/// <summary>
+/// Paneles de la vista en vivo (T-305), los de cada coche aparte. Se guardan en orden; restaurar vuelve a los de serie, que valen para
+/// los dos: sus DDE son de la misma familia y llaman igual a esos valores.
+/// </summary>
+public sealed partial class PanelStore(Database database, CarSelection cars)
 {
     public const int MaximumPanels = 20;
 
@@ -40,8 +44,8 @@ public sealed partial class PanelStore(Database database)
     public PanelSet Get()
     {
         var saved = database.Read(c => c.Query(
-            "SELECT name, parameters FROM panel ORDER BY position",
-            r => new Panel(r.GetString(0), JsonSerializer.Deserialize<List<string>>(r.GetString(1)) ?? [])));
+            "SELECT name, parameters FROM panel WHERE model = $model ORDER BY position",
+            r => new Panel(r.GetString(0), JsonSerializer.Deserialize<List<string>>(r.GetString(1)) ?? []), ("$model", Model)));
         return saved.Count == 0 ? new PanelSet(false, Defaults) : new PanelSet(true, saved);
     }
 
@@ -79,12 +83,12 @@ public sealed partial class PanelStore(Database database)
 
         database.Write(c =>
         {
-            c.Execute("DELETE FROM panel");
+            c.Execute("DELETE FROM panel WHERE model = $model", ("$model", Model));
             var position = 0;
             foreach (var panel in panels)
             {
-                c.Execute("INSERT INTO panel(name, position, parameters) VALUES ($name, $position, $parameters)",
-                    ("$name", panel.Name.Trim()), ("$position", position++),
+                c.Execute("INSERT INTO panel(model, name, position, parameters) VALUES ($model, $name, $position, $parameters)",
+                    ("$model", Model), ("$name", panel.Name.Trim()), ("$position", position++),
                     ("$parameters", JsonSerializer.Serialize(panel.Parameters.Distinct(StringComparer.Ordinal))));
             }
         });
@@ -93,9 +97,11 @@ public sealed partial class PanelStore(Database database)
 
     public PanelSet Restore()
     {
-        database.Write(c => c.Execute("DELETE FROM panel"));
+        database.Write(c => c.Execute("DELETE FROM panel WHERE model = $model", ("$model", Model)));
         return Get();
     }
+
+    private string Model => cars.Current.Id;
 
     [GeneratedRegex("^[A-Za-z0-9_.]{1,64}$")]
     private static partial Regex ParameterName();

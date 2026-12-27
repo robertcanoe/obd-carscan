@@ -1,5 +1,6 @@
 using ObdCarScan.Diagnostics.Profile;
 using ObdCarScan.Diagnostics.Protocol;
+using ObdCarScan.Diagnostics.Vehicle;
 
 namespace ObdCarScan.Diagnostics.Policy;
 
@@ -48,7 +49,11 @@ public sealed class OperationPolicy(PolicyDocument document, bool simulatedCable
             return PolicyDecision.Deny("No está en la lista de peticiones permitidas.");
         }
 
-        if (request is [0x2C, 0x10, _, ..] && CheckLiveParameters(request[2..], variant) is { } problem)
+        var live = request is [0x2C, 0x10, _, ..] ? request[2..]
+            : request is [0x22, var high, _] && UdsRequests.IsMeasurement(high) ? request[1..]
+            : [];
+        var protocol = request[0] == 0x2C ? DiagnosticProtocol.Kwp : DiagnosticProtocol.Uds;
+        if (!live.IsEmpty && CheckLiveParameters(live, variant, protocol) is { } problem)
         {
             return PolicyDecision.Deny(problem);
         }
@@ -79,9 +84,9 @@ public sealed class OperationPolicy(PolicyDocument document, bool simulatedCable
         || (Document.DocumentedVariants.TryGetValue(variant.Sgbd, out var known)
             && string.Equals(known, variant.Fingerprint, StringComparison.Ordinal));
 
-    private static string? CheckLiveParameters(ReadOnlySpan<byte> ids, VariantData? variant)
+    private static string? CheckLiveParameters(ReadOnlySpan<byte> ids, VariantData? variant, DiagnosticProtocol protocol)
     {
-        if (variant is null || variant.IsImmature)
+        if (variant is null || variant.IsImmature || variant.Protocol != protocol)
         {
             return "Sin una variante identificada y madura no hay catálogo de parámetros.";
         }

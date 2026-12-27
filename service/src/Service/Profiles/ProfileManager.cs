@@ -7,7 +7,7 @@ public sealed record ProfileStatus(
     bool Available, string? Problem, string Path, string? GeneratedAt, string? SourceSha256, bool Generating,
     string? Step, double? Progress);
 
-/// <summary>El perfil del E90: cargarlo, y generarlo si falta (T-107, T-110).</summary>
+/// <summary>El perfil con los datos de BMW de los dos coches: cargarlo, y generarlo si falta (T-107, T-110).</summary>
 public sealed partial class ProfileManager
 {
     private readonly ServiceOptions _options;
@@ -47,6 +47,11 @@ public sealed partial class ProfileManager
     public void Load()
     {
         var store = ProfileStore.TryOpen(_options.Profile, out var problem);
+        if (store is null && !File.Exists(_options.Profile) && File.Exists(_options.OldProfile))
+        {
+            problem = "Los datos de BMW que hay son de una versión anterior, que solo conocía el E90: vuelve a generarlos.";
+        }
+
         lock (_gate)
         {
             _store = store;
@@ -89,6 +94,12 @@ public sealed partial class ProfileManager
             var (database, sha) = await ProfileDownloader.DownloadAsync(http, work, progress, cancellationToken);
             var steps = new Progress<string>(step => Report(step, null));
             var result = ProfileBuilder.Build(database, _options.Profile, sha, steps);
+            if (_options.OldProfile is { } old)
+            {
+                // Lo generó una versión anterior y se acaba de sustituir por el nuevo.
+                File.Delete(old);
+            }
+
             _log.Audit("perfil generado", new { sha, result.Variants, result.Faults });
             LogGenerated(_logger, result.Variants, result.Faults);
             Finish(null);

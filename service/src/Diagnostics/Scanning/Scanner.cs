@@ -11,14 +11,11 @@ namespace ObdCarScan.Diagnostics.Scanning;
 /// el trabajador pueda atender antes algo más prioritario o cancelar. A cada módulo solo se le pide lo que las tablas
 /// de BMW documentan para su variante.
 /// </summary>
-public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, TimeProvider? time = null)
+public sealed class Scanner(IDiagnosisSource source, CarModel model, ProfileStore? profile, TimeProvider? time = null)
 {
     private const string OdometerParameter = "ISKME";
     private const string NotRead = "No se llegaron a leer sus averías.";
     private const string NotRecognized = "No se ha pedido: sin una variante reconocida no se sabe qué admite.";
-
-    /// <summary>DDE, DSC, KOMBI e IHKA guardan los intervalos de servicio (F-41).</summary>
-    public static readonly IReadOnlyList<byte> IntervalModules = [0x12, 0x29, 0x60, 0x78];
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly List<ModuleScan> _modules = [];
@@ -57,7 +54,7 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
             {
                 // Que nadie conteste a la búsqueda general no significa que no estén: se les pregunta de una en una. Pero
                 // si tampoco contestan ni el motor ni la pasarela, el coche duerme, y no se insiste con las demás.
-                foreach (var address in new[] { KwpRequests.EngineAddress, KwpRequests.GatewayAddress })
+                foreach (var address in new[] { KwpRequests.EngineAddress, model.GatewayAddress })
                 {
                     var identification = source.Identify(address);
                     replies[address] = new ModuleReply(address, identification);
@@ -84,11 +81,11 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
         }
 
         // Lo primero es saber de qué coche son los datos: así consta aunque el escaneo se corte.
-        if (replies.GetValueOrDefault(KwpRequests.CasAddress)?.Identification.Status == ResultStatus.Ok
-            || (only is not null && known(null).Contains(KwpRequests.CasAddress)))
+        if (replies.GetValueOrDefault(model.VinAddress)?.Identification.Status == ResultStatus.Ok
+            || (only is not null && known(null).Contains(model.VinAddress)))
         {
             var vin = ReadVin();
-            yield return new ScanProgress(0, _scope?.Count ?? 0, KwpRequests.CasAddress, "Bastidor");
+            yield return new ScanProgress(0, _scope?.Count ?? 0, model.VinAddress, "Bastidor");
             if (vin.CableFailure)
             {
                 Finish(complete: false, vin.Problem);
@@ -98,7 +95,7 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
 
         var knownAddresses = known(_vin);
         var addresses = _scope ?? replies.Keys
-            .Union(E90Modules.All.Where(m => m.Presence != ModulePresence.Rare).Select(m => m.Address))
+            .Union(model.Modules.Where(m => m.Presence != ModulePresence.Rare).Select(m => m.Address))
             .Union(knownAddresses)
             .Order()
             .ToList();
@@ -106,12 +103,12 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
         for (var index = 0; index < addresses.Count; index++)
         {
             var address = addresses[index];
-            var name = E90Modules.Find(address).ShortName;
+            var name = model.Module(address).ShortName;
             ScanProgress Progress(string step) => new(index + 1, addresses.Count, address, $"{name}: {step}");
 
             var identification = replies.TryGetValue(address, out var reply)
                 ? reply.Identification
-                : source.Identify(address, once: E90Modules.Find(address).Presence == ModulePresence.Optional
+                : source.Identify(address, once: model.Module(address).Presence == ModulePresence.Optional
                     && !knownAddresses.Contains(address));
             if (reply is null)
             {
@@ -136,7 +133,7 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
             _modules.Add(module);
             if (identification.Status == ResultStatus.NoResponse)
             {
-                if (only is null && !E90Modules.Find(address).Core && !knownAddresses.Contains(address))
+                if (only is null && !model.Module(address).Core && !knownAddresses.Contains(address))
                 {
                     _modules[slot] = module with
                     {
@@ -149,7 +146,7 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
                 continue;
             }
 
-            if (address == KwpRequests.CasAddress && !_vinAsked)
+            if (address == model.VinAddress && !_vinAsked)
             {
                 var vin = ReadVin();
                 yield return Progress("bastidor");
@@ -206,7 +203,7 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
                         yield break;
                     }
 
-                    yield return Progress($"detalle {fault.Code:X4}");
+                    yield return Progress($"detalle {model.FaultCode(fault.Code)}");
                 }
             }
 
@@ -227,7 +224,7 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
                 _modules[slot] = module = module with { InfoStatus = ResultStatus.NotRequested };
             }
 
-            if (IntervalModules.Contains(address))
+            if (model.IntervalModules.Contains(address))
             {
                 if (variant?.Documents(DocumentedServices.ServiceIntervals) != true)
                 {
@@ -283,6 +280,7 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
     {
         Result = new ScanResult
         {
+            Model = model,
             StartedAt = _started,
             FinishedAt = _time.GetUtcNow(),
             Complete = complete,
@@ -308,6 +306,7 @@ public sealed class Scanner(IDiagnosisSource source, ProfileStore? profile, Time
     {
         var module = new ModuleScan(address)
         {
+            Protocol = model.Protocol,
             Status = identification.Status,
             Problem = identification.Problem,
             Identification = identification.Value,

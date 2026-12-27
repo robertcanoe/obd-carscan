@@ -1,3 +1,4 @@
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Maintenance;
 using ObdCarScan.Service.Storage;
 
@@ -6,9 +7,9 @@ namespace ObdCarScan.Service.Reports;
 /// <summary>El libro de mantenimiento para imprimir o enseñar: lo que se ha hecho y lo que queda pendiente.</summary>
 public static class MaintenanceReport
 {
-    public static string Write(MaintenanceView book, DateTimeOffset generatedAt, DataOrigin origin)
+    public static string Write(MaintenanceView book, CarModel car, DateTimeOffset generatedAt, DataOrigin origin)
     {
-        var page = new ReportPage("Libro de mantenimiento E90", "Libro de mantenimiento · BMW E90", origin);
+        var page = new ReportPage($"Libro de mantenimiento {car.Chassis}", $"Libro de mantenimiento · {car.Name}", origin);
         page.Paragraph($"Informe del {ReportPage.Date(generatedAt)} · OBD CarScan {AppInfo.Version}", "muted");
         page.Facts(
             ("Kilometraje conocido", book.OdometerKm is { } km ? Km(km) : "no disponible"),

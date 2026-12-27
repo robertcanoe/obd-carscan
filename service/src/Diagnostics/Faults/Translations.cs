@@ -40,8 +40,8 @@ public sealed class Translations
 
     public IReadOnlyCollection<File> Files => _files.Values;
 
-    public Translation? Fault(string sgbd, ushort code, string? german) =>
-        Find(sgbd, f => f.Faults, code.ToString("X4", CultureInfo.InvariantCulture), german);
+    /// <param name="code">En la serie F, seis cifras: ahí todos los códigos pasan de FFFF.</param>
+    public Translation? Fault(string sgbd, int code, string? german) => Find(sgbd, f => f.Faults, Key(code), german);
 
     public Translation? Symptom(string sgbd, ushort code, string? german) =>
         Find(sgbd, f => f.Symptoms, code.ToString("X2", CultureInfo.InvariantCulture), german);
@@ -60,14 +60,15 @@ public sealed class Translations
     public Translation? Value(string sgbd, string list, long value, string? german) =>
         Find(sgbd, f => f.Values, $"{list.ToUpperInvariant()}:{value.ToString("X2", CultureInfo.InvariantCulture)}", german);
 
-    public Translation? Info(string sgbd, ushort code, string? german) =>
-        Find(sgbd, f => f.Info, code.ToString("X4", CultureInfo.InvariantCulture), german);
+    public Translation? Info(string sgbd, int code, string? german) => Find(sgbd, f => f.Info, Key(code), german);
 
     /// <summary>Nombre en español de un parámetro en vivo.</summary>
     public Translation? Parameter(string sgbd, string name, string? german) => Find(sgbd, f => f.Parameters, name, german);
 
     /// <summary>Significado de un código P, como «P0299». Están los de un motor diésel de cuatro cilindros.</summary>
     public Translation? Pcode(string code, string? german) => Find(PcodeTable, f => f.Pcodes, code, german);
+
+    private static string Key(int code) => code.ToString(code > 0xFFFF ? "X6" : "X4", CultureInfo.InvariantCulture);
 
     public static string Digest(string german) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(german)))[..8];

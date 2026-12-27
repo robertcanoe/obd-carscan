@@ -1,3 +1,5 @@
+using ObdCarScan.Diagnostics.Protocol;
+
 namespace ObdCarScan.Diagnostics.Policy;
 
 /// <summary>Clases de operación de la sección 7.1.</summary>
@@ -24,7 +26,7 @@ public static class HardLimits
     /// <summary>
     /// Las únicas direcciones en las que se puede llegar a escribir: motor, bomba de combustible, cambio, teléfono, techo,
     /// radio y climatización. Las demás son de seguridad, hacen de pasarela, son delicadas o no se ha comprobado cómo se
-    /// borran; el motivo de cada una está en <see cref="Modules.E90Modules"/>.
+    /// borran; el motivo de cada una está en su <see cref="Modules.ModuleInfo"/>. En un serie F no se escribe en ninguna.
     /// </summary>
     public static IReadOnlySet<byte> Writable { get; } = new HashSet<byte> { 0x12, 0x17, 0x18, 0x55, 0x56, 0x63, 0x78 };
 
@@ -34,13 +36,19 @@ public static class HardLimits
     /// </summary>
     public static IReadOnlySet<byte> Comfort { get; } = new HashSet<byte> { 0x55, 0x56, 0x63, 0x78 };
 
-    /// <summary>La clase de las únicas peticiones que la fuente de base de datos sabe construir, o null.</summary>
+    /// <summary>
+    /// La clase de las únicas peticiones que la aplicación sabe construir, o null. De la serie F solo hay lecturas: no se reconoce
+    /// ninguna otra, tampoco la de borrar averías.
+    /// </summary>
     public static OperationClass? Shape(ReadOnlySpan<byte> request) => request switch
     {
         [0x1A, 0x80] => OperationClass.Read,
         [0x18, 0x02, 0xFF, 0xFF] => OperationClass.Read,
         [0x22, 0x20, 0x00] or [0x22, 0x10, 0x01] or [0x22, 0x10, 0x10] => OperationClass.Read,
         [0x17, _, _] => OperationClass.Read,
+        [0x22, 0xF1, 0x50 or 0x90 or 0x01] or [0x19, 0x02, 0x0C] => OperationClass.Read,
+        [0x19, 0x04 or 0x06, _, _, _, 0xFF] => OperationClass.Read,
+        [0x22, var high, _] when UdsRequests.IsMeasurement(high) => OperationClass.Read,
         [0x2C, 0x10, .. var ids] when ids.Length % 2 == 0 && ids.Length <= 48 => OperationClass.Read,
         [0x14, 0xFF, 0xFF] => OperationClass.ServiceWrite,
         _ => null,

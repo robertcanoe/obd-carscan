@@ -11,7 +11,7 @@ public sealed partial class OperationService
     /// <summary>Relee un módulo como un reintento de escaneo, petición a petición, y lo guarda.</summary>
     private sealed class ModuleReread(OperationService service, IDiagnosisSource source, string vin, byte address)
     {
-        private readonly Scanner _scanner = new(source, service._profile.Store, service._time);
+        private readonly Scanner _scanner = new(source, service._session.Model, service._profile.Store, service._time);
         private IEnumerator<ScanProgress>? _steps;
 
         /// <summary>Null si no se ha podido guardar.</summary>

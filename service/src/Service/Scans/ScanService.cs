@@ -120,7 +120,7 @@ public sealed class ScanService(
 
             if (_steps is null)
             {
-                _scanner = new Scanner(_source, service.Store(), service.Time);
+                _scanner = new Scanner(_source, service.Session.Model, service.Store(), service.Time);
                 _steps = _scanner.Run(service.KnownAddresses, only).GetEnumerator();
                 service.Activity("Escaneando");
                 service.Audit("escaneo iniciado", new { trabajo = Id, paradoSegunUsuario = _byUser });

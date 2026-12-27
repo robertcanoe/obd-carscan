@@ -47,8 +47,8 @@ public sealed record SourceResult<T>(ResultStatus Status, T? Value)
 public sealed record ModuleReply(byte Address, SourceResult<Identification> Identification);
 
 /// <summary>
-/// De dónde salen las peticiones y cómo se interpretan las respuestas. Hoy solo la base de datos; los
-/// ficheros de BMW serían la otra implementación. No decide qué se permite.
+/// Qué se le pregunta a cada generación de coche y cómo se interpretan las respuestas: <see cref="KwpSource"/> para la serie E y
+/// <see cref="UdsSource"/> para la F. No decide qué se permite.
 /// </summary>
 public interface IDiagnosisSource
 {
@@ -62,7 +62,7 @@ public interface IDiagnosisSource
 
     /// <param name="variant">Null para pedirlo sin interpretar (variante desconocida o inmadura).</param>
     /// <returns>Valor null con estado Ok: no se interpreta o la centralita no guarda detalle.</returns>
-    SourceResult<FaultDetail?> ReadFaultDetail(byte address, ushort code, VariantData? variant);
+    SourceResult<FaultDetail?> ReadFaultDetail(byte address, int code, VariantData? variant);
 
     SourceResult<IReadOnlyList<FaultEntry>> ReadInfoMemory(byte address);
 
@@ -70,8 +70,9 @@ public interface IDiagnosisSource
 
     SourceResult<string> ReadVin();
 
-    /// <param name="define">La primera petición define la lista; las siguientes solo la releen.</param>
+    /// <param name="define">En la serie E, la primera petición define la lista y las siguientes solo la releen.</param>
     /// <param name="once">Sin repetir la petición si no contesta.</param>
+    /// <returns>En la serie F pueden faltar valores que esa DDE no tenga; en la E, o vienen todos o ninguno.</returns>
     SourceResult<IReadOnlyList<LiveValue>> ReadEngineValues(
         IReadOnlyList<ParameterDefinition> parameters, bool define, bool once = false);
 

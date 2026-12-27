@@ -12,7 +12,9 @@ public sealed record PCodeInfo(string Code, BmwText Text);
 public sealed record EnvironmentReading(
     string Name, string Original, bool Translated, string? Unit, double? Value, BmwText? Text, long Raw);
 
-public sealed record FaultReading(int MileageKm, IReadOnlyList<EnvironmentReading> Values);
+/// <param name="MileageKm">Null si la centralita no lo guarda.</param>
+/// <param name="Incomplete">Mandó más datos de los que describen sus tablas.</param>
+public sealed record FaultReading(int? MileageKm, IReadOnlyList<EnvironmentReading> Values, bool Incomplete);
 
 /// <summary>Qué detecta la centralita, según las tablas de BMW.</summary>
 /// <param name="Specific">Causa concreta de esta avería; si no, síntoma genérico.</param>
@@ -74,7 +76,7 @@ public sealed class FaultInterpreter(ProfileStore? profile, Translations transla
     /// <param name="engineCodesValidated">Si en el coche se contrastaron los códigos P de la DDE.</param>
     public FaultDescription Describe(ModuleScan module, ScannedFault fault, bool engineCodesValidated)
     {
-        var status = new FaultStatus(fault.Status);
+        var status = new FaultStatus(fault.Status, module.Protocol);
         // Una variante inmadura o desconocida se muestra en bruto (T-111).
         var variant = module.Immature || module.Sgbd is null ? null : profile?.Variant(module.Sgbd);
         if (variant is null)
@@ -104,7 +106,7 @@ public sealed class FaultInterpreter(ProfileStore? profile, Translations transla
                 ? new PCodeInfo(pcode.Code, new BmwText(PcodeMeaning(pcode), translations.Pcode(pcode.Code, PcodeMeaning(pcode))))
                 : null,
             withheld,
-            detail?.Records.Select(r => new FaultReading(r.MileageKm, [.. r.Values.Select(v => Localize(variant, v))]))
+            detail?.Records.Select(r => new FaultReading(r.MileageKm, [.. r.Values.Select(v => Localize(variant, v))], r.Incomplete))
                 .ToList() ?? [],
             // Sin texto en esta variante no se sabe qué es el código: una ficha sería una suposición.
             original is null ? null : knowledge.Find(variant.Sgbd, fault.Code));

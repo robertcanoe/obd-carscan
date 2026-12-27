@@ -48,9 +48,16 @@ public sealed class SimulatedCable : IVirtualSerialPort
     private readonly List<byte> _input = [];
     private readonly List<SimulatedRequest> _requests = [];
 
-    public SimulatedCable(SimulatedCar car) => Car = car;
+    private volatile SimulatedCar _car;
 
-    public SimulatedCar Car { get; }
+    public SimulatedCable(SimulatedCar car) => _car = car;
+
+    /// <summary>El coche en el que está enchufado; se puede pasar a otro.</summary>
+    public SimulatedCar Car
+    {
+        get => _car;
+        set => _car = value;
+    }
 
     /// <summary>Cable fuera del USB: ni abre ni envía.</summary>
     public bool Unplugged { get; set; }

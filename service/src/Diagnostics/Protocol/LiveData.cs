@@ -35,12 +35,32 @@ public static class LiveData
         var values = new List<LiveValue>(requested.Count);
         foreach (var parameter in requested)
         {
-            var bytes = data.Slice(position, parameter.Size);
+            values.Add(Value(parameter, data.Slice(position, parameter.Size)));
             position += parameter.Size;
-            var raw = RawValue.Read(bytes, parameter.Signed, parameter.LittleEndian);
-            values.Add(new LiveValue(parameter, raw, parameter.Scale(raw)));
         }
 
         return values;
+    }
+
+    /// <summary>Respuesta a <c>22 xx xx</c> en la serie F: <c>62</c>, el identificador y su valor.</summary>
+    public static LiveValue DecodeUds(ReadOnlySpan<byte> data, ParameterDefinition parameter)
+    {
+        if (parameter.Size == 0)
+        {
+            throw new DecodeException($"{parameter.Name}: tipo de dato desconocido ({parameter.DataType}).");
+        }
+
+        if (data.Length != 3 + parameter.Size || data[0] != 0x62 || ((data[1] << 8) | data[2]) != parameter.Id)
+        {
+            throw new DecodeException($"Respuesta no reconocida como {parameter.Name} ({data.Length} bytes).");
+        }
+
+        return Value(parameter, data[3..]);
+    }
+
+    private static LiveValue Value(ParameterDefinition parameter, ReadOnlySpan<byte> bytes)
+    {
+        var raw = RawValue.Read(bytes, parameter.Signed, parameter.LittleEndian);
+        return new LiveValue(parameter, raw, parameter.Scale(raw));
     }
 }

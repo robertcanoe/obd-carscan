@@ -6,6 +6,7 @@ using ObdCarScan.Service;
 using ObdCarScan.Service.Profiles;
 using ObdCarScan.Service.Session;
 using ObdCarScan.Service.Storage;
+using ObdCarScan.Service.Vehicle;
 using ObdCarScan.Service.Worker;
 
 namespace ObdCarScan.Tests.Support;
@@ -29,7 +30,8 @@ internal sealed class SessionHarness : ICableFactory, IEcuBus
         var profile = new ProfileManager(options, Log, NullLogger<ProfileManager>.Instance);
         profile.Load();
         Worker = new DiagnosisWorker(NullLogger<DiagnosisWorker>.Instance, Time);
-        Session = new DiagnosisSession(this, profile, OperationPolicy.Default(), WriteLock.Closed, Log, Worker, options, Time,
+        Cars = new CarSelection(Settings, Log);
+        Session = new DiagnosisSession(this, profile, OperationPolicy.Default(), WriteLock.Closed, Log, Worker, Cars, options, Time,
             NullLogger<DiagnosisSession>.Instance)
         {
             HasClients = () => Watching,
@@ -44,6 +46,8 @@ internal sealed class SessionHarness : ICableFactory, IEcuBus
 
     public DiagnosisWorker Worker { get; }
 
+    public CarSelection Cars { get; }
+
     public DiagnosisSession Session { get; }
 
     public bool Watching { get; set; } = true;
@@ -54,7 +58,8 @@ internal sealed class SessionHarness : ICableFactory, IEcuBus
     /// <summary>Qué pasa con cada petición; por defecto, contesta el coche de demostración.</summary>
     public Func<byte, byte[], ExchangeStatus> Outcome { get; set; } = (_, _) => ExchangeStatus.Ok;
 
-    public ObdCarScan.CableSimulator.SimulatedCar Car { get; } = DemoProfile.CreateCar();
+    /// <summary>El que está enchufado, sea o no el elegido.</summary>
+    public ObdCarScan.CableSimulator.SimulatedCar Car { get; set; } = DemoProfile.CreateCar();
 
     public IReadOnlyList<(DateTimeOffset At, byte Address, byte[] Request)> Asked => _asked;
 
@@ -84,12 +89,14 @@ internal sealed class SessionHarness : ICableFactory, IEcuBus
         var copy = request.ToArray();
         _asked.Add((Time.GetUtcNow(), address, copy));
         var status = Outcome(address, copy);
+        var response = status == ExchangeStatus.Ok ? Car.Ecu(address).Respond(copy) : null;
         return new Exchange
         {
             Address = address,
             Request = copy,
-            Status = status,
-            Response = status == ExchangeStatus.Ok ? Car.Ecu(address).Respond(copy) : null,
+            Status = response is [0x7F, ..] ? ExchangeStatus.Rejected : status,
+            Response = response,
+            NegativeResponseCode = response is [0x7F, _, var code, ..] ? code : null,
             StartedAt = Time.GetUtcNow(),
             Duration = TimeSpan.Zero,
         };

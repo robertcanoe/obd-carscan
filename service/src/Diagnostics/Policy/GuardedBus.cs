@@ -63,13 +63,14 @@ public sealed class GuardedBus(
 
     public IReadOnlyList<Exchange> Broadcast(ReadOnlySpan<byte> request)
     {
-        var decision = policy.Check(0xEF, request, Addressing.Functional, null);
+        var everyone = BmwFastFrame.FunctionalFor(request);
+        var decision = policy.Check(everyone, request, Addressing.Functional, null);
         if (!decision.Allowed || decision.Rule!.Class != OperationClass.Read)
         {
-            throw Deny(0xEF, request, decision.Reason);
+            throw Deny(everyone, request, decision.Reason);
         }
 
-        CheckMotion(0xEF, request);
+        CheckMotion(everyone, request);
         var replies = bus.SendFunctional(request, ExchangeOptions.Functional);
         foreach (var reply in replies)
         {
@@ -109,7 +110,9 @@ public sealed class GuardedBus(
 
     /// <summary>Identificar la DDE y leer sus valores en vivo: lo que hace falta para saber si el coche se mueve.</summary>
     private static bool AllowedInMotion(byte address, ReadOnlySpan<byte> request) =>
-        address == KwpRequests.EngineAddress && request is [0x1A, 0x80] or [0x2C, 0x10, ..];
+        address == KwpRequests.EngineAddress
+        && (Answers.IsIdentification(request) || request is [0x2C, 0x10, ..]
+            || (request is [0x22, var high, _] && UdsRequests.IsMeasurement(high)));
 
     private void CheckMotion(byte address, ReadOnlySpan<byte> request)
     {

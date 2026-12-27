@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using ObdCarScan.Diagnostics.Modules;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Diagnostics.Scanning;
@@ -184,7 +184,7 @@ public sealed partial class OperationService
                 condiciones = conditions.Where(c => !c.Met).Select(c => c.Text).ToList(),
             });
             _completion.TrySetResult(new PreparedOperation(
-                key, expires, ClearFaults, ClearFaultsTitle, address, E90Modules.Find(address).ShortName, ClearEffect,
+                key, expires, ClearFaults, ClearFaultsTitle, address, CarModel.E90.Module(address).ShortName, ClearEffect,
                 conditions, confirmations, faults, copyId));
             return true;
         }

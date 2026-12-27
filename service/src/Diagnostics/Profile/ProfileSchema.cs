@@ -1,16 +1,18 @@
 namespace ObdCarScan.Diagnostics.Profile;
 
-/// <summary>Formato del perfil local del E90.</summary>
+/// <summary>Formato del perfil local, con los datos de los dos coches.</summary>
 public static class ProfileSchema
 {
     /// <summary>Se incrementa cuando cambia el formato: un perfil antiguo se vuelve a generar.</summary>
-    public const int Version = 3;
+    public const int Version = 4;
 
     public const string Sql = """
         CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE variant(
             sgbd TEXT PRIMARY KEY, ecu_name TEXT NOT NULL, revision TEXT, comment TEXT,
-            immature INTEGER NOT NULL, fingerprint TEXT NOT NULL, services INTEGER NOT NULL, extended_groups TEXT);
+            immature INTEGER NOT NULL, fingerprint TEXT NOT NULL, services INTEGER NOT NULL, extended_groups TEXT,
+            protocol TEXT NOT NULL);
+        -- variant_index: dos bytes en la serie E y tres en la F.
         CREATE TABLE routing(
             address INTEGER NOT NULL, variant_index INTEGER NOT NULL, family TEXT, sgbd TEXT NOT NULL,
             chassis TEXT NOT NULL, ecu_group TEXT);
@@ -24,7 +26,8 @@ public static class ProfileSchema
         CREATE TABLE env_list(sgbd TEXT NOT NULL, code INTEGER, uws TEXT NOT NULL);
         CREATE TABLE env_def(
             sgbd TEXT NOT NULL, uw INTEGER NOT NULL, name TEXT NOT NULL, unit TEXT, type TEXT NOT NULL,
-            little_endian INTEGER NOT NULL, list_table TEXT, mul REAL NOT NULL, div REAL NOT NULL, off REAL NOT NULL);
+            little_endian INTEGER NOT NULL, list_table TEXT, mul REAL NOT NULL, div REAL NOT NULL, off REAL NOT NULL,
+            bytes INTEGER);
         CREATE TABLE detail_layout(sgbd TEXT NOT NULL, field TEXT NOT NULL, present INTEGER NOT NULL);
         CREATE TABLE param(
             sgbd TEXT NOT NULL, name TEXT NOT NULL, id INTEGER NOT NULL, type TEXT NOT NULL,

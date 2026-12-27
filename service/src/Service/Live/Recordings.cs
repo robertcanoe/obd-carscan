@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using ObdCarScan.Service.Storage;
+using ObdCarScan.Service.Vehicle;
 
 namespace ObdCarScan.Service.Live;
 
@@ -18,7 +19,7 @@ public sealed record RecordingDetail(
 /// <param name="Values">En el orden de los canales; NaN si no hubo dato.</param>
 public sealed record StoredSample(long TimeMs, float[] Values);
 
-public sealed class RecordingStore(Database database)
+public sealed class RecordingStore(Database database, CarSelection cars)
 {
     public long Create(long vehicleId, string name, DateTimeOffset startedAt, string sgbd,
         IReadOnlyList<RecordingChannel> channels) => database.Write(c =>
@@ -84,8 +85,10 @@ public sealed class RecordingStore(Database database)
         r.GetInt64(0), r.GetString(1), r.Time(2), r.IsDBNull(3) ? null : r.Time(3), r.GetString(4), r.GetInt32(5),
         r.GetInt32(6), r.LongOrNull(7) ?? 0, r.GetInt32(8));
 
-    public IReadOnlyList<RecordingSummary> List() =>
-        database.Read(c => c.Query(SummarySql + " ORDER BY r.id DESC LIMIT 200", Summary));
+    /// <summary>Las del modelo elegido.</summary>
+    public IReadOnlyList<RecordingSummary> List() => database.Read(c => c.Query(
+        SummarySql + " JOIN vehicle v ON v.id = r.vehicle_id WHERE v.model = $model ORDER BY r.id DESC LIMIT 200",
+        Summary, ("$model", cars.Current.Id)));
 
     public RecordingDetail? Get(long id) => database.Read(c =>
     {

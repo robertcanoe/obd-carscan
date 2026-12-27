@@ -10,12 +10,15 @@ namespace ObdCarScan.Diagnostics.Profile;
 public sealed record ProfileBuildResult(int Variants, int Faults, int Parameters, int ImmatureVariants, long Bytes);
 
 /// <summary>
-/// Extrae de bmw-unified-db lo que necesita un E8x/E9x. El perfil contiene datos de BMW: se queda en
-/// el ordenador del usuario y nunca se sube.
+/// Extrae de bmw-unified-db lo que necesitan los dos coches: las centralitas de los E8x/E9x y las de la primera generación de la
+/// serie F, a la que pertenece el F31. El perfil contiene datos de BMW: se queda en el ordenador del usuario y nunca se sube.
 /// </summary>
 public static partial class ProfileBuilder
 {
     private const string PcodeSgbd = "t_pcod";
+
+    /// <summary>El índice de una centralita de la serie F tiene tres bytes; el de una de la E, dos.</summary>
+    private const int LastKwpIndex = 0xFFFF;
 
     /// <summary>Tablas cuyo contenido forma parte de la huella de una variante.</summary>
     private static readonly string[] FingerprintTables =
@@ -29,6 +32,10 @@ public static partial class ProfileBuilder
 
     [GeneratedRegex("\"E[89][0-9]\"")]
     private static partial Regex E8xE9xChassis();
+
+    /// <summary>Del F01 al F36 y sus versiones M: comparten centralitas entre sí, y BMW las anota con el primero que las llevó.</summary>
+    [GeneratedRegex("\"F(0[1-7]|1[0-8]|2[0-6]|3[0-6]|8[0-7])\"")]
+    private static partial Regex FirstFChassis();
 
     public static ProfileBuildResult Build(
         string sourcePath, string outputPath, string sourceSha256, IProgress<string>? progress = null)
@@ -50,7 +57,7 @@ public static partial class ProfileBuilder
             using var transaction = target.BeginTransaction();
 
             progress?.Report("Leyendo la asignación de variantes");
-            var sgbds = CopyRouting(source, target);
+            var (sgbds, uds) = CopyRouting(source, target);
             progress?.Report($"Extrayendo {sgbds.Count} variantes");
             var variants = 0;
             var immature = 0;
@@ -65,19 +72,30 @@ public static partial class ProfileBuilder
                 }
 
                 var tables = ReadTables(source, sgbd);
+                var isUds = uds.Contains(sgbd);
                 faults += CopyTexts(source, target, sgbd);
-                CopySymptoms(target, sgbd, tables);
-                CopyFaultTypes(target, sgbd, tables);
-                CopyExtendedTypes(target, sgbd, tables);
-                CopyEnvironment(source, target, sgbd, tables);
-                CopyDetailLayout(target, sgbd, tables);
-                parameters += CopyParameters(target, sgbd, tables);
-                CopyCbsKinds(target, sgbd, tables);
-                CopySuppliers(target, sgbd, tables);
+                if (isUds)
+                {
+                    CopyEnvironment(target, sgbd, tables, UdsBytes);
+                    parameters += CopyParameters(target, sgbd, tables, "SG_FUNKTIONEN");
+                }
+                else
+                {
+                    CopySymptoms(target, sgbd, tables);
+                    CopyFaultTypes(target, sgbd, tables);
+                    CopyExtendedTypes(target, sgbd, tables);
+                    CopyEnvironmentLists(target, sgbd, tables);
+                    CopyEnvironment(target, sgbd, tables, _ => null);
+                    CopyDetailLayout(target, sgbd, tables);
+                    parameters += CopyParameters(target, sgbd, tables, "MESSWERTETAB");
+                    CopyCbsKinds(target, sgbd, tables);
+                    CopySuppliers(target, sgbd, tables);
+                }
+
                 var services = Documented(source, sgbd);
                 Insert(target, "variant", sgbd, variant.Value.EcuName, variant.Value.Revision, variant.Value.Comment,
                     SourceValues.IsImmatureRevision(variant.Value.Revision) ? 1 : 0, Fingerprint(tables, services),
-                    (int)services, ExtendedGroups(tables));
+                    (int)services, isUds ? null : ExtendedGroups(tables), isUds ? "uds" : "kwp");
                 variants++;
                 if (SourceValues.IsImmatureRevision(variant.Value.Revision))
                 {
@@ -113,7 +131,8 @@ public static partial class ProfileBuilder
         return connection;
     }
 
-    private static List<string> CopyRouting(SqliteConnection source, SqliteConnection target)
+    /// <returns>Las variantes que entran en el perfil, y cuáles de ellas son de la serie F.</returns>
+    private static (List<string> Sgbds, HashSet<string> Uds) CopyRouting(SqliteConnection source, SqliteConnection target)
     {
         var rows = new List<(string Sgbd, string Address, string Index, string Chassis, string? Raw, string? Group)>();
         using (var reader = Query(source,
@@ -147,14 +166,52 @@ public static partial class ProfileBuilder
             .ToHashSet(StringComparer.Ordinal);
         foreach (var row in rows.Where(r => sgbds.Contains(r.Sgbd)))
         {
-            if (SourceValues.TryHex(row.Address, out var address) && SourceValues.TryHex(row.Index, out var index)
-                && address is >= 0 and <= 0xFF && index is >= 0 and <= 0xFFFF)
+            if (Assignment(row.Address, row.Index) is var (address, index) && index <= LastKwpIndex)
             {
                 Insert(target, "routing", address, index, SourceValues.Family(row.Raw), row.Sgbd, row.Chassis, row.Group);
             }
         }
 
-        return [.. sgbds.Order(StringComparer.Ordinal)];
+        // De la serie F, todas menos los motores: de esos, solo las DDE del N47, que son las que puede llevar el F31.
+        var engines = N47Engines(source);
+        var uds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var row in rows.Where(r => !sgbds.Contains(r.Sgbd) && FirstFChassis().IsMatch(r.Chassis)))
+        {
+            if (Assignment(row.Address, row.Index) is var (address, index) && index > LastKwpIndex
+                && (address is not (0x12 or 0x13) || engines.Contains(row.Sgbd)))
+            {
+                uds.Add(row.Sgbd);
+            }
+        }
+
+        foreach (var row in rows.Where(r => uds.Contains(r.Sgbd)))
+        {
+            if (Assignment(row.Address, row.Index) is var (address, index) && index > LastKwpIndex)
+            {
+                Insert(target, "routing", address, index, null, row.Sgbd, row.Chassis, row.Group);
+            }
+        }
+
+        return ([.. sgbds.Union(uds).Order(StringComparer.Ordinal)], uds);
+    }
+
+    private static (long Address, long Index)? Assignment(string address, string index) =>
+        SourceValues.TryHex(address, out var a) && SourceValues.TryHex(index, out var i)
+        && a is >= 0 and <= 0xFF && i is >= 0 and <= 0xFFFFFF
+            ? (a, i)
+            : null;
+
+    /// <summary>Las electrónicas de motor que BMW describe para el N47.</summary>
+    private static HashSet<string> N47Engines(SqliteConnection source)
+    {
+        var engines = new HashSet<string>(StringComparer.Ordinal);
+        using var reader = Query(source, "SELECT sgbd FROM ecu_engine WHERE engine = 'N47'");
+        while (reader.Read())
+        {
+            engines.Add(reader.GetString(0));
+        }
+
+        return engines;
     }
 
     private static (string EcuName, string? Revision, string? Comment)? ReadVariant(SqliteConnection source, string sgbd)
@@ -225,7 +282,7 @@ public static partial class ProfileBuilder
             };
             var text = Text(reader, 1);
             if (kind is null || text is null || !SourceValues.TryHex(Text(reader, 0), out var code)
-                || code is <= 0 or >= 0xFFFF || !seen.Add((kind, code)))
+                || code is <= 0 or 0xFFFF or >= 0xFFFFFF || !seen.Add((kind, code)))
             {
                 continue;
             }
@@ -343,6 +400,8 @@ public static partial class ProfileBuilder
                     ("FS_LESEN_DETAIL", "KWP2000:$17") => DocumentedServices.FaultDetail,
                     ("IS_LESEN", "KWP2000:$22") when Text(reader, 2)?.Contains("$2000", StringComparison.Ordinal) == true
                         => DocumentedServices.InfoMemory,
+                    ("FS_LESEN_DETAIL", "UDS:$19 UDS:$04 UDS:$06 UDS:$09") => DocumentedServices.FaultDetail,
+                    ("IS_LESEN", "UDS:$22 UDS:$2000") => DocumentedServices.InfoMemory,
                     ("CBS_DATEN_LESEN", "KWP2000:$22") => DocumentedServices.ServiceIntervals,
                     ("FS_LOESCHEN", "KWP2000:$14") when ClearsEverything(source, sgbd) => DocumentedServices.ClearAllFaults,
                     _ => DocumentedServices.None,
@@ -368,10 +427,19 @@ public static partial class ProfileBuilder
         return false;
     }
 
+    /// <summary>
+    /// Bytes que ocupa un dato ambiental de la serie F: dos cifras de la máscara por byte, o la longitud que dice la tabla cuando el
+    /// dato va sin interpretar. Null en los tipos con nombre, que ya la dicen.
+    /// </summary>
+    private static int? UdsBytes(string type) =>
+        type.StartsWith("0x", StringComparison.OrdinalIgnoreCase) && type.Length is 4 or 6 or 8 or 10 ? (type.Length - 2) / 2
+        : int.TryParse(type, NumberStyles.None, CultureInfo.InvariantCulture, out var length) && length is > 0 and <= 0xFF ? length
+        : null;
+
+    /// <param name="bytes">Cuántos bytes ocupa un tipo, si no lo dice su nombre.</param>
     private static void CopyEnvironment(
-        SqliteConnection source, SqliteConnection target, string sgbd, Dictionary<string, Table> tables)
+        SqliteConnection target, string sgbd, Dictionary<string, Table> tables, Func<string, int?> bytes)
     {
-        CopyEnvironmentLists(target, sgbd, tables);
         if (!tables.TryGetValue("FUMWELTTEXTE", out var definitions))
         {
             return;
@@ -393,15 +461,17 @@ public static partial class ProfileBuilder
             }
 
             var endian = definitions.Cell(row, "L/H")?.Trim();
+            var type = definitions.Cell(row, "UWTYP")?.Trim() ?? "";
             Insert(target, "env_def", sgbd, uw,
                 SourceValues.Text(definitions.Cell(row, "UWTEXT")) ?? "",
                 SourceValues.Optional(definitions.Cell(row, "UW_EINH")),
-                definitions.Cell(row, "UWTYP")?.Trim() ?? "",
+                type,
                 string.Equals(endian, "low", StringComparison.OrdinalIgnoreCase) ? 1 : 0,
                 list,
                 SourceValues.Number(definitions.Cell(row, "MUL"), 1),
                 SourceValues.Number(definitions.Cell(row, "DIV"), 1),
-                SourceValues.Number(definitions.Cell(row, "ADD"), 0));
+                SourceValues.Number(definitions.Cell(row, "ADD"), 0),
+                bytes(type));
         }
 
         foreach (var list in lists)
@@ -503,9 +573,13 @@ public static partial class ProfileBuilder
         }
     }
 
-    private static int CopyParameters(SqliteConnection target, string sgbd, Dictionary<string, Table> tables)
+    /// <summary>
+    /// Los valores que se pueden leer en vivo. En la serie F la tabla mezcla lecturas con órdenes y rutinas: solo entran los que se
+    /// leen con el servicio 22, sin argumentos y con una sola cifra como respuesta.
+    /// </summary>
+    private static int CopyParameters(SqliteConnection target, string sgbd, Dictionary<string, Table> tables, string source)
     {
-        if (!tables.TryGetValue("MESSWERTETAB", out var table))
+        if (!tables.TryGetValue(source, out var table))
         {
             return 0;
         }
@@ -515,7 +589,7 @@ public static partial class ProfileBuilder
         {
             var name = SourceValues.Optional(table.Cell(row, "ARG"));
             if (name is null || !SourceValues.TryHex(table.Cell(row, "ID"), out var id)
-                || id is < 0 or > 0xFFFF || !seen.Add(name))
+                || id is < 0 or > 0xFFFF || !IsPlainReading(table, row) || !seen.Add(name))
             {
                 continue;
             }
@@ -532,6 +606,11 @@ public static partial class ProfileBuilder
 
         return seen.Count;
     }
+
+    private static bool IsPlainReading(Table table, string?[] row) => table.Column("SERVICE") < 0
+        || ((table.Cell(row, "SERVICE") ?? "").Split(';').Any(s => s.Trim() == "22")
+            && SourceValues.Optional(table.Cell(row, "ARG_TABELLE")) is null
+            && SourceValues.Optional(table.Cell(row, "RES_TABELLE")) is null);
 
     private static void CopyCbsKinds(SqliteConnection target, string sgbd, Dictionary<string, Table> tables)
     {

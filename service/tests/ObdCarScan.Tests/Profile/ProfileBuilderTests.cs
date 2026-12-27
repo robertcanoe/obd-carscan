@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using ObdCarScan.Diagnostics.Profile;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Tests.Support;
 
 namespace ObdCarScan.Tests.Profile;
@@ -85,6 +86,54 @@ public sealed class ProfileBuilderTests
         Assert.Equal("Antigua → Nueva", suppliers[0x01]);
         Assert.DoesNotContain((byte)0xFF, suppliers.Keys);
         Assert.Empty(DemoProfile.Store.Variant("dsc_87")!.Suppliers);
+    }
+
+    /// <summary>Del F31 entran todas las centralitas de su generación; de los motores, solo los N47.</summary>
+    [Fact]
+    public void Trae_tambien_las_centralitas_del_F31()
+    {
+        var store = DemoProfile.Store;
+        var dde = DemoProfile.Variant("d72n47a0");
+
+        Assert.Equal(DiagnosticProtocol.Uds, dde.Protocol);
+        Assert.Equal(DiagnosticProtocol.Kwp, DemoProfile.Variant("d71n47c0").Protocol);
+        Assert.Null(store.Variant("motor_ajeno"));
+        Assert.DoesNotContain(store.Routing, r => r.Sgbd == "motor_ajeno");
+        Assert.Contains(store.Routing, r => r is { Sgbd: "d72n47a0", Address: 0x12, VariantIndex: 0x0F1740, Family: null });
+        Assert.Equal("Prueba: termostato, temperatura demasiado baja", dde.FaultTexts[0x24E200]);
+        Assert.Equal("Prueba: entrada informativa", DemoProfile.Variant("zgw_01").InfoTexts[0x100001]);
+        Assert.Equal(DocumentedServices.FaultDetail | DocumentedServices.InfoMemory, dde.Services);
+        // Que BMW describa cómo borrarlas no cuenta: aquí ni siquiera se anota.
+        Assert.All(CarModel.F31.Modules.Select(m => m.Address), address => Assert.All(
+            store.Routing.Where(r => r.Address == address && r.VariantIndex > 0xFFFF),
+            r => Assert.False(store.Variant(r.Sgbd)!.Documents(DocumentedServices.ClearAllFaults))));
+    }
+
+    /// <summary>La tabla de valores del F31 mezcla lecturas con órdenes: solo valen las lecturas sueltas.</summary>
+    [Fact]
+    public void Del_F31_solo_entran_los_valores_que_se_leen_sin_mas()
+    {
+        var dde = DemoProfile.Variant("d72n47a0");
+
+        Assert.Null(dde.Parameter("ORDEN"));
+        Assert.Null(dde.Parameter("CON_ARG"));
+        Assert.Null(dde.Parameter("CON_TABLA"));
+        Assert.Equal(DemoProfile.Variant("d71n47c0").Parameters.Select(p => p.Name).Order(), dde.Parameters.Select(p => p.Name).Order());
+        Assert.Equal((0x5955, 0.5, "rpm"), ((int)dde.Parameter("INMOT")!.Id, dde.Parameter("INMOT")!.Multiplier, dde.Parameter("INMOT")!.Unit));
+    }
+
+    [Fact]
+    public void Cuanto_ocupa_cada_dato_guardado_del_F31_lo_dice_su_tipo()
+    {
+        var environment = DemoProfile.Variant("d72n47a0").Environment;
+
+        Assert.Equal(2, environment[0x5955].Size);
+        Assert.Equal(1, environment[0x5205].Size);
+        Assert.Equal(1, DemoProfile.Variant("fem_20").Environment[0x4041].Size);
+        Assert.Equal("puesto", DemoProfile.Variant("fem_20").Lists["TAB_CONTACTO"][1]);
+        // Un bloque interno ocupa lo que dice, pero no es un número; de otro no se sabe ni eso.
+        Assert.Equal((3, false), (environment[0x4F00].Size, environment[0x4F00].IsNumeric));
+        Assert.Equal(0, environment[0x4F01].Size);
     }
 
     [Fact]

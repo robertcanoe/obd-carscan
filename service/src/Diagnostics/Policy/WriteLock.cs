@@ -36,7 +36,7 @@ public sealed class WriteLock
     public void Check(ReadOnlySpan<byte> request, bool functional)
     {
         var shape = HardLimits.Shape(request);
-        if (functional ? request.SequenceEqual(KwpRequests.Identification)
+        if (functional ? Answers.IsIdentification(request)
             : shape == OperationClass.Read || (IsOpen && shape == OperationClass.ServiceWrite))
         {
             return;

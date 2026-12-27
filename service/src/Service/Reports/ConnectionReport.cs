@@ -1,5 +1,7 @@
 using ObdCarScan.Diagnostics.Bus;
 using ObdCarScan.Diagnostics.Policy;
+using ObdCarScan.Diagnostics.Protocol;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Cable;
 using ObdCarScan.Service.Connection;
 using ObdCarScan.Service.Faults;
@@ -12,7 +14,7 @@ namespace ObdCarScan.Service.Reports;
 /// <param name="Computer">El sistema operativo. Ni el nombre del equipo ni el del usuario.</param>
 /// <param name="Validated">Los valores en vivo que el usuario ha contrastado en este coche.</param>
 public sealed record ConnectionFacts(
-    DateTimeOffset GeneratedAt, DataOrigin Origin, string Computer, bool ReadOnly, bool Profile, string? Session,
+    CarModel Car, DateTimeOffset GeneratedAt, DataOrigin Origin, string Computer, bool ReadOnly, bool Profile, string? Session,
     PortReport Ports, IReadOnlyList<StoredCableCheck> Checks, RepeatedReading Repeated, IReadOnlyList<ModuleSummary> Modules,
     IReadOnlyList<ScanSummary> Scans, IReadOnlyList<RequestCount> Requests, IReadOnlyList<TelegramRecord> Failures,
     IReadOnlyDictionary<string, DateTimeOffset> Validated);
@@ -25,7 +27,7 @@ public static class ConnectionReport
 {
     public static string Write(ConnectionFacts facts)
     {
-        var page = new ReportPage("Informe de conexión E90", "Informe de conexión · BMW E90", facts.Origin);
+        var page = new ReportPage($"Informe de conexión {facts.Car.Chassis}", $"Informe de conexión · {facts.Car.Name}", facts.Origin);
         page.Paragraph($"Informe del {ReportPage.Date(facts.GeneratedAt)} · OBD CarScan {AppInfo.Version} · {facts.Computer}", "muted");
         Summary(page, facts);
         Ports(page, facts.Ports);
@@ -55,7 +57,7 @@ public static class ConnectionReport
             ("Estado", facts.Session),
             ("Cable", facts.Checks is [var last, ..] ? last.Result.Summary : "Sin comprobar."),
             ("Escaneos seguidos iguales", $"{facts.Repeated.Equal} (con {facts.Repeated.Needed} se da por buena la lectura)"),
-            ("Datos del E90", facts.Profile ? "Generados." : "Sin generar: las averías no tienen nombre."),
+            ("Datos de BMW", facts.Profile ? "Generados." : "Sin generar: las averías no tienen nombre."),
             ("Modo", facts.ReadOnly ? "Solo lectura." : "NO es de solo lectura."),
             ("Peticiones anotadas", foreign == 0
                 ? $"{sent}, y todas son lecturas conocidas."
@@ -201,7 +203,7 @@ public static class ConnectionReport
     public static bool IsKnownRead(RequestCount request)
     {
         var data = Convert.FromHexString(request.Request);
-        return HardLimits.Shape(data) == OperationClass.Read && (request.Addressing != "functional" || data is [0x1A, 0x80]);
+        return HardLimits.Shape(data) == OperationClass.Read && (request.Addressing != "functional" || Answers.IsIdentification(data));
     }
 
     private static string Name(RequestCount request) => !IsKnownRead(request)
@@ -214,6 +216,13 @@ public static class ConnectionReport
             "221001" => "22 10 01 · intervalos de servicio",
             "221010" => "22 10 10 · bastidor",
             ['1', '7', ..] => "17 … · detalle de una avería",
+            "22F150" => "22 F1 50 · quién es",
+            "22F190" => "22 F1 90 · bastidor",
+            "22F101" => "22 F1 01 · piezas y programas (comprobación del cable)",
+            "19020C" => "19 02 0C · lista de averías",
+            ['1', '9', '0', '4', ..] => "19 04 … · datos de una avería",
+            ['1', '9', '0', '6', ..] => "19 06 … · contadores de una avería",
+            ['2', '2', ..] => "22 … · un valor en vivo",
             _ => "2C 10 … · valores en vivo",
         };
 

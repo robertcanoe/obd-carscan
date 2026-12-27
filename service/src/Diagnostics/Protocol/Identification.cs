@@ -1,16 +1,31 @@
 namespace ObdCarScan.Diagnostics.Protocol;
 
-/// <summary>Respuesta a <c>1A 80</c> (anexo E). Posiciones contadas con <c>5A 80</c> incluido.</summary>
+/// <summary>
+/// Quién es una centralita. En la serie E lo dice todo una respuesta (<c>1A 80</c>); en la F solo se pregunta su índice de variante
+/// (<c>22 F1 50</c>), que basta para reconocerla: lo demás queda en null.
+/// </summary>
 public sealed record Identification(
     string? PartNumber,
-    byte HardwareVersion,
-    byte CodingIndex,
-    ushort VariantIndex,
+    byte? HardwareVersion,
+    byte? CodingIndex,
+    int VariantIndex,
     string? Family,
     DateOnly? ProductionDate,
-    byte Supplier,
+    byte? Supplier,
     IReadOnlyList<string> SoftwareVersions)
 {
+    /// <summary>Respuesta a <c>22 F1 50</c>: <c>62 F1 50</c> y tres bytes.</summary>
+    public static Identification DecodeUds(ReadOnlySpan<byte> data)
+    {
+        if (data.Length != 6 || data[0] != 0x62 || data[1] != 0xF1 || data[2] != 0x50)
+        {
+            throw new DecodeException($"Identificación no reconocida ({data.Length} bytes).");
+        }
+
+        return new Identification(null, null, null, (data[3] << 16) | (data[4] << 8) | data[5], null, null, null, []);
+    }
+
+    /// <summary>Respuesta a <c>1A 80</c> (anexo E). Posiciones contadas con <c>5A 80</c> incluido.</summary>
     public static Identification Decode(ReadOnlySpan<byte> data)
     {
         if (data.Length < 19 || data[0] != 0x5A || data[1] != 0x80)
@@ -28,7 +43,7 @@ public sealed record Identification(
             PartNumber: Bcd(data.Slice(4, 4))?.TrimStart('0'),
             HardwareVersion: data[8],
             CodingIndex: data[9],
-            VariantIndex: (ushort)((data[10] << 8) | data[11]),
+            VariantIndex: (data[10] << 8) | data[11],
             Family: Letters(data.Slice(12, 2)),
             ProductionDate: Date(data.Slice(14, 4)),
             Supplier: data[18],

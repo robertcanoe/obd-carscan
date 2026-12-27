@@ -44,7 +44,10 @@ public sealed record ServiceOptions
     /// <summary>Espera entre una escritura y la relectura.</summary>
     public TimeSpan SettleDelay { get; init; } = TimeSpan.FromSeconds(1);
 
-    public string Profile => ProfilePath ?? Path.Combine(DataDirectory, "perfil-e90.sqlite");
+    public string Profile => ProfilePath ?? Path.Combine(DataDirectory, "perfil.sqlite");
+
+    /// <summary>El perfil que dejaban las versiones que solo conocían el E90: ya no sirve.</summary>
+    public string? OldProfile => ProfilePath is null ? Path.Combine(DataDirectory, "perfil-e90.sqlite") : null;
 
     public DataOrigin Origin => Simulate ? DataOrigin.Simulated : DataOrigin.Real;
 
@@ -56,7 +59,7 @@ public sealed record ServiceOptions
 
           --port N          puerto local (por defecto 8720); solo escucha en 127.0.0.1
           --data RUTA       carpeta de datos
-          --profile RUTA    perfil del E90 (por defecto, en la carpeta de datos)
+          --profile RUTA    perfil con los datos de BMW (por defecto, en la carpeta de datos)
           --simulate        sin coche: cable y centralitas simulados, con datos inventados
           --no-browser      no abrir el navegador
           --menu            si no arranca, espera a que pulses Intro (lo usa el menú de aplicaciones)

@@ -4,9 +4,11 @@ using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Diagnostics.Profile;
 using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Diagnostics.Sources;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Engine;
 using ObdCarScan.Service.Profiles;
 using ObdCarScan.Service.Storage;
+using ObdCarScan.Service.Vehicle;
 using ObdCarScan.Service.Worker;
 
 namespace ObdCarScan.Service.Session;
@@ -63,6 +65,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     private readonly WriteLock _writes;
     private readonly LogStore _log;
     private readonly DiagnosisWorker _worker;
+    private readonly CarSelection _cars;
     private readonly TimeProvider _time;
     private readonly ILogger<DiagnosisSession> _logger;
     // Los escribe el hilo de diagnosis y los leen las peticiones HTTP.
@@ -92,12 +95,13 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     private DateTimeOffset? _speedAt;
     private (double Speed, DateTimeOffset At)? _lastSpeed;
     private WorkerJob? _stoppedConfirmedFor;
+    private bool _askAsTheOther;
     private volatile SessionSnapshot _snapshot;
     private volatile VehicleRecord? _vehicle;
 
     public DiagnosisSession(
         ICableFactory factory, ProfileManager profile, OperationPolicy policy, WriteLock writes, LogStore log,
-        DiagnosisWorker worker, ServiceOptions options, TimeProvider time, ILogger<DiagnosisSession> logger)
+        DiagnosisWorker worker, CarSelection cars, ServiceOptions options, TimeProvider time, ILogger<DiagnosisSession> logger)
     {
         _factory = factory;
         _profile = profile;
@@ -105,6 +109,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         _writes = writes;
         _log = log;
         _worker = worker;
+        _cars = cars;
         _time = time;
         _logger = logger;
         _simulated = options.Simulate;
@@ -120,6 +125,9 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     public Func<bool> HasClients { get; set; } = () => true;
 
     public SessionSnapshot Snapshot => _snapshot;
+
+    /// <summary>El coche con el que se habla: el elegido, o el que haya contestado.</summary>
+    public CarModel Model => _cars.Current;
 
     /// <summary>La fuente de diagnosis mientras el puerto esté abierto.</summary>
     public IDiagnosisSource? Source { get; private set; }
@@ -188,12 +196,43 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         }
     }
 
-    public void Disconnect()
+    public void Disconnect() => Disconnect("pedida por el usuario");
+
+    private void Disconnect(string reason)
     {
         _port = null;
         AskAgain();
         Close(ConnectionState.NoCable, null);
-        _log.Audit("desconexión", new { motivo = "pedida por el usuario" });
+        _log.Audit("desconexión", new { motivo = reason });
+    }
+
+    /// <summary>
+    /// El usuario quiere ver el otro coche. Si estaba conectado, ese no es el que está enchufado: se suelta el cable. En el
+    /// simulador, el cable se pasa al otro coche simulado.
+    /// </summary>
+    public void ChangeCar(CarModel model)
+    {
+        if (model == Model)
+        {
+            return;
+        }
+
+        var port = _port;
+        if (port is not null)
+        {
+            Disconnect("cambio de coche");
+        }
+
+        Forget();
+        _cars.Select(model);
+        if (_simulated && port is not null)
+        {
+            Connect(port);
+        }
+        else
+        {
+            Publish();
+        }
     }
 
     /// <summary>Lo que ocupa al trabajador, para mostrar «ocupado».</summary>
@@ -389,7 +428,8 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         }
 
         Bus = new GuardedBus(_bus, _policy, VariantAt, this, this, _writes, _time);
-        Source = new DatabaseSource(Bus);
+        Source = SourceFor(Model, Bus);
+        _askAsTheOther = false;
         _unanswered = 0;
         if (!reopening)
         {
@@ -429,16 +469,42 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         _vehicle = null;
     }
 
+    private static IDiagnosisSource SourceFor(CarModel model, GuardedBus bus) =>
+        model.Protocol == DiagnosticProtocol.Uds ? new UdsSource(bus) : new KwpSource(bus);
+
     /// <summary>
     /// Una sola pregunta, y solo a la DDE: hace falta para leer la velocidad, y hasta conocerla no se pregunta a nadie más.
     /// </summary>
+    /// <remarks>
+    /// Si es la de otro coche rechaza la pregunta, y entonces se le hace la del otro: así se sabe cuál está enchufado aunque se haya
+    /// elegido mal. A un coche callado se le pregunta una vez de cada manera, no dos veces cada vez.
+    /// </remarks>
     private void IdentifyEngine()
     {
         try
         {
-            var engine = Source!.Identify(KwpRequests.EngineAddress, once: true);
+            var asOther = _askAsTheOther && _state != ConnectionState.Connected;
+            var model = asOther ? Other(Model) : Model;
+            var source = asOther ? SourceFor(model, Bus!) : Source!;
+            var engine = source.Identify(KwpRequests.EngineAddress, once: true);
+            if (engine.Status == ResultStatus.Rejected)
+            {
+                model = Other(model);
+                source = model == Model ? Source! : SourceFor(model, Bus!);
+                engine = source.Identify(KwpRequests.EngineAddress, once: true);
+            }
+
+            _askAsTheOther = engine.Status == ResultStatus.NoResponse && !asOther;
             if (engine.IsOk)
             {
+                if (model != Model)
+                {
+                    // Lo que se sabía era del otro.
+                    Forget();
+                    Source = source;
+                    _cars.Select(model, recognized: true);
+                }
+
                 Remember(KwpRequests.EngineAddress, engine.Value);
             }
         }
@@ -447,6 +513,8 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
             _probing = false;
         }
     }
+
+    private static CarModel Other(CarModel model) => CarModel.All.First(m => m != model);
 
     private void Probe()
     {
@@ -517,7 +585,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     /// contestado debería seguir haciéndolo.
     /// </summary>
     private bool CountsAsSilence(byte address) =>
-        address is KwpRequests.EngineAddress or BmwFastFrame.FunctionalAddress || _inventory.ContainsKey(address);
+        address is KwpRequests.EngineAddress || BmwFastFrame.IsFunctional(address) || _inventory.ContainsKey(address);
 
     void IExchangeLog.Denied(byte address, ReadOnlyMemory<byte> request, string reason)
     {

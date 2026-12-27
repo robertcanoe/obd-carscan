@@ -1,17 +1,18 @@
 using System.Collections.Concurrent;
 using ObdCarScan.Diagnostics.Profile;
 using ObdCarScan.Diagnostics.Protocol;
+using ObdCarScan.Diagnostics.Vehicle;
 
 namespace ObdCarScan.CableSimulator;
 
 /// <summary>Una avería de una centralita simulada.</summary>
-public sealed class SimulatedFault(ushort code, byte status)
+public sealed class SimulatedFault(int code, byte status)
 {
-    public ushort Code { get; } = code;
+    public int Code { get; } = code;
 
     public byte Status { get; set; } = status;
 
-    /// <summary>Respuesta completa a <c>17 xxxx</c>; si falta, se sintetiza con el perfil.</summary>
+    /// <summary>Serie E: respuesta completa a <c>17 xxxx</c>; si falta, se sintetiza con el perfil.</summary>
     public byte[]? Detail { get; set; }
 
     /// <summary>Sigue presente: vuelve a aparecer después de borrar.</summary>
@@ -21,11 +22,20 @@ public sealed class SimulatedFault(ushort code, byte status)
 
     /// <summary>Cuántas veces ha aparecido.</summary>
     public byte Frequency { get; set; } = 3;
+
+    /// <summary>Contador de olvido en la serie E; ciclos seguidos sin repetirse en la F.</summary>
+    public byte Counter { get; set; } = 40;
+
+    /// <summary>Serie F: qué datos guardó, además de los comunes. Los que su variante no describa no se envían.</summary>
+    public IReadOnlyList<ushort> Saved { get; init; } = [];
+
+    /// <summary>Serie F: 1 próxima visita al taller, 2 próxima parada, 4 de inmediato; 0 si no pide nada.</summary>
+    public byte Urgency { get; init; }
 }
 
 /// <summary>
-/// Una centralita simulada que contesta a las peticiones del anexo E y al borrado (<c>14 FF FF</c>).
-/// Cualquier otra cosa la rechaza, como haría una real con un servicio que no admite.
+/// Una centralita simulada. En la serie E contesta a las peticiones del anexo E y al borrado (<c>14 FF FF</c>); en la F, a las
+/// lecturas UDS. Cualquier otra cosa la rechaza, como haría una real con un servicio que no admite.
 /// </summary>
 public sealed class SimulatedEcu(byte address, byte[]? identification)
 {
@@ -33,16 +43,25 @@ public sealed class SimulatedEcu(byte address, byte[]? identification)
 
     public byte Address { get; } = address;
 
+    /// <summary>De qué generación es: qué preguntas entiende.</summary>
+    public DiagnosticProtocol Protocol { get; init; }
+
     public byte[]? Identification { get; set; } = identification;
 
     public List<SimulatedFault> Faults { get; } = [];
 
-    public List<(ushort Code, byte Status)> InfoMemory { get; } = [];
+    public List<(int Code, byte Status)> InfoMemory { get; } = [];
 
     /// <summary>Respuesta completa a <c>22 10 01</c>.</summary>
     public byte[]? ServiceIntervals { get; set; }
 
+    /// <summary>Serie F: respuesta completa a <c>22 F1 01</c>.</summary>
+    public byte[]? Assembly { get; set; }
+
     public string? Vin { get; set; }
+
+    /// <summary>Lo que valen algunos parámetros en este coche, por su nombre y en su unidad; el resto, lo de cualquiera.</summary>
+    public IReadOnlyDictionary<string, double> Values { get; init; } = new Dictionary<string, double>();
 
     /// <summary>Variante con la que sintetizar detalles y datos en vivo (el perfil puede llegar después).</summary>
     public Func<VariantData?>? VariantSource { get; set; }
@@ -67,7 +86,9 @@ public sealed class SimulatedEcu(byte address, byte[]? identification)
     public int ClearCount { get; private set; }
 
     /// <summary>La respuesta (solo datos) o null si no contesta.</summary>
-    public byte[]? Respond(byte[] request) => request switch
+    public byte[]? Respond(byte[] request) => Protocol == DiagnosticProtocol.Uds ? RespondUds(request) : RespondKwp(request);
+
+    private byte[]? RespondKwp(byte[] request) => request switch
     {
         [0x1A, 0x80] => Identification,
         [0x18, 0x02, 0xFF, 0xFF] => List([0x58], Faults.Select(f => (f.Code, f.Status))),
@@ -75,15 +96,41 @@ public sealed class SimulatedEcu(byte address, byte[]? identification)
         [0x17, var high, var low] => Detail((ushort)((high << 8) | low)),
         [0x22, 0x10, 0x01] => ServiceIntervals ?? Negative(request, 0x31),
         [0x22, 0x10, 0x10] when Vin is not null => [0x62, 0x10, 0x10, .. System.Text.Encoding.ASCII.GetBytes(Vin)],
+        // Un E90 grabado contesta esto a la pregunta con la que se identifica un serie F.
+        [0x22, 0xF1, 0x50] => Negative(request, 0x12),
         [0x22, ..] => Negative(request, 0x31),
         [0x2C, 0x10, .. var ids] => Live(request, ids),
         [0x14, 0xFF, 0xFF] => Clear(),
         _ => Negative(request, 0x11),
     };
 
+    private byte[]? RespondUds(byte[] request) => request switch
+    {
+        [0x22, 0xF1, 0x50] => Identification,
+        [0x22, 0xF1, 0x90] when Vin is not null => [0x62, 0xF1, 0x90, .. System.Text.Encoding.ASCII.GetBytes(Vin)],
+        [0x22, 0xF1, 0x01] when Assembly is not null => Assembly,
+        [0x22, 0x20, 0x00] => [0x62, 0x20, 0x00, .. InfoMemory.SelectMany(e => Entry(e.Code, e.Status))],
+        [0x22, var high, var low] => Value((ushort)((high << 8) | low)) is { } raw
+            ? [0x62, high, low, .. raw]
+            : Negative(request, 0x31),
+        [0x19, 0x02, 0x0C] => [0x59, 0x02, 0xFF, .. Faults.SelectMany(f => Entry(f.Code, f.Status))],
+        [0x19, 0x04, _, _, _, 0xFF] => Fault(request) is { } fault
+            ? [0x59, 0x04, .. Entry(fault.Code, fault.Status), .. DemoValues.Snapshot(Variant, fault)]
+            : Negative(request, 0x31),
+        [0x19, 0x06, _, _, _, 0xFF] => Fault(request) is { } fault
+            ? [0x59, 0x06, .. Entry(fault.Code, fault.Status), 0x01, 0x00, 0x02, fault.Frequency, 0x03, fault.Counter]
+            : Negative(request, 0x31),
+        _ => Negative(request, 0x11),
+    };
+
+    private SimulatedFault? Fault(byte[] request) =>
+        Faults.FirstOrDefault(f => f.Code == ((request[2] << 16) | (request[3] << 8) | request[4]));
+
+    private static byte[] Entry(int code, byte status) => [(byte)(code >> 16), (byte)(code >> 8), (byte)code, status];
+
     private static byte[] Negative(byte[] request, byte code) => [0x7F, request[0], code];
 
-    private static byte[] List(byte[] prefix, IEnumerable<(ushort Code, byte Status)> entries)
+    private static byte[] List(byte[] prefix, IEnumerable<(int Code, byte Status)> entries)
     {
         var list = entries.ToList();
         var answer = new List<byte>(prefix) { (byte)list.Count };
@@ -132,13 +179,9 @@ public sealed class SimulatedEcu(byte address, byte[]? identification)
         var answer = new List<byte> { 0x6C, 0x10 };
         foreach (var id in _liveDefinition)
         {
-            if (LiveRaw.TryGetValue(id, out var raw))
+            if (Value(id) is { } raw)
             {
                 answer.AddRange(raw);
-            }
-            else if (DemoValues.Live(Variant, id, Clock(), EngineRunning, ChargerConnected) is { } synthesized)
-            {
-                answer.AddRange(synthesized);
             }
             else
             {
@@ -149,6 +192,10 @@ public sealed class SimulatedEcu(byte address, byte[]? identification)
 
         return [.. answer];
     }
+
+    private byte[]? Value(ushort id) => LiveRaw.TryGetValue(id, out var raw)
+        ? raw
+        : DemoValues.Live(Variant, id, Clock(), EngineRunning, ChargerConnected, Values);
 
     private byte[] Clear()
     {

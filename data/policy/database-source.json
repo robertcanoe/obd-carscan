@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "comment": "Peticiones permitidas con la fuente de base de datos (anexo E). El código impide ampliar esto a otras peticiones, a escrituras fuera de la lista de módulos en los que se puede escribir o a las operaciones prohibidas.",
+  "comment": "Peticiones permitidas. Las de la serie E usan KWP2000 y las que empiezan por «f-», de la serie F, UDS: estas solo leen. El código impide ampliar esto a otras peticiones, a escrituras fuera de la lista de módulos en los que se puede escribir o a las operaciones prohibidas.",
   "rules": [
     { "id": "identification", "title": "Identificación", "class": 0, "request": "1A 80", "addressing": "any" },
     { "id": "faults", "title": "Lista de averías", "class": 0, "request": "18 02 FF FF" },
@@ -10,6 +10,13 @@
     { "id": "live-reread", "title": "Datos en vivo (relectura)", "class": 0, "request": "2C 10", "addresses": ["12"] },
     { "id": "service-intervals", "title": "Intervalos de servicio", "class": 0, "request": "22 10 01" },
     { "id": "vin", "title": "Número de bastidor", "class": 0, "request": "22 10 10", "addresses": ["40"] },
+    { "id": "f-identification", "title": "Identificación (serie F)", "class": 0, "request": "22 F1 50", "addressing": "any" },
+    { "id": "f-faults", "title": "Lista de averías (serie F)", "class": 0, "request": "19 02 0C" },
+    { "id": "f-fault-snapshot", "title": "Datos de una avería (serie F)", "class": 0, "request": "19 04 ?? ?? ?? FF" },
+    { "id": "f-fault-counters", "title": "Contadores de una avería (serie F)", "class": 0, "request": "19 06 ?? ?? ?? FF" },
+    { "id": "f-vin", "title": "Número de bastidor (serie F)", "class": 0, "request": "22 F1 90", "addresses": ["10"] },
+    { "id": "f-assembly", "title": "Piezas y programas (serie F)", "class": 0, "request": "22 F1 01", "addresses": ["12"] },
+    { "id": "f-live", "title": "Un dato en vivo (serie F)", "class": 0, "request": "22 ?? ??", "addresses": ["12"] },
     { "id": "clear-faults", "title": "Borrar averías", "class": 2, "request": "14 FF FF", "addresses": ["12", "17", "18", "55", "56", "63", "78"] }
   ],
   "documentedVariants": {

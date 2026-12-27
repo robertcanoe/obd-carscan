@@ -17,7 +17,8 @@ namespace ObdCarScan.Service.Cable;
 /// auténtico: dice si con él se puede leer.
 /// </summary>
 public sealed class CableCheckService(
-    DiagnosisWorker worker, DiagnosisSession session, IPortScanner ports, CableCheckStore store, ClientHub hub, LogStore log)
+    DiagnosisWorker worker, DiagnosisSession session, IPortScanner ports, CableCheckStore store, ClientHub hub, LogStore log,
+    TimeProvider time)
 {
     private const string JobKind = "cable-check";
 
@@ -27,7 +28,10 @@ public sealed class CableCheckService(
     /// <summary>Cuántas veces se pregunta quién es: la respuesta es corta y siempre la misma.</summary>
     public int ShortRequests { get; set; } = 400;
 
-    /// <summary>Cuántas veces se leen muchos valores a la vez: las respuestas largas son las que más sufren.</summary>
+    /// <summary>
+    /// Cuántas veces se lee algo largo: esas respuestas son las que más sufren. En la serie E, muchos valores a la vez; en la F, donde
+    /// se leen de uno en uno, la lista de piezas y programas.
+    /// </summary>
     public int LongRequests { get; set; } = 200;
 
     public bool Running
@@ -172,6 +176,9 @@ public sealed class CableCheckService(
         /// <summary>Con tantos fallos ya se sabe que el cable no es de fiar: seguir solo alargaría la espera.</summary>
         private const int FailuresAreEnough = 20;
 
+        /// <summary>Cada cuánto se mira que el coche sigue parado cuando la propia prueba no lo dice.</summary>
+        private static readonly TimeSpan CheckMotionEvery = TimeSpan.FromSeconds(3);
+
         private Tally? _short;
         private Tally? _long;
         private IDiagnosisSource? _source;
@@ -180,6 +187,7 @@ public sealed class CableCheckService(
         private string? _engine;
         private double? _voltage;
         private bool _movedOff;
+        private DateTimeOffset _checkedAt;
 
         public bool Finished { get; private set; }
 
@@ -254,7 +262,9 @@ public sealed class CableCheckService(
                 _engine = engine.Sgbd;
                 _parameters = engine.IsImmature ? [] : Parameters(engine);
                 _long = _parameters.Count == 0 ? null
-                    : new Tally($"{_parameters.Count} valores a la vez", isLong: true, service.LongRequests, constant: false);
+                    : _source is UdsSource
+                        ? new Tally("Piezas y programas de la electrónica del motor", isLong: true, service.LongRequests, constant: true)
+                        : new Tally($"{_parameters.Count} valores a la vez", isLong: true, service.LongRequests, constant: false);
             }
 
             return false;
@@ -281,6 +291,18 @@ public sealed class CableCheckService(
                 return;
             }
 
+            if (source is UdsSource uds)
+            {
+                CheckStopped();
+                if (!_movedOff && service.Session.Source == source)
+                {
+                    var assembly = uds.ReadAssembly();
+                    series.Add(assembly.Exchange!, assembly.IsOk);
+                }
+
+                return;
+            }
+
             // Siempre definiendo la lista: es la petición más larga que envía la aplicación.
             var values = source.ReadEngineValues(_parameters, define: true, once: true);
             series.Add(values.Exchange!, values.IsOk);
@@ -290,6 +312,21 @@ public sealed class CableCheckService(
                 _voltage = service.Session.Snapshot.Voltage;
                 _movedOff = service.Session.Motion == Motion.Moving;
             }
+        }
+
+        /// <summary>La lista de piezas no dice la velocidad: se lee aparte cada poco, y sin contarla en la prueba.</summary>
+        private void CheckStopped()
+        {
+            var now = service.Now;
+            if (now - _checkedAt < CheckMotionEvery && now >= _checkedAt)
+            {
+                return;
+            }
+
+            _checkedAt = now;
+            service.Session.ReadEssentials(once: true);
+            _voltage = service.Session.Snapshot.Voltage;
+            _movedOff = service.Session.Motion == Motion.Moving;
         }
 
         /// <summary>El puerto se ha cerrado: porque no volvió el eco, porque ya no está o porque no se deja abrir.</summary>
@@ -330,6 +367,8 @@ public sealed class CableCheckService(
     }
 
     private DiagnosisSession Session => session;
+
+    private DateTimeOffset Now => time.GetUtcNow();
 
     private IPortScanner Ports => ports;
 

@@ -26,7 +26,9 @@ public static class Redaction
             truncated = true;
         }
 
-        if (requestHex.StartsWith("221010", StringComparison.OrdinalIgnoreCase) && data.Length > 3)
+        // El bastidor, como se pide en cada generación.
+        if ((requestHex.StartsWith("221010", StringComparison.OrdinalIgnoreCase)
+            || requestHex.StartsWith("22F190", StringComparison.OrdinalIgnoreCase)) && data.Length > 3)
         {
             data.AsSpan(3).Fill((byte)'X');
         }

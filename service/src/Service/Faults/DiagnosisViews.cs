@@ -1,17 +1,18 @@
 using ObdCarScan.Diagnostics.Faults;
-using ObdCarScan.Diagnostics.Modules;
 using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Diagnostics.Scanning;
 using ObdCarScan.Diagnostics.Sources;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Api;
 using ObdCarScan.Service.Profiles;
 using ObdCarScan.Service.Settings;
 using ObdCarScan.Service.Storage;
+using ObdCarScan.Service.Vehicle;
 
 namespace ObdCarScan.Service.Faults;
 
 /// <summary>Convierte lo guardado en lo que ve el usuario. No lee del coche.</summary>
-public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Milestones milestones)
+public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Milestones milestones, CarSelection cars)
 {
     /// <summary>Interpreta averías de un coche; los códigos P de la DDE solo se enseñan si se contrastaron en él.</summary>
     private sealed class Reader(FaultInterpreter interpreter, bool engineCodes)
@@ -31,7 +32,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
         var answered = vehicle is null ? [] : store.Modules(vehicle.Id).ToDictionary(m => (byte)m.Address);
         var reader = ReaderFor(vehicle);
         var addresses = reads.Select(r => r.Module.Address)
-            .Union(E90Modules.All.Where(m => m.Core).Select(m => m.Address))
+            .Union(cars.Current.Modules.Where(m => m.Core).Select(m => m.Address))
             .Order();
         var modules = new List<ModuleSummary>();
         foreach (var address in addresses)
@@ -52,7 +53,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
     {
         var vehicle = store.CurrentVehicle();
         var read = vehicle is null ? null : store.LatestReads(vehicle.Id).FirstOrDefault(r => r.Module.Address == address);
-        if (read is null && !E90Modules.Find(address).Core)
+        if (read is null && !cars.Current.Module(address).Core)
         {
             return null;
         }
@@ -65,13 +66,13 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
         return new ModuleDetailView(
             summary,
             module?.Identification,
-            module?.Identification is { } identity ? variant?.Suppliers.GetValueOrDefault(identity.Supplier) : null,
+            module?.Identification?.Supplier is { } supplier ? variant?.Suppliers.GetValueOrDefault(supplier) : null,
             Hex(module?.RawIdentification),
             module?.FaultsStatus ?? ResultStatus.Ok,
             module?.FaultsProblem,
             module?.Faults?.Select(f => Fault(reader, module, f, History(vehicle!.Id, address, f.Code))).ToList(),
             module?.InfoStatus ?? ResultStatus.Ok,
-            module?.Info?.Select(e => new InfoEntryView(e.Code, e.Code.ToString("X4"), FaultStatusView.From(e.Status.Raw),
+            module?.Info?.Select(e => new InfoEntryView(e.Code, cars.Current.FaultCode(e.Code), FaultStatusView.From(e.Status),
                 variant?.InfoTexts.GetValueOrDefault(e.Code) is { } text
                     ? new BmwText(text, Translations.Embedded.Info(variant.Sgbd, e.Code, text))
                     : null)).ToList());
@@ -97,7 +98,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
             .Where(r => r.Module is { Status: ResultStatus.Ok, Faults: not null })
             .SelectMany(r => r.Module.Faults!.Select(f => new ModuleFaultView(
                 r.Module.Address,
-                E90Modules.Find(r.Module.Address).ShortName,
+                cars.Current.Module(r.Module.Address).ShortName,
                 r.ScanId,
                 r.At,
                 Fault(reader, r.Module, f, History(vehicle.Id, r.Module.Address, f.Code)))))
@@ -131,6 +132,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
                 "Son lecturas de dos coches distintos: no se comparan.", []);
         }
 
+        var model = second.Result.Model;
         var reader = ReaderFor(store.Vehicle(first.VehicleId));
         var modules = ScanComparison.Compare(first.Result, second.Result).Select(comparison =>
         {
@@ -142,13 +144,13 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
                 var module = fault.After is null ? before! : after!;
                 var scanned = module.Faults!.First(f => f.Code == fault.Code);
                 var description = reader.Describe(module, scanned);
-                return new DiffFaultView(fault.Code, fault.Code.ToString("X4"),
+                return new DiffFaultView(fault.Code, model.FaultCode(fault.Code),
                     description.Title,
-                    fault.Before is { } b ? FaultStatusView.From(b) : null,
-                    fault.After is { } a ? FaultStatusView.From(a) : null);
+                    fault.Before is { } b ? FaultStatusView.From(new FaultStatus(b, model.Protocol)) : null,
+                    fault.After is { } a ? FaultStatusView.From(new FaultStatus(a, model.Protocol)) : null);
             }
 
-            return new ModuleDiffView(comparison.Address, E90Modules.Find(comparison.Address).ShortName,
+            return new ModuleDiffView(comparison.Address, model.Module(comparison.Address).ShortName,
                 comparison.Comparable, comparison.Reason, comparison.New.Select(View).ToList(),
                 comparison.Gone.Select(View).ToList(), comparison.Persistent.Select(View).ToList());
         }).ToList();
@@ -158,7 +160,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
 
     private ModuleSummary Summarize(byte address, ModuleRead? read, ModuleRecord? remembered, Reader reader)
     {
-        var info = E90Modules.Find(address);
+        var info = cars.Current.Module(address);
         var module = read?.Module;
         var state = module switch
         {
@@ -185,7 +187,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
             module?.Identification?.PartNumber ?? remembered?.PartNumber,
             module?.Identification?.ProductionDate ?? remembered?.ProductionDate,
             module?.Faults?.Count ?? 0,
-            module?.Faults?.Count(f => new FaultStatus(f.Status).IsPresent) ?? 0,
+            module?.Faults?.Count(f => new FaultStatus(f.Status, module.Protocol).IsPresent) ?? 0,
             severities.Count == 0 ? null : severities.Max(),
             read?.At,
             read?.ScanId,
@@ -199,8 +201,8 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
         var description = reader.Describe(module, fault);
         return new FaultView(
             fault.Code,
-            fault.Code.ToString("X4"),
-            FaultStatusView.From(fault.Status),
+            FaultCode(module.Protocol, fault.Code),
+            FaultStatusView.From(new FaultStatus(fault.Status, module.Protocol)),
             description.Severity,
             description.Title,
             description.TitleUntranslated,
@@ -213,6 +215,7 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
             description.Withheld,
             description.Frequency,
             description.Counter,
+            fault.Detail?.Urgency,
             description.Records,
             description.Knowledge,
             fault.DetailStatus,
@@ -221,10 +224,13 @@ public sealed class DiagnosisViews(ScanStore store, ProfileManager profile, Mile
             history);
     }
 
-    private IReadOnlyList<FaultHistoryView> History(long vehicleId, byte address, ushort code) =>
+    private static string FaultCode(DiagnosticProtocol protocol, int code) =>
+        CarModel.All.First(m => m.Protocol == protocol).FaultCode(code);
+
+    private IReadOnlyList<FaultHistoryView> History(long vehicleId, byte address, int code) =>
         store.History(vehicleId, address, code)
             .Select(h => new FaultHistoryView(h.ScanId, h.At, h.Read,
-                h.Status is { } status ? FaultStatusView.From((byte)status) : null))
+                h.Status is { } status ? FaultStatusView.From(new FaultStatus((byte)status, cars.Current.Protocol)) : null))
             .ToList();
 
     private static string? Hex(byte[]? data) => data is null ? null : Convert.ToHexString(data);

@@ -5,10 +5,11 @@ using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Diagnostics.Scanning;
 using ObdCarScan.Diagnostics.Sources;
 using ObdCarScan.Diagnostics.Vehicle;
+using ObdCarScan.Service.Vehicle;
 
 namespace ObdCarScan.Service.Storage;
 
-public sealed record VehicleRecord(long Id, string? Vin, DateTimeOffset CreatedAt);
+public sealed record VehicleRecord(long Id, string? Vin, DateTimeOffset CreatedAt, CarModel Model);
 
 public sealed record ModuleRecord(
     int Address, string? Sgbd, string? PartNumber, int? VariantIndex, string? Family, DateOnly? ProductionDate,
@@ -36,22 +37,23 @@ public sealed record ModuleRead(long ScanId, DateTimeOffset At, ModuleScan Modul
 /// <param name="Status">Estado de la avería, o null si no estaba.</param>
 public sealed record FaultHistoryEntry(long ScanId, DateTimeOffset At, bool Read, int? Status);
 
-public sealed class ScanStore(Database database, TimeProvider time)
+public sealed class ScanStore(Database database, TimeProvider time, CarSelection cars)
 {
     /// <param name="Symptom">
     /// Cómo se llamaba <paramref name="Extended"/> hasta el esquema 3: solo se lee de escaneos antiguos.
     /// </param>
     private sealed record StoredDetail(
-        byte? Extended, ushort? PCode, int? Frequency, int? Counter, List<FaultRecord> Records, byte? Symptom = null);
+        byte? Extended, ushort? PCode, int? Frequency, int? Counter, List<FaultRecord> Records, byte? Symptom = null,
+        int? Urgency = null);
 
     /// <summary>Cuántas centralitas tienen que ser las mismas para reconocer un coche sin su bastidor.</summary>
     private const int SameModules = 3;
 
-    /// <summary>El coche escaneado más recientemente.</summary>
+    /// <summary>Del modelo elegido, el coche escaneado más recientemente.</summary>
     public VehicleRecord? CurrentVehicle() => database.Read(Current);
 
     /// <summary>El coche del libro de mantenimiento: el último visto o, si no hay ninguno, uno todavía sin leer.</summary>
-    public VehicleRecord CurrentOrNew() => database.Write(c => Current(c) ?? Create(c, null));
+    public VehicleRecord CurrentOrNew() => database.Write(c => Current(c) ?? Create(c, null, cars.Current));
 
     /// <summary>
     /// El coche al que se está conectado, por su electrónica del motor: para lo que se guarda sin haber escaneado.
@@ -59,7 +61,7 @@ public sealed class ScanStore(Database database, TimeProvider time)
     /// <param name="sameVehicle">El que ya se reconoció en esta conexión.</param>
     public VehicleRecord WithEngine(Identification engine, long? sameVehicle) => database.Write(c =>
     {
-        var vehicles = Vehicles(c);
+        var vehicles = Vehicles(c, cars.Current);
         if (vehicles.FirstOrDefault(v => v.Id == sameVehicle) is { } connected)
         {
             return connected;
@@ -70,7 +72,7 @@ public sealed class ScanStore(Database database, TimeProvider time)
             ?? NeverConnected(c, vehicles);
         if (found is null)
         {
-            found = Create(c, null);
+            found = Create(c, null, cars.Current);
             Remember(c, found.Id, module);
         }
 
@@ -84,16 +86,21 @@ public sealed class ScanStore(Database database, TimeProvider time)
     /// <summary>Los bastidores conocidos: ninguno sale en lo que se exporta sin pedirlo.</summary>
     public IReadOnlyList<string> Vins() => database.Read(c => Vehicles(c).Select(v => v.Vin).OfType<string>().ToList());
 
-    private static VehicleRecord? Current(SqliteConnection c) => Vehicles(c).FirstOrDefault();
+    private VehicleRecord? Current(SqliteConnection c) => Vehicles(c, cars.Current).FirstOrDefault();
 
     /// <summary>Todos los coches, el escaneado más recientemente primero.</summary>
-    private static IReadOnlyList<VehicleRecord> Vehicles(SqliteConnection c) => c.Query(
+    /// <param name="model">Solo los de un modelo.</param>
+    private static IReadOnlyList<VehicleRecord> Vehicles(SqliteConnection c, CarModel? model = null) => c.Query(
         """
-        SELECT v.id, v.vin, v.created_at FROM vehicle v
+        SELECT v.id, v.vin, v.created_at, v.model FROM vehicle v
         LEFT JOIN scan s ON s.vehicle_id = v.id
+        WHERE $model IS NULL OR v.model = $model
         GROUP BY v.id ORDER BY MAX(s.started_at) DESC, v.id DESC
         """,
-        r => new VehicleRecord(r.GetInt64(0), r.TextOrNull(1), r.Time(2)));
+        r => new VehicleRecord(r.GetInt64(0), r.TextOrNull(1), r.Time(2), Model(r.GetString(3))), ("$model", model?.Id));
+
+    private static CarModel Model(string id) =>
+        CarModel.Find(id) ?? throw new InvalidDataException($"Los datos son de un coche que esta versión no conoce ({id}).");
 
     public IReadOnlyList<ModuleRecord> Modules(long vehicleId) => database.Read(c => Modules(c, vehicleId));
 
@@ -136,7 +143,7 @@ public sealed class ScanStore(Database database, TimeProvider time)
     /// </summary>
     private VehicleRecord VehicleOf(SqliteConnection c, ScanResult scan, long? sameVehicle)
     {
-        var vehicles = Vehicles(c);
+        var vehicles = Vehicles(c, scan.Model);
         if (scan.Vin is { } vin && vehicles.FirstOrDefault(v => v.Vin == vin) is { } known)
         {
             return known;
@@ -149,7 +156,7 @@ public sealed class ScanStore(Database database, TimeProvider time)
             ?? NeverConnected(c, vehicles);
         if (found is null)
         {
-            return Create(c, scan.Vin);
+            return Create(c, scan.Vin, scan.Model);
         }
 
         if (scan.Vin is not null)
@@ -189,14 +196,16 @@ public sealed class ScanStore(Database database, TimeProvider time)
             ? part == knownPart && date == knownDate
             : null;
 
-    private VehicleRecord Create(SqliteConnection c, string? vin)
+    private VehicleRecord Create(SqliteConnection c, string? vin, CarModel model)
     {
         var now = time.GetUtcNow();
-        var id = c.Insert("INSERT INTO vehicle(vin, created_at) VALUES ($vin, $at)", ("$vin", vin), ("$at", now.Stamp()));
-        return new VehicleRecord(id, vin, now);
+        var id = c.Insert("INSERT INTO vehicle(vin, created_at, model) VALUES ($vin, $at, $model)",
+            ("$vin", vin), ("$at", now.Stamp()), ("$model", model.Id));
+        return new VehicleRecord(id, vin, now, model);
     }
 
-    /// <param name="vehicleId">Solo los de un coche.</param>
+    /// <summary>Los escaneos del modelo elegido.</summary>
+    /// <param name="vehicleId">Solo los de un coche, sea del modelo que sea.</param>
     public IReadOnlyList<ScanSummary> List(int limit = 1000, long? vehicleId = null) => database.Read(c => c.Query(
         """
         SELECT s.id, s.started_at, s.finished_at, s.complete, s.problem,
@@ -206,13 +215,13 @@ public sealed class ScanStore(Database database, TimeProvider time)
                 AND (m.status <> 'Ok' OR m.faults_read = 0)),
             s.odometer_km, s.scope, s.vehicle_id, v.vin, s.voltage, s.note
         FROM scan s JOIN vehicle v ON v.id = s.vehicle_id
-        WHERE $vehicle IS NULL OR s.vehicle_id = $vehicle ORDER BY s.id DESC LIMIT $limit
+        WHERE s.vehicle_id = $vehicle OR ($vehicle IS NULL AND v.model = $model) ORDER BY s.id DESC LIMIT $limit
         """,
         r => new ScanSummary(r.GetInt64(0), r.Time(1), r.IsDBNull(2) ? null : r.Time(2), r.GetInt64(3) != 0,
             r.TextOrNull(4), r.GetInt32(5), r.GetInt32(6), r.GetInt32(7), (int?)r.LongOrNull(8),
             Scope(r.TextOrNull(9))?.Select(a => (int)a).ToList(), r.GetInt64(10),
             r.TextOrNull(11) is { } vin ? Vin.Mask(vin) : null, r.IsDBNull(12) ? null : r.GetDouble(12), r.TextOrNull(13)),
-        ("$limit", limit), ("$vehicle", vehicleId)));
+        ("$limit", limit), ("$vehicle", vehicleId), ("$model", cars.Current.Id)));
 
     /// <summary>El último escaneo completo de un coche (no un reintento de módulos sueltos).</summary>
     public ScanSummary? LatestFullScan(long vehicleId) => List(500, vehicleId).FirstOrDefault(s => s.Scope is null);
@@ -227,7 +236,8 @@ public sealed class ScanStore(Database database, TimeProvider time)
             """,
             r => (Address: (byte)r.GetInt64(0), Scan: r.GetInt64(1)),
             ("$vehicle", vehicleId));
-        var scans = latest.Select(l => l.Scan).Distinct().ToDictionary(id => id, id => ReadModules(c, id));
+        var model = Vehicles(c).First(v => v.Id == vehicleId).Model;
+        var scans = latest.Select(l => l.Scan).Distinct().ToDictionary(id => id, id => ReadModules(c, id, model));
         var times = c.Query("SELECT id, started_at FROM scan WHERE vehicle_id = $vehicle",
             r => (Id: r.GetInt64(0), At: r.Time(1)), ("$vehicle", vehicleId)).ToDictionary(s => s.Id, s => s.At);
         return latest.Select(l => new ModuleRead(l.Scan, times[l.Scan], scans[l.Scan].First(m => m.Address == l.Address)))
@@ -235,7 +245,7 @@ public sealed class ScanStore(Database database, TimeProvider time)
     });
 
     /// <summary>En qué escaneos ha aparecido una avería, del más reciente al más antiguo.</summary>
-    public IReadOnlyList<FaultHistoryEntry> History(long vehicleId, byte address, ushort code, int limit = 20) =>
+    public IReadOnlyList<FaultHistoryEntry> History(long vehicleId, byte address, int code, int limit = 20) =>
         database.Read(c => c.Query(
             """
             SELECT s.id, s.started_at, m.faults_read,
@@ -244,7 +254,7 @@ public sealed class ScanStore(Database database, TimeProvider time)
             WHERE s.vehicle_id = $vehicle ORDER BY s.id DESC LIMIT $limit
             """,
             r => new FaultHistoryEntry(r.GetInt64(0), r.Time(1), r.GetInt64(2) != 0, (int?)r.LongOrNull(3)),
-            ("$vehicle", vehicleId), ("$address", (int)address), ("$code", (int)code), ("$limit", limit)));
+            ("$vehicle", vehicleId), ("$address", (int)address), ("$code", code), ("$limit", limit)));
 
     /// <summary>Las últimas lecturas del filtro de partículas, de la más reciente a la más antigua.</summary>
     public IReadOnlyList<(DateTimeOffset At, FilterReading Reading)> FilterReadings(long vehicleId, int limit) =>
@@ -294,14 +304,16 @@ public sealed class ScanStore(Database database, TimeProvider time)
         }
 
         var h = header[0];
+        var model = Vehicles(c).First(v => v.Id == h.Vehicle).Model;
         return new StoredScan(id, h.Vehicle, new ScanResult
         {
+            Model = model,
             StartedAt = h.Started,
             FinishedAt = h.Finished,
             Complete = h.Complete,
             Problem = h.Problem,
             OdometerKm = h.Km,
-            Modules = ReadModules(c, id),
+            Modules = ReadModules(c, id, model),
             Scope = h.Scope,
             Filter = h.Filter is null ? null : JsonSerializer.Deserialize<FilterReading>(h.Filter, LogStore.JsonOptions),
             Voltage = h.Voltage,
@@ -337,13 +349,13 @@ public sealed class ScanStore(Database database, TimeProvider time)
             var detail = fault.Detail is null
                 ? null
                 : Json(new StoredDetail(fault.Detail.Extended, fault.Detail.PCode, fault.Detail.Frequency,
-                    fault.Detail.Counter, [.. fault.Detail.Records]));
+                    fault.Detail.Counter, [.. fault.Detail.Records], Urgency: fault.Detail.Urgency));
             c.Execute(
                 """
                 INSERT INTO fault(scan_id, address, code, status, detail_status, detail_problem, detail_json, detail_hex)
                 VALUES ($scan, $address, $code, $status, $detailStatus, $problem, $detail, $hex)
                 """,
-                ("$scan", scanId), ("$address", (int)module.Address), ("$code", (int)fault.Code),
+                ("$scan", scanId), ("$address", (int)module.Address), ("$code", fault.Code),
                 ("$status", (int)fault.Status), ("$detailStatus", fault.DetailStatus.ToString()),
                 ("$problem", fault.DetailProblem), ("$detail", detail), ("$hex", Hex(fault.RawDetail)));
         }
@@ -368,13 +380,13 @@ public sealed class ScanStore(Database database, TimeProvider time)
                 supplier = $supplier, software = $software, last_seen = $now
             """,
             ("$vehicle", vehicleId), ("$address", (int)module.Address), ("$sgbd", module.Sgbd),
-            ("$part", id?.PartNumber), ("$index", (int?)id?.VariantIndex), ("$family", id?.Family),
+            ("$part", id?.PartNumber), ("$index", id?.VariantIndex), ("$family", id?.Family),
             ("$date", id?.ProductionDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
             ("$coding", (int?)id?.CodingIndex), ("$hardware", (int?)id?.HardwareVersion), ("$supplier", (int?)id?.Supplier),
             ("$software", id is null ? null : string.Join(' ', id.SoftwareVersions)), ("$now", time.GetUtcNow().Stamp()));
     }
 
-    private static List<ModuleScan> ReadModules(SqliteConnection c, long scanId)
+    private static List<ModuleScan> ReadModules(SqliteConnection c, long scanId, CarModel model)
     {
         var faults = c.Query(
             """
@@ -383,7 +395,7 @@ public sealed class ScanStore(Database database, TimeProvider time)
             """,
             r =>
             {
-                var code = (ushort)r.GetInt64(1);
+                var code = r.GetInt32(1);
                 var status = (byte)r.GetInt64(2);
                 var detail = r.TextOrNull(5) is { } json
                     ? JsonSerializer.Deserialize<StoredDetail>(json, LogStore.JsonOptions)
@@ -392,9 +404,12 @@ public sealed class ScanStore(Database database, TimeProvider time)
                 {
                     DetailStatus = Enum.Parse<ResultStatus>(r.GetString(3)),
                     DetailProblem = r.TextOrNull(4),
-                    Detail = detail is null ? null : new FaultDetail(code, new FaultStatus(status),
+                    Detail = detail is null ? null : new FaultDetail(code, new FaultStatus(status, model.Protocol),
                         detail.Extended ?? detail.Symptom,
-                        detail.PCode, detail.Frequency, detail.Counter, detail.Records),
+                        detail.PCode, detail.Frequency, detail.Counter, detail.Records)
+                    {
+                        Urgency = detail.Urgency,
+                    },
                     RawDetail = r.TextOrNull(6) is { } hex ? Convert.FromHexString(hex) : null,
                 });
             },
@@ -411,6 +426,7 @@ public sealed class ScanStore(Database database, TimeProvider time)
                 var address = (byte)r.GetInt64(0);
                 return new ModuleScan(address)
                 {
+                    Protocol = model.Protocol,
                     Status = Enum.Parse<ResultStatus>(r.GetString(1)),
                     Problem = r.TextOrNull(2),
                     Sgbd = r.TextOrNull(3),
@@ -425,7 +441,7 @@ public sealed class ScanStore(Database database, TimeProvider time)
                     InfoStatus = Enum.Parse<ResultStatus>(r.GetString(10)),
                     Info = r.TextOrNull(11) is { } info
                         ? [.. JsonSerializer.Deserialize<int[][]>(info, LogStore.JsonOptions)!
-                            .Select(e => new FaultEntry((ushort)e[0], new FaultStatus((byte)e[1])))]
+                            .Select(e => new FaultEntry(e[0], new FaultStatus((byte)e[1], model.Protocol)))]
                         : null,
                     IntervalsStatus = r.TextOrNull(12) is { } status ? Enum.Parse<ResultStatus>(status) : null,
                     IntervalsProblem = r.TextOrNull(13),

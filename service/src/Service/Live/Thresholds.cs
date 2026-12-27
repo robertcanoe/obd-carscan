@@ -3,19 +3,21 @@ using ObdCarScan.Service.Realtime;
 using ObdCarScan.Service.Session;
 using ObdCarScan.Service.Storage;
 using ObdCarScan.Service.Telemetry;
+using ObdCarScan.Service.Vehicle;
 
 namespace ObdCarScan.Service.Live;
 
-/// <summary>Límites que pones tú. La aplicación no trae ninguno ni inventa los de BMW (T-307).</summary>
+/// <summary>Límites que pones tú, para cada coche los suyos. La aplicación no trae ninguno ni inventa los de BMW (T-307).</summary>
 public sealed record Threshold(string Parameter, double? Minimum, double? Maximum);
 
-public sealed class ThresholdStore(Database database)
+public sealed class ThresholdStore(Database database, CarSelection cars)
 {
     public const int Maximum = 100;
 
     public IReadOnlyList<Threshold> List() => database.Read(c => c.Query(
-        "SELECT parameter, minimum, maximum FROM threshold ORDER BY parameter",
-        r => new Threshold(r.GetString(0), r.IsDBNull(1) ? null : r.GetDouble(1), r.IsDBNull(2) ? null : r.GetDouble(2))));
+        "SELECT parameter, minimum, maximum FROM threshold WHERE model = $model ORDER BY parameter",
+        r => new Threshold(r.GetString(0), r.IsDBNull(1) ? null : r.GetDouble(1), r.IsDBNull(2) ? null : r.GetDouble(2)),
+        ("$model", cars.Current.Id)));
 
     /// <returns>Null, o por qué no se puede guardar.</returns>
     public string? Replace(IReadOnlyList<Threshold>? thresholds)
@@ -48,11 +50,11 @@ public sealed class ThresholdStore(Database database)
 
         database.Write(c =>
         {
-            c.Execute("DELETE FROM threshold");
+            c.Execute("DELETE FROM threshold WHERE model = $model", ("$model", cars.Current.Id));
             foreach (var t in thresholds)
             {
-                c.Execute("INSERT INTO threshold(parameter, minimum, maximum) VALUES ($p, $min, $max)",
-                    ("$p", t.Parameter), ("$min", t.Minimum), ("$max", t.Maximum));
+                c.Execute("INSERT INTO threshold(model, parameter, minimum, maximum) VALUES ($model, $p, $min, $max)",
+                    ("$model", cars.Current.Id), ("$p", t.Parameter), ("$min", t.Minimum), ("$max", t.Maximum));
             }
         });
         return null;

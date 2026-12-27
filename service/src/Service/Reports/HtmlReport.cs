@@ -19,7 +19,7 @@ public static class HtmlReport
 
     public static string Write(ScanView scan, string? vin, DateTimeOffset generatedAt, DataOrigin origin)
     {
-        var page = new ReportPage("Informe de diagnóstico E90", "Informe de diagnóstico · BMW E90", origin);
+        var page = new ReportPage($"Informe de diagnóstico {scan.Car.Chassis}", $"Informe de diagnóstico · {scan.Car.Name}", origin);
         var html = page.Html;
         html.Append("<p class=\"muted\">Escaneo del ").Append(Date(scan.StartedAt)).Append(" · informe del ")
             .Append(Date(generatedAt)).Append(" · OBD CarScan ").Append(Encode(AppInfo.Version)).Append("</p>");
@@ -167,6 +167,11 @@ public static class HtmlReport
                 .Append(Encode(pcode.Text.Text)).Append("</td></tr>");
         }
 
+        if (Urgency(fault.Urgency) is { } urgency)
+        {
+            Row(html, "Qué pide BMW", urgency);
+        }
+
         html.Append("<tr><th>Apariciones</th><td>")
             .Append(fault.Frequency?.ToString(Spanish) ?? "no disponible").Append("</td></tr>");
         if (fault.Records.Count == 0)
@@ -176,7 +181,8 @@ public static class HtmlReport
         else
         {
             html.Append("<tr><th>Kilometraje</th><td>")
-                .Append(Encode(string.Join(", ", fault.Records.Select(r => $"{r.MileageKm.ToString("N0", Spanish)} km"))))
+                .Append(Encode(string.Join(", ", fault.Records.Select(r =>
+                    r.MileageKm is { } km ? $"{km.ToString("N0", Spanish)} km" : "no lo guardó"))))
                 .Append("</td></tr>");
             var last = fault.Records[^1];
             if (last.Values.Count > 0)
@@ -197,6 +203,15 @@ public static class HtmlReport
         reading.Text?.Text ?? (reading.Value is { } value
             ? $"{value.ToString("0.###", Spanish)} {reading.Unit}".Trim()
             : $"0x{reading.Raw:X}");
+
+    /// <summary>Lo que pide BMW al conductor (tabla <c>FEHLERKLASSE</c>).</summary>
+    private static string? Urgency(int? value) => value switch
+    {
+        1 => "Revisarla en la próxima visita al taller",
+        2 => "Revisarla en la próxima parada",
+        4 => "Revisarla de inmediato",
+        _ => null,
+    };
 
     internal static string Presence(FaultStatusView status) => status.Presence switch
     {

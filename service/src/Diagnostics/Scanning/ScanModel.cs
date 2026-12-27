@@ -5,7 +5,7 @@ using ObdCarScan.Diagnostics.Vehicle;
 namespace ObdCarScan.Diagnostics.Scanning;
 
 /// <summary>Una avería leída en un escaneo.</summary>
-public sealed record ScannedFault(ushort Code, byte Status)
+public sealed record ScannedFault(int Code, byte Status)
 {
     public ResultStatus DetailStatus { get; init; } = ResultStatus.Ok;
 
@@ -21,6 +21,9 @@ public sealed record ScannedFault(ushort Code, byte Status)
 /// <summary>Lo que se sabe de un módulo tras un escaneo.</summary>
 public sealed record ModuleScan(byte Address)
 {
+    /// <summary>De qué generación es: el mismo byte de estado significa cosas distintas en cada una.</summary>
+    public DiagnosticProtocol Protocol { get; init; }
+
     /// <summary>Si la centralita contestó.</summary>
     public ResultStatus Status { get; init; } = ResultStatus.Ok;
 
@@ -57,6 +60,9 @@ public sealed record ModuleScan(byte Address)
 
 public sealed record ScanResult
 {
+    /// <summary>El coche que se estaba leyendo.</summary>
+    public CarModel Model { get; init; } = CarModel.E90;
+
     public required DateTimeOffset StartedAt { get; init; }
 
     public DateTimeOffset? FinishedAt { get; init; }

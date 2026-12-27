@@ -1,5 +1,5 @@
-using ObdCarScan.Diagnostics.Modules;
 using ObdCarScan.Diagnostics.Sources;
+using ObdCarScan.Diagnostics.Vehicle;
 
 namespace ObdCarScan.Diagnostics.Scanning;
 
@@ -17,7 +17,7 @@ public static class ScanRepeatability
         var differences = new List<string>();
         foreach (var address in first.Keys.Union(second.Keys).Order())
         {
-            var name = E90Modules.Find(address).ShortName;
+            var name = after.Model.Module(address).ShortName;
             var (a, b) = (first.GetValueOrDefault(address), second.GetValueOrDefault(address));
             if (Answered(a) != Answered(b))
             {
@@ -29,24 +29,25 @@ public static class ScanRepeatability
             }
             else if (Read(a) && Read(b))
             {
-                AddFaults(differences, name, a!, b!);
+                AddFaults(differences, after.Model, name, a!, b!);
             }
         }
 
         return differences;
     }
 
-    private static void AddFaults(List<string> differences, string name, ModuleScan before, ModuleScan after)
+    private static void AddFaults(
+        List<string> differences, CarModel model, string name, ModuleScan before, ModuleScan after)
     {
         var (old, now) = (Codes(before), Codes(after));
         foreach (var code in old.Except(now).Order())
         {
-            differences.Add($"{name}: la avería {code:X4} solo salió la primera vez.");
+            differences.Add($"{name}: la avería {model.FaultCode(code)} solo salió la primera vez.");
         }
 
         foreach (var code in now.Except(old).Order())
         {
-            differences.Add($"{name}: la avería {code:X4} solo salió la segunda vez.");
+            differences.Add($"{name}: la avería {model.FaultCode(code)} solo salió la segunda vez.");
         }
     }
 
@@ -54,5 +55,5 @@ public static class ScanRepeatability
 
     private static bool Read(ModuleScan? module) => module is { Status: ResultStatus.Ok, Faults: not null };
 
-    private static HashSet<ushort> Codes(ModuleScan module) => [.. module.Faults!.Select(f => f.Code)];
+    private static HashSet<int> Codes(ModuleScan module) => [.. module.Faults!.Select(f => f.Code)];
 }

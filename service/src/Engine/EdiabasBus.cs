@@ -283,7 +283,7 @@ public sealed class EdiabasBus : IEcuBus
                         replies.Add(Answer(response[2], requestCopy, data, started, watch));
                         break;
                     case Reply.Garbled:
-                        replies.Add(Failed(0xEF, requestCopy, started, watch, ExchangeStatus.CommError, "Telegrama no válido"));
+                        replies.Add(Failed(BmwFastFrame.FunctionalFor(requestCopy), requestCopy, started, watch, ExchangeStatus.CommError, "Telegrama no válido"));
                         break;
                 }
             }
@@ -294,12 +294,12 @@ public sealed class EdiabasBus : IEcuBus
             // Tras la primera respuesta, IFH_0009 sin ningún byte es simplemente el final.
             if (replies.Count == 0 || status != ExchangeStatus.NoResponse)
             {
-                replies.Add(Failed(0xEF, requestCopy, started, watch, status, e.ErrorCode.ToString()));
+                replies.Add(Failed(BmwFastFrame.FunctionalFor(requestCopy), requestCopy, started, watch, status, e.ErrorCode.ToString()));
             }
         }
         catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException)
         {
-            replies.Add(Failed(0xEF, requestCopy, started, watch, ExchangeStatus.CableError, e.Message));
+            replies.Add(Failed(BmwFastFrame.FunctionalFor(requestCopy), requestCopy, started, watch, ExchangeStatus.CableError, e.Message));
         }
 
         return replies;
@@ -370,7 +370,7 @@ public sealed class EdiabasBus : IEcuBus
             return service != request[0] ? Reply.Foreign : code == 0x78 ? Reply.Busy : Reply.Final;
         }
 
-        return KwpRequests.IsAnswerTo(request, data) ? Reply.Final : Reply.Foreign;
+        return Answers.IsAnswerTo(request, data) ? Reply.Final : Reply.Foreign;
     }
 
     private static Exchange Answer(byte address, byte[] request, byte[] data, DateTimeOffset started, Stopwatch watch)

@@ -12,12 +12,22 @@ public sealed record EnvironmentValue(
     string? Text);
 
 /// <summary>Un bloque del detalle: kilometraje y, si la variante los envía, datos ambientales.</summary>
-public sealed record FaultRecord(int MileageKm, IReadOnlyList<EnvironmentValue> Values);
+/// <param name="MileageKm">Null si la centralita no lo guarda (solo pasa en la serie F).</param>
+public sealed record FaultRecord(int? MileageKm, IReadOnlyList<EnvironmentValue> Values)
+{
+    /// <summary>
+    /// La centralita envió más datos de los que describen sus tablas. Los anteriores valen, porque cada uno lleva su identificador;
+    /// de los que siguen no se sabe ni cuánto ocupan. Solo pasa en la serie F.
+    /// </summary>
+    public bool Incomplete { get; init; }
+}
 
 /// <param name="Extended">Byte de tipo ampliado (<c>F_ART_ERW</c>), sin interpretar. No es el síntoma.</param>
 /// <param name="PCode">Bytes del código P, sin validar (no se muestran hasta T-210).</param>
+/// <param name="Frequency">Cuántas veces ha aparecido.</param>
+/// <param name="Counter">Contador de olvido de la serie E, o de curación (<c>HLZ</c>) de la F.</param>
 public sealed record FaultDetail(
-    ushort Code,
+    int Code,
     FaultStatus Status,
     byte? Extended,
     ushort? PCode,
@@ -25,6 +35,12 @@ public sealed record FaultDetail(
     int? Counter,
     IReadOnlyList<FaultRecord> Records)
 {
+    /// <summary>
+    /// Lo que pide BMW al conductor (<c>Fehlerklasse</c>): 1 mirarlo en la próxima visita al taller, 2 en la próxima parada y 4 de
+    /// inmediato. Null si la centralita no lo dice. Solo en la serie F.
+    /// </summary>
+    public int? Urgency { get; init; }
+
     /// <summary>
     /// Respuesta a <c>17 xxxx</c>. Devuelve <c>null</c> si la centralita no tiene detalle (<c>57 00</c>).
     /// Si la longitud no cuadra exactamente con la estructura de la variante, lanza
@@ -54,7 +70,7 @@ public sealed record FaultDetail(
             throw new DecodeException("Estructura con código P de 7 caracteres: sin validar.");
         }
 
-        var code = (ushort)((data[2] << 8) | data[3]);
+        var code = (data[2] << 8) | data[3];
         var status = new FaultStatus(data[4]);
         var position = 5;
 
@@ -119,7 +135,7 @@ public sealed record FaultDetail(
         return records;
     }
 
-    private static List<FaultRecord> DecodeBlocks(ReadOnlySpan<byte> rest, VariantData variant, ushort code)
+    private static List<FaultRecord> DecodeBlocks(ReadOnlySpan<byte> rest, VariantData variant, int code)
     {
         var ids = variant.EnvironmentByCode.TryGetValue(code, out var list) ? list : variant.DefaultEnvironment
             ?? throw new DecodeException($"{variant.Sgbd} no describe los datos ambientales de {code:X4}.");
@@ -162,7 +178,7 @@ public sealed record FaultDetail(
         return records;
     }
 
-    private static EnvironmentValue Interpret(
+    internal static EnvironmentValue Interpret(
         EnvironmentDefinition definition, ReadOnlySpan<byte> bytes, VariantData variant)
     {
         var raw = RawValue.Read(bytes, definition.Signed, definition.LittleEndian);

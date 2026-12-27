@@ -9,13 +9,15 @@ using ObdCarScan.Service.Profiles;
 using ObdCarScan.Service.Reports;
 using ObdCarScan.Service.Session;
 using ObdCarScan.Service.Storage;
+using ObdCarScan.Service.Vehicle;
 
 namespace ObdCarScan.Service.Connection;
 
 /// <summary>Las pruebas de que se lee bien en un coche. Todas salen de lo medido y guardado: el usuario no marca nada.</summary>
 public sealed class ConnectionEvidence(
     IPortScanner ports, DiagnosisSession session, CableCheckStore checks, ScanStore scans, DiagnosisViews views,
-    CatalogService catalog, ProfileManager profile, Database database, WriteLock writes, LogStore log, TimeProvider time)
+    CatalogService catalog, ProfileManager profile, Database database, WriteLock writes, LogStore log, CarSelection cars,
+    TimeProvider time)
 {
     private const int RecentScans = 15;
     private const int RecentFailures = 40;
@@ -30,7 +32,7 @@ public sealed class ConnectionEvidence(
         var car = Car;
         var engine = views.Inventory().Modules.FirstOrDefault(m => m.Address == KwpRequests.EngineAddress)?.Sgbd;
         return ConnectionReport.Write(new ConnectionFacts(
-            time.GetUtcNow(), database.Origin, Computer(), !writes.IsOpen, profile.Store is not null, Describe(session.Snapshot),
+            cars.Current, time.GetUtcNow(), database.Origin, Computer(), !writes.IsOpen, profile.Store is not null, Describe(session.Snapshot),
             ports.Scan(), checks.Recent(), Repeated(), views.Inventory().Modules,
             car is null ? [] : scans.List(RecentScans, car.Id), log.RequestCounts(), log.Failures(RecentFailures),
             engine is null ? new Dictionary<string, DateTimeOffset>() : catalog.Validated(car?.Vin, engine)));

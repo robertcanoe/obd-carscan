@@ -4,12 +4,23 @@ namespace ObdCarScan.Diagnostics.Protocol;
 public static class BmwFastFrame
 {
     public const byte TesterAddress = 0xF1;
+
+    /// <summary>Todas las centralitas de un serie E.</summary>
     public const byte FunctionalAddress = 0xEF;
+
+    /// <summary>Todas las centralitas de un serie F (tabla <c>FUNKTIONALEADRESSE</c> de BMW).</summary>
+    public const byte UdsFunctionalAddress = 0xDF;
+
+    public static bool IsFunctional(byte address) => address is FunctionalAddress or UdsFunctionalAddress;
+
+    /// <summary>La dirección con la que se pregunta a todas: la decide el protocolo de la petición.</summary>
+    public static byte FunctionalFor(ReadOnlySpan<byte> request) =>
+        request is [0x22, ..] ? UdsFunctionalAddress : FunctionalAddress;
 
     /// <summary>Telegrama a una centralita, sin la suma (la añade el motor).</summary>
     public static byte[] Physical(byte target, ReadOnlySpan<byte> data) => Build(0x80, target, TesterAddress, data);
 
-    /// <summary>Telegrama a todas las centralitas, sin la suma.</summary>
+    /// <summary>Telegrama a todas las centralitas, sin la suma. La dirección depende de la generación.</summary>
     public static byte[] Functional(ReadOnlySpan<byte> data)
     {
         if (data.Length > 0x3F)
@@ -17,7 +28,7 @@ public static class BmwFastFrame
             throw new ArgumentException("Una petición funcional no puede superar 63 bytes.", nameof(data));
         }
 
-        return Build(0xC0, FunctionalAddress, TesterAddress, data);
+        return Build(0xC0, FunctionalFor(data), TesterAddress, data);
     }
 
     /// <summary>Respuesta de una centralita, con la suma incluida. Lo usa el simulador.</summary>
