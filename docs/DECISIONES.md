@@ -63,6 +63,7 @@ lecturas. El cierre no es un ajuste: solo se abre cambiando el código ([cómo f
 | Fiarse de un escaneo | Comparar varios seguidos | Si el cable o la aplicación leyeran mal, dos escaneos iguales no saldrían iguales |
 | Avisar de ModemManager | No avisar | En Ubuntu 24.04 no toca los chips FTDI: se comprobó con el controlador real |
 | Usar el puerto serie de .NET y de EdiabasLib tal cual | Corregirlo por encima en dos cosas (`SystemPortInterface`), sin tocar EdiabasLib | Si se desenchufaba a mitad de una respuesta, el siguiente envío, o el cierre, no acababan **nunca**. Y con el ordenador ocupado se perdía alguna respuesta que había llegado bien (14 de 6000, con una línea perfecta). Los dos los encontró el ensayo con el cable emulado |
+| Culpar al cable en cuanto falla el puerto | Esperar hasta dos segundos por si desaparece | Al desenchufarlo, el puerto falla un instante antes de irse, y en ese hueco se decía que el cable no era de fiar |
 | Probarlo con el cable cuando llegue | Un ensayo repetible (`frontend/rehearsal`) con el programa instalado y un chip FTDI emulado | Los fallos del puerto, de los permisos y del instalador no aparecen con el simulador, que no usa un puerto de verdad |
 
 ## Tráfico hacia el coche

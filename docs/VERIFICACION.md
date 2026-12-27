@@ -28,9 +28,10 @@ función, para que sepas cuánto te puedes fiar de ella.
 | Saber cuál de los dos coches ha contestado, y no mezclar sus datos | sí | sí | — | sí | **no** |
 
 El chip emulado se identifica con otra revisión (4.00, no 6.00) y no tiene los defectos de una copia: los que se han probado son
-los que se han provocado a propósito. Aun así, ese ensayo encontró dos fallos que el simulador no podía enseñar, porque no usa un
-puerto de verdad: al desenchufar el cable en mal momento el programa se quedaba esperando para siempre, y con el ordenador ocupado
-se perdía alguna respuesta. Los dos están corregidos.
+los que se han provocado a propósito. Aun así, ese ensayo encontró tres fallos que el simulador no podía enseñar, porque no usa un
+puerto de verdad: al desenchufar el cable en mal momento el programa se quedaba esperando para siempre, con el ordenador ocupado
+se perdía alguna respuesta, y si se desenchufaba durante la comprobación del cable se decía que no era de fiar. Los tres están
+corregidos.
 
 ## Diagnosis del 320d E90
 
@@ -74,7 +75,7 @@ no demuestra que un F31 conteste igual. **De los dos coches, es del que menos se
 | Historial, comparación de escaneos y notas | sí | sí | — |
 | Informes, CSV y registro sin el bastidor | sí | sí | — |
 | Copia de seguridad y restauración | sí | sí | sí |
-| Instalar, actualizar desde la 2.0.0 y desinstalar | sí | — | sí |
+| Instalar, actualizar desde la 2.1.0 y desinstalar | sí | — | sí |
 | Descargar los datos de BMW y generar el perfil | sí | — | sí, con el paquete sin instalar |
 | La interfaz en Chromium | sí | sí | sí |
 | La interfaz en Firefox, el navegador de Ubuntu | — | sí | — |
