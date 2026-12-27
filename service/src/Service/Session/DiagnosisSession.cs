@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using ObdCarScan.Diagnostics.Bus;
 using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Diagnostics.Profile;
@@ -614,6 +615,30 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         {
             AskLater();
             Publish();
+        }
+    }
+
+    /// <summary>
+    /// El puerto ha fallado y el cable parece seguir ahí. Al desenchufarlo, el sistema tarda un instante en quitarlo: se espera a saber
+    /// cuál de las dos cosas ha pasado. Solo desde el hilo de diagnosis.
+    /// </summary>
+    public void WaitForUnplug(TimeSpan longest)
+    {
+        var watch = Stopwatch.StartNew();
+        while (_state == ConnectionState.CableReady && _port is { } port)
+        {
+            if (!_factory.IsPresent(port))
+            {
+                Lose();
+            }
+            else if (watch.Elapsed >= longest)
+            {
+                return;
+            }
+            else
+            {
+                Thread.Sleep(50);
+            }
         }
     }
 

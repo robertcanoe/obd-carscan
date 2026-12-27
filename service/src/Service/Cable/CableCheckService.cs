@@ -34,6 +34,9 @@ public sealed class CableCheckService(
     /// </summary>
     public int LongRequests { get; set; } = 200;
 
+    /// <summary>Lo más que se espera a que el sistema quite el puerto de un cable que se acaba de desenchufar.</summary>
+    public TimeSpan UnplugTakes { get; set; } = TimeSpan.FromSeconds(2);
+
     public bool Running
     {
         get
@@ -332,6 +335,8 @@ public sealed class CableCheckService(
         /// <summary>El puerto se ha cerrado: porque no volvió el eco, porque ya no está o porque no se deja abrir.</summary>
         private bool Lost()
         {
+            // Desenchufado, el puerto falla un instante antes de desaparecer: sin esperar, se culparía al cable.
+            service.Session.WaitForUnplug(service.UnplugTakes);
             var snapshot = service.Session.Snapshot;
             if (snapshot.State != ConnectionState.CableReady)
             {

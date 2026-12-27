@@ -26,6 +26,7 @@ public sealed class CableCheckTests
         var checks = service.Service<CableCheckService>();
         checks.ShortRequests = Short;
         checks.LongRequests = Long;
+        checks.UnplugTakes = TimeSpan.FromMilliseconds(200);
         service.Cable.ClearRequests();
         return (service, window);
     }
@@ -228,6 +229,38 @@ public sealed class CableCheckTests
         Assert.Contains(unplug ? "Cable desconectado." : "ha dejado de contestar", done.GetProperty("summary").GetString(),
             StringComparison.Ordinal);
         Assert.InRange(result.GetProperty("answered").GetInt32(), 24, 26);
+    }
+
+    /// <summary>
+    /// El puerto falla un instante antes de desaparecer. Lo encontró el ensayo con el cable emulado: en ese hueco se decía que el
+    /// cable no era de fiar.
+    /// </summary>
+    [Fact]
+    public async Task Recien_desenchufado_tampoco_se_culpa_al_cable_aunque_el_sistema_aun_ensene_su_puerto()
+    {
+        var (service, window) = await Connected();
+        await using var _ = service;
+        await using var __ = window;
+        service.Service<CableCheckService>().UnplugTakes = TimeSpan.FromSeconds(20);
+        var asked = 0;
+        var gone = Task.CompletedTask;
+        service.Cable.Behaviour = (_, _) =>
+        {
+            if (Interlocked.Increment(ref asked) == 11)
+            {
+                service.Cable.StillListed = true;
+                service.Cable.Unplugged = true;
+                gone = Task.Delay(400).ContinueWith(t => service.Cable.StillListed = false, TaskScheduler.Default);
+            }
+
+            return Misbehaviour.None;
+        };
+
+        var (done, _) = await Check(service, window);
+
+        Assert.Equal("interrupted", done.GetProperty("verdict").GetString());
+        Assert.Contains("Cable desconectado.", done.GetProperty("summary").GetString(), StringComparison.Ordinal);
+        await gone;
     }
 
     [Fact]

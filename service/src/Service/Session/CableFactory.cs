@@ -109,5 +109,5 @@ public sealed class SimulatorCableFactory(SimulatedCable cable, WriteLock? write
         ? throw new BusOpenException("El cable simulado está desenchufado.")
         : EdiabasBus.OpenVirtual(cable, writes);
 
-    public bool IsPresent(string port) => !cable.Unplugged;
+    public bool IsPresent(string port) => !cable.Unplugged || cable.StillListed;
 }

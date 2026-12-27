@@ -62,6 +62,9 @@ public sealed class SimulatedCable : IVirtualSerialPort
     /// <summary>Cable fuera del USB: ni abre ni envía.</summary>
     public bool Unplugged { get; set; }
 
+    /// <summary>Recién desenchufado: ya no funciona, pero el sistema todavía enseña su puerto.</summary>
+    public bool StillListed { get; set; }
+
     /// <summary>Cable fuera de la toma OBD: el USB sigue ahí, pero ni siquiera hay eco.</summary>
     public bool NoVehicleSupply { get; set; }
 
