@@ -114,6 +114,16 @@ describe("flujos principales", () => {
     expect(screen.getByText(/el recuento puede estar incompleto/)).toBeInTheDocument();
   });
 
+  it("una tensión que lleva rato sin renovarse se ve apagada, pero con el contraste de cualquier texto", () => {
+    fakeService({});
+    render(<App />);
+    hello(true, { voltage: 13.9, voltageAt: new Date(Date.now() - 30_000).toISOString() });
+
+    const reading = screen.getByTitle(/Tensión de la batería, leída hace \d+ s/);
+    expect(reading).toHaveClass("text-muted");
+    expect(reading.className).not.toMatch(/opacity/);
+  });
+
   it("en modo simulador se avisa de que los datos son inventados", async () => {
     fakeService({ "GET /api/modules": inventory([module()]) });
     render(<App />);

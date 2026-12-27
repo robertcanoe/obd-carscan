@@ -39,7 +39,7 @@ export function Header({ theme = "dark", onTheme, buttons = true }: {
       )}
       <span className="ml-auto flex items-center gap-4">
         <span
-          className={`flex items-center gap-1 text-sm ${low ? "font-semibold text-medium" : stale ? "text-muted opacity-70" : ""}`}
+          className={`flex items-center gap-1 text-sm ${low ? "font-semibold text-medium" : stale ? "text-muted" : ""}`}
           title={seconds === null ? "Tensión de la batería" : `Tensión de la batería, leída hace ${seconds} s`}
         >
           {low && <Icon name="triangle" />}
