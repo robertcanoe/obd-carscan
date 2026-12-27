@@ -3,6 +3,12 @@
 Diagnóstico para un **BMW 320d E90 LCI (2009), motor N47**, desde un portátil con Ubuntu y un cable
 **K+DCAN**, con interfaz web. Lee las centralitas del coche sin depender de ningún programa de BMW.
 
+![Pantalla de inicio: estado general, último escaneo, vehículo, próximos servicios, filtro de partículas y centralitas](docs/capturas/inicio.png)
+
+| Averías, con su causa concreta | Valores del motor en vivo |
+|---|---|
+| ![Lista de averías con su gravedad y su estado](docs/capturas/averias.png) | ![Panel del turbo en vivo](docs/capturas/en-vivo.png) |
+
 > **Aún no se ha probado con un cable real ni en el coche.** Lo que se sabe de su comportamiento sale del simulador, de
 > grabaciones públicas, de las tablas de BMW y de un cable emulado en Ubuntu 24.04. Hasta superar las pruebas en el coche,
 > considera las lecturas **sin validar** y contrástalas con otra herramienta antes de cambiar una pieza.
