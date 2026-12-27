@@ -235,6 +235,7 @@ public sealed partial class OwnDataTests
     [InlineData("El aceite del motor lleva demasiado gasóleo", "^Aceite del motor, (viscosidad|masa|estado)")]
     [InlineData("La refrigeración de la EGR rinde menos de lo previsto", "enfriador de la EGR")]
     [InlineData("Esterilla o sensor de la calefacción de un asiento", "^Calefacción del asiento.*(esterilla|sensor)")]
+    [InlineData("Una luz exterior no funciona como debe", @"^(Segunda luz|Luz|Intermitente|Antiniebla) .*\([A-Z_0-9]+\): salida")]
     [InlineData("Centralita de la calefacción de un asiento", "^Calefacción del asiento.*(centralita|tensión|temperatura|positivo|falta)")]
     public void Los_codigos_del_F31_hablan_de_lo_mismo_que_su_ficha(string card, string expected)
     {

@@ -68,20 +68,23 @@ export function finish(): void {
 
 const BRIDGE = join(import.meta.dirname, "../../service/tools/CableBridge/bin/Release/net10.0/obd-carscan-cable-bridge.dll");
 
+/** Los dos coches inventados. */
+export type CarId = "e90" | "f31";
+
 /** El cable: al crearlo se enchufa al USB de la máquina virtual, con el coche inventado detrás. */
 export class Cable {
   private readonly process: ChildProcess;
   private readonly log: string;
   private readonly answers: string[] = [];
 
-  private constructor(latency: number) {
+  private constructor(latency: number, car: CarId) {
     this.log = join(mkdtempSync(join(tmpdir(), "obdcs-ensayo-")), "telegramas.txt");
-    this.process = spawn("dotnet", [BRIDGE, setting("ENSAYO_CABLE"), this.log, String(latency)], { stdio: ["pipe", "pipe", "inherit"] });
+    this.process = spawn("dotnet", [BRIDGE, setting("ENSAYO_CABLE"), this.log, String(latency), car], { stdio: ["pipe", "pipe", "inherit"] });
     createInterface({ input: this.process.stdout! }).on("line", (line) => this.answers.push(line));
   }
 
-  static async plug(latency = 0): Promise<Cable> {
-    const cable = new Cable(latency);
+  static async plug(car: CarId = "e90", latency = 0): Promise<Cable> {
+    const cable = new Cable(latency, car);
     await cable.heard("enchufado");
     return cable;
   }

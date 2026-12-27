@@ -7,8 +7,11 @@ test.describe.configure({ mode: "serial" });
 
 const PROFILE = "--profile ~/ensayo/perfil.sqlite";
 const DATA = "~/.local/share/obd-carscan";
-/** Las únicas peticiones que puede recibir el coche. */
-const READ = /^(ef 1a80|[0-9a-f]{2} (1a80|1802ffff|17[0-9a-f]{4}|222000|221001|221010)|12 2c10([0-9a-f]{4})*)$/;
+/** Las únicas peticiones que puede recibir cada coche, además de preguntarle al motor cuál de los dos es. */
+const READS = {
+  e90: /^(ef 1a80|12 22f150|[0-9a-f]{2} (1a80|1802ffff|17[0-9a-f]{4}|222000|221001|221010)|12 2c10([0-9a-f]{4})*)$/,
+  f31: /^(df 22f150|12 1a80|[0-9a-f]{2} (22f150|19020c|190[46][0-9a-f]{6}ff|222000)|10 22f190|12 22(f101|[45][0-9a-f]{3}))$/,
+};
 
 let page: Page;
 let cable: Cable | null = null;
@@ -47,6 +50,47 @@ async function scan(from = page.getByRole("button", { name: "Escanear" }).first(
   }
   await expect(page.getByRole("progressbar")).toHaveCount(0, { timeout: 90_000 });
 }
+
+/** Intenta borrar en las 256 direcciones por la API, con el control, y devuelve lo que contesta. */
+const tryToWrite = () => page.evaluate(async () => {
+  const key = sessionStorage.getItem("obdcs.key")!;
+  const socket = new WebSocket(`ws://${location.host}/ws`, ["obdcs.v1", `obdcs.key.${key}`]);
+  let id = "";
+  await new Promise<void>((controls) => {
+    socket.onmessage = (event) => {
+      const message = JSON.parse(event.data as string) as { type: string; data: { clientId?: string; controller?: boolean } };
+      if (message.type === "ping") socket.send(JSON.stringify({ v: 1, type: "heartbeat" }));
+      if (message.type === "hello") {
+        id = message.data.clientId!;
+        socket.send(JSON.stringify({ v: 1, type: "control.take" }));
+      }
+      if (message.type === "control" && message.data.controller) controls();
+    };
+  });
+  const post = async (path: string, body: object) => (await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Session-Key": key, "X-Client-Id": id },
+    body: JSON.stringify(body),
+  })).status;
+  const statuses: number[] = [];
+  for (let address = 0; address < 256; address++) {
+    statuses.push(await post("/api/operations/prepare", { operation: "clear-faults", module: address.toString(16) }));
+  }
+  statuses.push(await post("/api/operations/execute", { key: "x", confirmations: [], typedName: "x" }));
+  socket.close();
+  return statuses;
+});
+
+async function connectionReport(): Promise<string> {
+  await go("Conexión");
+  const [report] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Descargar el informe de conexión" }).click(),
+  ]);
+  return readFileSync(await report.path(), "utf8");
+}
+
+const carButton = (name: string) => page.getByRole("group", { name: "Coche" }).getByRole("button", { name });
 
 /** Cuántas comprobaciones del cable hay guardadas. */
 const checks = () => page.evaluate(async () => {
@@ -249,34 +293,7 @@ test("tras cinco minutos sin respuesta deja de preguntar, y «Volver a buscar el
 });
 
 test("con el control y sin pasar por la interfaz, todo intento de escribir se rechaza y queda anotado", async () => {
-  const answers = await page.evaluate(async () => {
-    const key = sessionStorage.getItem("obdcs.key")!;
-    const socket = new WebSocket(`ws://${location.host}/ws`, ["obdcs.v1", `obdcs.key.${key}`]);
-    let id = "";
-    await new Promise<void>((controls) => {
-      socket.onmessage = (event) => {
-        const message = JSON.parse(event.data as string) as { type: string; data: { clientId?: string; controller?: boolean } };
-        if (message.type === "ping") socket.send(JSON.stringify({ v: 1, type: "heartbeat" }));
-        if (message.type === "hello") {
-          id = message.data.clientId!;
-          socket.send(JSON.stringify({ v: 1, type: "control.take" }));
-        }
-        if (message.type === "control" && message.data.controller) controls();
-      };
-    });
-    const post = async (path: string, body: object) => (await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Session-Key": key, "X-Client-Id": id },
-      body: JSON.stringify(body),
-    })).status;
-    const statuses: number[] = [];
-    for (let address = 0; address < 256; address++) {
-      statuses.push(await post("/api/operations/prepare", { operation: "clear-faults", module: address.toString(16) }));
-    }
-    statuses.push(await post("/api/operations/execute", { key: "x", confirmations: [], typedName: "x" }));
-    socket.close();
-    return statuses;
-  });
+  const answers = await tryToWrite();
   expect(answers).toHaveLength(257);
   expect(new Set(answers)).toEqual(new Set([403]));
 
@@ -285,12 +302,7 @@ test("con el control y sin pasar por la interfaz, todo intento de escribir se re
 });
 
 test("el informe de conexión dice que solo se ha leído, y el registro del cable lo confirma", async () => {
-  await go("Conexión");
-  const [report] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("button", { name: "Descargar el informe de conexión" }).click(),
-  ]);
-  const html = readFileSync(await report.path(), "utf8");
+  const html = await connectionReport();
   expect(html).toContain("y todas son lecturas conocidas.");
   expect(html).toContain("Ubuntu 24.04");
   // Los tres telegramas perdidos se repitieron, y no se ha escondido.
@@ -301,7 +313,7 @@ test("el informe de conexión dice que solo se ha leído, y el registro del cabl
   const sent = [...everything, ...cable!.requests()];
   // Solo la comprobación del cable son 600: con menos, este registro no demostraría nada.
   expect(sent.length).toBeGreaterThan(800);
-  expect(sent.filter((request) => !READ.test(request))).toEqual([]);
+  expect(sent.filter((request) => !READS.e90.test(request))).toEqual([]);
   console.log(`      ${sent.length} telegramas han llegado al cable: todos son lecturas conocidas.`);
 });
 
@@ -340,4 +352,50 @@ test("una copia se restaura en una instalación nueva, y se puede cerrar y desin
   await expect(page.getByText(/Restaurado: \d+ escaneos/)).toBeVisible({ timeout: 30_000 });
   await go("Averías");
   await expect(savedScans()).toHaveCount(before);
+});
+
+test("con el 318d F31 enchufado lo reconoce solo, lo lee y tampoco le escribe", async () => {
+  // Se puede ensayar suelta: en ese caso no hay nada instalado ni abierto todavía.
+  if (!running()) {
+    install(PACKAGE);
+    vm("mkdir -p ~/ensayo && cat > ~/ensayo/perfil.sqlite", readFileSync(process.env.ENSAYO_PERFIL!));
+    await enter(await open(PROFILE));
+  }
+  await unplug();
+  cable = await Cable.plug("f31");
+  await go("Conexión");
+  await page.getByRole("main").getByRole("button", { name: "Conectar", exact: true }).click();
+  await state(/Conectado · DDE/);
+  await expect(carButton("318d F31")).toHaveAttribute("aria-pressed", "true");
+
+  expect(await checkCable()).toContain("600 de 600 peticiones contestadas y enteras");
+
+  for (let i = 0; i < 3; i++) {
+    await cable.order("perder");
+    await scan(step(5).getByRole("button", { name: "Escanear" }));
+  }
+  await expect(step(5)).toContainText("Los últimos 3 escaneos han leído lo mismo.");
+  await go("Averías");
+  await expect(page.getByText("DDE · 242000")).toBeVisible();
+  await expect(page.getByText("REM · 804911")).toBeVisible();
+
+  await go("En vivo");
+  await expect(page.getByText(/Frecuencia medida/)).toBeVisible({ timeout: 30_000 });
+  await pause(5000);
+  await expect(page.getByText(/sin actualizar/)).toHaveCount(0);
+
+  expect(new Set(await tryToWrite())).toEqual(new Set([403]));
+  expect(await connectionReport()).toContain("y todas son lecturas conocidas.");
+
+  const sent = cable.requests();
+  expect(sent.length).toBeGreaterThan(800);
+  expect(sent.filter((request) => !READS.f31.test(request))).toEqual([]);
+  console.log(`      ${sent.length} telegramas han llegado al F31: todos son lecturas conocidas.`);
+
+  // Y al volver al otro coche, también se da cuenta.
+  await cable.unplug();
+  cable = await Cable.plug("e90");
+  await state(/Conectado · DDE/);
+  await expect(carButton("320d E90")).toHaveAttribute("aria-pressed", "true");
+  expect(cable.requests().filter((request) => !READS.e90.test(request))).toEqual([]);
 });

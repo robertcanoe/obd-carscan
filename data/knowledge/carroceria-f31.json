@@ -3,9 +3,12 @@
   "variants": {
     "rem": [
       "rem_20"
+    ],
+    "fem": [
+      "fem_20"
     ]
   },
-  "source": "Redacción propia a partir de conocimientos generales de asientos con calefacción. No contrastada con documentación de BMW.",
+  "source": "Redacción propia a partir de conocimientos generales de luces y asientos con calefacción. No contrastada con documentación de BMW.",
   "date": "2026-12-27",
   "reviewer": "Sin revisión humana",
   "cards": [
@@ -50,6 +53,31 @@
         "Comprueba la batería si la avería habla de la tensión"
       ],
       "warning": "Bajo el asiento pasan los cables del airbag y del pretensor: no los desenchufes ni midas en ellos."
+    },
+    {
+      "codes": {
+        "rem": [
+          "804860", "804861", "804862", "804863", "804864", "804865", "804866", "804867", "804868", "804869", "80486A", "80486B",
+          "80486C", "80486D", "80486E", "80486F", "804870", "804871", "804872", "804873", "804874", "804876", "804877", "804878",
+          "80487F", "804880", "804881", "804882", "804883", "804884", "804885", "804886"
+        ],
+        "fem": [
+          "804180", "804181", "804182", "804183", "804184", "804185", "804186", "804187", "80418A", "80418B", "80418C", "80418D",
+          "80418E", "80418F", "804190", "804191", "804192", "804193", "804194", "804195", "804196", "804197", "80419A", "80419B",
+          "80419C", "80419D", "80419E", "80419F", "8041A0", "8041A1", "8041A2", "8041A3"
+        ]
+      },
+      "title": "Una luz exterior no funciona como debe",
+      "causes": [
+        "Bombilla fundida, o módulo LED averiado si esa luz es de LED",
+        "Portalámparas o conector flojo, oxidado o con agua",
+        "Cable cortado o en cortocircuito; si la luz va en el portón, mira el paso de cables de la bisagra"
+      ],
+      "checks": [
+        "El título indica qué luz es: enciéndela y mira si luce",
+        "Quita la luz y el contacto antes de tocar la bombilla",
+        "Si el título habla de cortocircuito, revisa el portalámparas y el cable antes de poner otra bombilla"
+      ]
     }
   ]
 }

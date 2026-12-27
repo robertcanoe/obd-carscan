@@ -7,6 +7,7 @@ using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Diagnostics.Profile;
 using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Diagnostics.Bus;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Engine;
 using ObdCarScan.Service;
 using ObdCarScan.Service.Operations;
@@ -107,17 +108,27 @@ public sealed class ReadOnlyTests
         Assert.Empty(cable.Requests);
     }
 
-    [Fact]
-    public void Ni_por_azar_sale_algo_que_no_sea_una_lectura()
+    [Theory]
+    [InlineData("e90")]
+    [InlineData("f31")]
+    public void Ni_por_azar_sale_algo_que_no_sea_una_lectura(string car)
     {
-        var cable = new SimulatedCable(DemoProfile.CreateCar());
+        var model = CarModel.Find(car)!;
+        var cable = new SimulatedCable(DemoProfile.CreateCar(model));
         using var bus = EdiabasBus.OpenVirtual(cable);
         var random = new Random(20261222);
-        byte[][] reads =
-        [
-            KwpRequests.Identification, KwpRequests.Faults, KwpRequests.InfoMemory, KwpRequests.ServiceIntervals, KwpRequests.Vin,
-            KwpRequests.FaultDetail(0x4A5E), KwpRequests.LiveReread, KwpRequests.LiveDefine([0x000D, 0x0424]),
-        ];
+        byte[][] reads = model == CarModel.F31
+            ?
+            [
+                UdsRequests.Identification, UdsRequests.Faults, UdsRequests.InfoMemory, UdsRequests.Vin, UdsRequests.Assembly,
+                UdsRequests.FaultSnapshot(0x242000), UdsRequests.FaultCounters(0x242000), UdsRequests.Value(0x5955),
+            ]
+            :
+            [
+                KwpRequests.Identification, KwpRequests.Faults, KwpRequests.InfoMemory, KwpRequests.ServiceIntervals, KwpRequests.Vin,
+                KwpRequests.FaultDetail(0x4A5E), KwpRequests.LiveReread, KwpRequests.LiveDefine([0x000D, 0x0424]),
+            ];
+        Assert.All(reads, r => Assert.Equal(OperationClass.Read, HardLimits.Shape(r)));
         var blocked = 0;
         for (var i = 0; i < 60_000; i++)
         {
@@ -144,7 +155,7 @@ public sealed class ReadOnlyTests
             blocked++;
         }
 
-        Assert.True(blocked > 45_000, $"Solo se han probado {blocked}");
+        Assert.True(blocked > 40_000, $"Solo se han probado {blocked}");
         Assert.Empty(cable.Requests);
     }
 

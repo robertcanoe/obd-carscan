@@ -48,7 +48,7 @@ internal static class F31Modules
         Module(0x6D, "SMFA", "Asiento del conductor", ModulePresence.Rare),
         Module(0x6E, "SMBF", "Asiento del acompañante", ModulePresence.Rare),
         Module(0x71, "AHM", "Módulo de remolque", ModulePresence.Rare),
-        Module(0x72, "REM", "Electrónica trasera", ModulePresence.Always),
+        Module(0x72, "REM", "Electrónica trasera: luces, portón y calefacción de asientos", ModulePresence.Always),
         Module(0x73, "CID", "Pantalla central", ModulePresence.Optional),
         Module(0x76, "VDC", "Amortiguación variable", ModulePresence.Rare, safety: true),
         Module(0x78, "IHKA", "Climatización", ModulePresence.Optional),
