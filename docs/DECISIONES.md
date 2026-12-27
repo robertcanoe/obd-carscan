@@ -14,6 +14,20 @@ Este documento manda sobre el plan donde no coincidan. Nada de lo que sigue se h
 | Una respuesta que no cuadra es un fallo del cable | Puede ser de otra centralita o de la petición anterior: se descarta y se sigue esperando | Pruebas con respuestas rezagadas y ecos mezclados |
 | Buscar centralitas da una respuesta por módulo | Puede haber repetidas o contradictorias, y las lentas no llegan a tiempo: se pregunta a esas por separado | Pruebas con un puerto que las provoca |
 
+## Dos coches
+
+| Se pensó en | Se ha hecho | Por qué |
+|---|---|---|
+| Un programa para cada coche | Uno solo, con un selector arriba | Comparten el cable, el motor, las pantallas y las fichas. Cambia cómo se les pregunta y qué centralitas llevan |
+| Que lo elijas tú y ya está | Elegirlo **y comprobarlo**: al conectar, se le pregunta a la electrónica del motor | Con el coche equivocado, todo saldría sin nombre o, peor, con el de otro. Si contesta el otro, la aplicación se cambia sola y lo dice |
+| Una lista única de escaneos y paneles | Cada coche, los suyos | Una avería del E90 no dice nada del F31. El libro y la ficha van con el bastidor |
+| Pedirle varios valores a la vez, como al E90 | En el F31, de uno en uno | La lista temporal del E90 no existe en esa generación, y crear otra sería escribir en la centralita |
+| Enseñar los intervalos de servicio en los dos | Solo en el E90 | En la serie F cambia el formato, y no hay con qué comprobar cómo se interpreta |
+| Dar por hecho qué DDE lleva el F31 | Admitir las tres que BMW montó con el N47 en esa generación | Por la fecha del coche puede ser cualquiera: la que sea lo dirá ella misma |
+
+El F31 habla UDS (ISO 14229) y numera sus averías con tres bytes; el E90, KWP2000 y dos. Las lecturas de cada uno están en
+[Solo lectura](SOLO_LECTURA.md), y no hay ninguna escritura para el F31.
+
 ## Solo lectura
 
 La aplicación nació con una escritura, borrar averías, protegida con condiciones. Hoy está **cerrada**: primero hay que
@@ -84,8 +98,10 @@ lecturas. El cierre no es un ajuste: solo se abre cambiando el código ([cómo f
 
 Solo se resuelve con el coche delante:
 
-- Qué variante de DDE lleva. Se espera `d71n47c0`; si es otra, puede no haber valores en vivo.
-- Qué valores da el borne 15 (`T15_stRaw`) con el contacto puesto: por eso el contacto lo confirmas tú.
-- Cuánto difieren las dos tensiones de la DDE, y si los límites elegidos son cómodos en la práctica.
-- Si el orden de los datos del detalle de una avería de la DDE es el que se supone.
+- Qué variante de DDE lleva cada uno. En el E90 se espera `d71n47c0`; si es otra, puede no haber valores en vivo. En el F31 se
+  esperan tres posibles.
+- Si las centralitas del F31 contestan como las del coche de la grabación, que es más moderno.
+- Qué valores da el borne 15 (`T15_stRaw`) del E90 con el contacto puesto: por eso el contacto lo confirmas tú.
+- Cuánto difieren las dos tensiones de su DDE, y si los límites elegidos son cómodos en la práctica.
+- Si el orden de los datos del detalle de una avería de su DDE es el que se supone.
 - La velocidad real de lectura con el cable.

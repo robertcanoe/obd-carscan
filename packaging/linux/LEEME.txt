@@ -1,7 +1,7 @@
 OBD CarScan para Linux (x86-64)
 ================================
 
-No hace falta instalar .NET ni Node.
+Para el BMW 320d E90 y el BMW 318d F31. No hace falta instalar .NET ni Node.
 
 Instalar (desde la carpeta descomprimida):
 
@@ -11,7 +11,8 @@ Copia el programa a ~/.local/lib/obd-carscan, crea el acceso «OBD CarScan», po
 1 ms y te añade al grupo dialout. Si te añade, lo dice: reinicia el ordenador antes de usar el cable. Las
 siguientes veces no hace falta reiniciar.
 
-Actualizar: cierra el programa y ejecuta el ./instalar.sh del paquete nuevo. Tus datos se conservan.
+Actualizar: cierra el programa y ejecuta el ./instalar.sh del paquete nuevo. Tus datos se conservan. Si vienes de la 2.1 o
+anterior, vuelve a pulsar «Generar perfil» en «Conexión»: los datos de BMW de antes solo tenían el E90.
 Desinstalar: ./instalar.sh --quitar
 
 Probarlo sin instalar:     ./app/obd-carscan

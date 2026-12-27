@@ -1,21 +1,23 @@
 # obd-carscan
 
-Diagnóstico para un **BMW 320d E90 LCI (2009), motor N47**, desde un portátil con Ubuntu y un cable
-**K+DCAN**, con interfaz web. Lee las centralitas del coche sin depender de ningún programa de BMW.
+Diagnóstico para dos BMW con el mismo motor, el diésel **N47**: un **320d E90 LCI (2009)** y un **318d Touring F31 (2015)**.
+Desde un portátil con Ubuntu y un solo cable **K+DCAN**, con interfaz web y sin depender de ningún programa de BMW.
 
-![Pantalla de inicio: estado general, último escaneo, vehículo, próximos servicios, filtro de partículas y centralitas](docs/capturas/inicio.png)
+![Pantalla de inicio: selector de coche, estado general, último escaneo, vehículo, próximos servicios, filtro de partículas y centralitas](docs/capturas/inicio.png)
 
 | Averías, con su causa concreta | Valores del motor en vivo |
 |---|---|
-| ![Lista de averías con su gravedad y su estado](docs/capturas/averias.png) | ![Panel del turbo en vivo](docs/capturas/en-vivo.png) |
+| ![Lista de averías con su gravedad y su estado, y los escaneos guardados](docs/capturas/averias.png) | ![Panel del turbo en vivo](docs/capturas/en-vivo.png) |
 
-> **Aún no se ha probado con un cable real ni en el coche.** Lo que se sabe de su comportamiento sale del simulador, de
+> **Aún no se ha probado con un cable real ni en ningún coche.** Lo que se sabe de su comportamiento sale del simulador, de
 > grabaciones públicas, de las tablas de BMW y de un cable emulado en Ubuntu 24.04. Hasta superar las pruebas en el coche,
 > considera las lecturas **sin validar** y contrástalas con otra herramienta antes de cambiar una pieza.
 > [Qué está verificado, y cómo](docs/VERIFICACION.md).
 
 ## Qué hace hoy
 
+- **Dos coches, un programa:** eliges el coche arriba y, al conectar, la aplicación comprueba cuál es y se cambia sola si es
+  el otro. Cada uno tiene sus escaneos, su libro y sus paneles.
 - Detecta el cable, dice qué chip declara ser, se conecta y descubre qué centralitas contestan. **Por su cuenta solo habla
   con la del motor**; a las demás les pregunta cuando tú escaneas y con el coche parado. Si el coche calla, deja de
   preguntarle.
@@ -23,16 +25,17 @@ Diagnóstico para un **BMW 320d E90 LCI (2009), motor N47**, desde un portátil 
   lo reúne en un informe de conexión sin el bastidor.
 - Lee averías, sus datos ambientales y su historial; compara escaneos, admite notas, y genera informes en HTML y CSV.
 - Dice qué falla y **por qué causa concreta**, según las tablas de BMW, en español (traducciones propias
-  automáticas, con el original a la vista), con fichas de comprobaciones para las averías más habituales del N47.
+  automáticas, con el original a la vista), con fichas de comprobaciones para las averías más habituales del N47, comunes a
+  los dos coches.
 - **En vivo:** los parámetros de la DDE de tu variante (más de mil, con nombre en español), con su antigüedad, paneles de
   motor, turbo y filtro de partículas, gráficas, grabación con marcas y exportación a CSV, límites de
   aviso puestos por ti y un modo de conducción que solo muestra y graba.
-- **Mantenimiento:** los intervalos de servicio que guardan DDE, DSC, cuadro y climatizador; el filtro de
-  partículas (hollín, regeneraciones y distancias; todavía no puede decir si hay una en curso); un libro
-  con recordatorios por kilómetros o fecha, que se exporta e importa, y la ficha del vehículo con el
-  bastidor oculto.
+- **Mantenimiento:** los intervalos de servicio que guarda el E90 (los del F31 no los lee: su formato no es público); el
+  filtro de partículas (hollín, regeneraciones y distancias; todavía no puede decir si hay una en curso); un libro con
+  recordatorios por kilómetros o fecha, que se exporta e importa, y la ficha del vehículo con el bastidor oculto.
 - **Solo lectura:** no puede borrar averías ni escribir nada en el coche, y no hay ninguna opción para activarlo. El
-  último punto antes del cable solo deja pasar siete lecturas conocidas ([docs/SOLO_LECTURA.md](docs/SOLO_LECTURA.md)).
+  último punto antes del cable solo deja pasar una lista corta de lecturas conocidas
+  ([docs/SOLO_LECTURA.md](docs/SOLO_LECTURA.md)).
 - **Copia de seguridad:** todos tus datos en un fichero que se restaura aquí o en otro equipo. Al actualizar, guarda antes
   cómo estaban.
 - **Lo inventado, aparte:** todo lo que sale del simulador lo dice y no se mezcla con lo de tu coche.
@@ -72,11 +75,11 @@ dotnet run --project service/src/Service -c Release
 ```
 
 El servicio escucha solo en `127.0.0.1` y abre el navegador con una clave de sesión. Opciones:
-`--port`, `--data` (carpeta de datos), `--profile`, `--no-browser` y `--simulate` (un coche inventado,
+`--port`, `--data` (carpeta de datos), `--profile`, `--no-browser` y `--simulate` (dos coches inventados,
 para conocer la aplicación sin cable; el motor y el cargador simulados se manejan desde el aviso amarillo).
 
-La primera vez, en **Conexión**, genera el perfil del E90: descarga una base de datos pública, comprueba
-su suma y la convierte en tu ordenador. Ver [docs/DATOS.md](docs/DATOS.md).
+La primera vez, en **Conexión**, genera el perfil con los datos de los dos coches: descarga una base de datos pública,
+comprueba su suma y la convierte en tu ordenador. Ver [docs/DATOS.md](docs/DATOS.md).
 
 ## Ficheros de BMW y licencia
 

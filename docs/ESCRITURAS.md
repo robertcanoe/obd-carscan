@@ -3,6 +3,7 @@
 > **La aplicación es de solo lectura y no puede hacer nada de lo que sigue** ([por qué](SOLO_LECTURA.md)). Este
 > documento describe el código de borrado que se conserva, cerrado, para estudiarlo cuando las lecturas estén comprobadas
 > en el coche. Solo se ejecuta en las pruebas automáticas, contra un coche simulado. **Nunca se ha ejecutado en un coche.**
+> Todo se refiere al 320d E90. En el 318d F31 no hay nada que abrir: la aplicación no conoce ninguna escritura.
 
 La única escritura diseñada es **borrar la memoria de averías** de una centralita. No hay código para codificar, programar,
 reiniciar intervalos, registrar baterías o inyectores ni mover actuadores. La interfaz que tenía se retiró: habría que

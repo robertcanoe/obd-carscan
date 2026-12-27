@@ -4,6 +4,9 @@ Paso a paso, desde que llega el cable hasta saber si te puedes fiar de lo que le
 puede borrar ni cambiar nada en el coche ([por qué](SOLO_LECTURA.md)). Reserva una hora, de la que el contacto estará
 puesto unos 15 minutos.
 
+Sirve para los dos coches, el **320d E90** y el **318d F31**, con el mismo cable. Haz la hoja entera con uno y repite los pasos 3
+a 7 con el otro. Si puedes elegir, empieza por el E90: es del que más se sabe.
+
 ## Para y desconecta si…
 
 - se enciende un testigo que no estaba en la foto del [paso 3](#3-el-coche-antes-de-conectar);
@@ -16,7 +19,7 @@ Cómo: pulsa «Desconectar», quita el contacto y saca el cable de la toma. Anot
 ## Antes de comprar el cable
 
 - **K+DCAN con chip FTDI FT232RL** y conector OBD de 16 patillas. Un ELM327 no sirve.
-- Con **interruptor** entre K y DCAN, o que diga que vale para coches de 2007 en adelante sin tocar nada. Tu coche usa DCAN.
+- Con **interruptor** entre K y DCAN, o que diga que vale para coches de 2007 en adelante sin tocar nada. Los dos coches usan DCAN.
 - En un sitio que **admita devoluciones**: hasta acabar esta hoja no sabrás si el cable vale.
 - Nada en el anuncio demuestra que el chip sea auténtico, y tampoco lo demuestra lo que diga Linux: las copias se identifican
   igual. Lo que decide es la «Comprobación del cable», en el coche.
@@ -65,7 +68,8 @@ Cómo: pulsa «Desconectar», quita el contacto y saca el cable de la toma. Anot
 1. **Con el contacto quitado**, el cable en la toma OBD y después el USB en el portátil.
 2. Pon el contacto sin arrancar. Desde aquí, no más de unos 15 minutos sin cargador (es un límite de prudencia propio, no un
    dato de BMW).
-3. En **Conexión**, pulsa «Conectar». En unos segundos debe salir **«Conectado · DDE»** y la tensión de la batería.
+3. En **Conexión**, pulsa «Conectar». En unos segundos debe salir **«Conectado · DDE»** y la tensión de la batería, y arriba tiene
+   que quedar marcado el coche en el que estás. Si no era el elegido, la aplicación se cambia sola y lo dice.
 4. Mira el cuadro: los mismos testigos que en la foto.
 5. Compara la tensión con la del polímetro. Una diferencia de 0,2 V entra en lo normal.
 
@@ -87,7 +91,8 @@ fallan. Tarda menos de un minuto.
 1. En **Conexión**, paso 5, pulsa «Escanear». Si pregunta «¿El coche está parado?», confírmalo solo si lo está.
 2. **Repítelo hasta tener tres.** La aplicación los compara: deben haber leído lo mismo. Que una centralita no conteste es
    normal si tu coche no la lleva, pero siempre tiene que ser la misma.
-3. En **Centralitas → DDE**, mira la variante. La esperada es `d71n47c0`. Si sale otra, sigue: queda en el informe.
+3. En **Centralitas → DDE**, mira la variante. En el E90 se espera `d71n47c0`; en el F31, `d72n47a0`, `d70bx7a0` o `d75bx7a0`.
+   Si sale otra, sigue: queda en el informe.
 
 ## 7. Cerrar y guardar las pruebas
 
@@ -108,10 +113,12 @@ Hasta aquí sabes que el cable lee siempre lo mismo, no que sea cierto. Para eso
 
 1. **Régimen:** arranca el motor y compara «Régimen del motor» con el cuentarrevoluciones.
 2. **Velocidad:** graba un trayecto, con un acompañante manejando el portátil, y compárala con el cuadro.
-3. **Una avería conocida:** quita una bombilla de la matrícula y escanea; debe salir en el FRM. Ponla y escanea otra vez; ya no
-   debe estar presente.
+3. **Una avería conocida:** en el E90, quita una bombilla de la matrícula y escanea; debe salir en el FRM. Ponla y escanea otra
+   vez; ya no debe estar presente. En el F31 vale cualquier bombilla trasera que puedas quitar, y sale en la REM; si sus luces son
+   de LED, sáltate este paso.
 4. **Otra herramienta:** compara las averías con las que lea un taller u otro programa.
-5. **Intervalos:** compara Mantenimiento con el menú de servicio del cuadro.
+5. **Intervalos:** en el E90, compara Mantenimiento con el menú de servicio del cuadro. Los del F31 la aplicación no los lee.
+6. **Kilometraje:** en el F31, compara el de Inicio con el del cuadro.
 
 Apunta lo que coincida en **Ajustes → Comprobaciones en tu coche**. No habilita nada: sirve para saber cuánto te puedes fiar.
 

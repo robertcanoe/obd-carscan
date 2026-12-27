@@ -7,7 +7,9 @@ fichero. Será así hasta que las lecturas se hayan comprobado en el coche y se 
 ## Qué se envía al coche
 
 Estas son todas las peticiones que pueden salir por el cable, con su forma exacta. Están escritas en el código
-(`HardLimits`):
+(`HardLimits`). Los dos coches usan el mismo cable, pero no hablan igual.
+
+**320d E90:**
 
 | Petición | Para qué | A quién |
 |---|---|---|
@@ -21,6 +23,22 @@ Estas son todas las peticiones que pueden salir por el cable, con su forma exact
 
 `2C 10` le da a la DDE una **lista temporal** con los valores que se quieren leer. Es la forma en que esa centralita los
 entrega, y la que describen sus tablas para leerlos: no cambia nada de lo que tiene guardado.
+
+**318d F31:**
+
+| Petición | Para qué | A quién |
+|---|---|---|
+| `22 F1 50` | Saber qué centralita es | A todas a la vez o a una |
+| `19 02 0C` | Lista de averías | A una |
+| `19 04 xx xx xx FF` | Lo que se guardó al producirse una avería | A una |
+| `19 06 xx xx xx FF` | Cuántas veces ha aparecido | A una |
+| `22 20 00` | Memoria de información | A una |
+| `22 F1 90` | Bastidor | Pasarela central (ZGW) |
+| `22 F1 01` | Una respuesta larga, para comprobar el cable | DDE |
+| `22 4x xx` y `22 5x xx` | Valores en vivo, de uno en uno | DDE |
+
+Al conectar, la aplicación le pregunta a la DDE quién es a la manera del coche elegido (`1A 80` o `22 F1 50`). Si la rechaza,
+prueba con la del otro: así sabe cuál de los dos tiene delante.
 
 ## Cuatro cierres, uno detrás de otro
 
@@ -44,7 +62,7 @@ Con pruebas automáticas (`ReadOnlyTests` y las del navegador), no en un coche:
 - Se intenta borrar desde la interfaz, desde la API en las 256 direcciones, llamando al servicio por dentro y pidiéndoselo
   directamente al puerto, con todas las demás condiciones cumplidas. Al cable no llega nada.
 - Se le piden al puerto los servicios de escritura, actuación, sesión y programación conocidos y 60.000 peticiones al
-  azar, la mitad de ellas lecturas con un solo bit cambiado. Al cable solo llegan lecturas.
+  azar, la mitad de ellas lecturas con un solo bit cambiado. Al cable solo llegan lecturas, con los dos coches.
 - Se prueba con datos guardados por una versión que sí ofrecía borrar, con variables de entorno y con opciones de arranque
   inventadas.
 - Con el programa **instalado** en Ubuntu 24.04 y un cable emulado, se repite el intento en las 256 direcciones y se mira el
@@ -55,8 +73,9 @@ lecturas automáticas que salen bien no se anotan, porque serían miles.
 
 ## Qué queda para más adelante
 
-El código que borraba averías se conserva en el repositorio, cerrado, con sus pruebas contra un coche simulado. Su diseño
-está en [otro documento](ESCRITURAS.md). Antes de plantearse abrirlo hará falta, como mínimo:
+El código que borraba averías se conserva en el repositorio, cerrado, con sus pruebas contra un E90 simulado. Su diseño
+está en [otro documento](ESCRITURAS.md). Del F31 no hay ninguno: la aplicación no conoce la petición. Antes de plantearse abrir
+el del E90 hará falta, como mínimo:
 
 1. Que el cable y las lecturas estén comprobados en el coche.
 2. Contrastar con otros medios la tensión, la velocidad y el régimen, de los que dependen sus condiciones.
