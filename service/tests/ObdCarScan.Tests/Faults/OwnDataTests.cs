@@ -20,15 +20,59 @@ public sealed partial class OwnDataTests
         Assert.Equal(1005, Engine.Parameters!.Count);
     }
 
-    [Fact]
-    public void Las_centralitas_posibles_del_coche_tienen_traduccion_y_ninguna_figura_como_revisada()
+    /// <summary>Las tres DDE con las que BMW montó el N47 en el F31: por la fecha del coche puede llevar cualquiera.</summary>
+    [Theory]
+    [InlineData("d72n47a0", 1867, 482, 1672)]
+    [InlineData("d70bx7a0", 1975, 2222, 1906)]
+    [InlineData("d75bx7a0", 1992, 2239, 1890)]
+    public void Las_DDE_posibles_del_F31_tienen_sus_textos_en_espanol(
+        string sgbd, int faults, int environment, int parameters)
     {
-        Assert.Equal(
+        var file = File(sgbd);
+
+        Assert.Equal(faults, file.Faults.Count);
+        Assert.Equal(environment, file.Environment.Count);
+        Assert.Equal(parameters, file.Parameters!.Count);
+    }
+
+    /// <summary>En la serie F la memoria de información repite textos de la de averías, y no se guardan dos veces.</summary>
+    [Fact]
+    public void Una_entrada_de_informacion_usa_la_traduccion_de_la_averia_con_el_mismo_texto()
+    {
+        var digest = Translations.Digest("Text");
+        var translations = new Translations(
+        [
+            new Translations.File("x", "es", "automatic", new() { ["242000"] = [digest, "Texto"] }, [], [])
+            {
+                Info = new() { ["930AFA"] = [digest, "Aviso"] },
+            },
+        ]);
+
+        Assert.Equal("Texto", translations.Info("x", 0x242000, "Text")?.Text);
+        Assert.Equal("Aviso", translations.Info("x", 0x930AFA, "Text")?.Text);
+        Assert.Null(translations.Info("x", 0x242000, "Text changed"));
+        Assert.Null(translations.Fault("x", 0x930AFA, "Text"));
+    }
+
+    [Fact]
+    public void Las_centralitas_posibles_de_los_dos_coches_tienen_traduccion_y_ninguna_figura_como_revisada()
+    {
+        string[] e90 =
         [
             "cas", "ccc_60", "cccg60", "cicr", "d70n47a0", "d70n47b0", "d71n47b0", "d71n47c0", "d71n47d0", "dsc_87",
             "ekpm60_2", "ekpm60_3", "eps_90", "frm_70", "frm_87", "fzd_87", "gs19b", "gs19d", "ihka87", "jbbf70",
             "jbbf87", "komb87", "mrs5", "pdc_87", "rad1", "rad12r", "rad2", "rad2_gw", "rls_87", "t_pcod", "ulf2_hi",
-        ],
+        ];
+        string[] f31 =
+        [
+            "acsm4", "ahm_01", "cic", "cid_01", "cid_25", "cmedia", "d70bx7a0", "d72n47a0", "d75bx7a0", "dsc_25",
+            "entry", "entrynav", "eps_20", "fem_20", "fzd_20", "fzd_f15", "gsb231", "gws2", "hkfm11", "hkl_01",
+            "icm_25", "ihka20", "ihka25", "komb25", "kombrdct", "nbt", "pma_20", "rem_20", "tcb1", "zbe5_01",
+            "zbe_01", "zbel20", "zgw_01",
+        ];
+
+        Assert.Equal(
+            e90.Concat(f31).Order(StringComparer.Ordinal),
             Translations.Embedded.Files.Select(f => f.Sgbd).Order(StringComparer.Ordinal));
         // Nadie las ha revisado: la interfaz lo dice en cada texto.
         Assert.All(Translations.Embedded.Files, f => Assert.Equal("automatic", f.Review));
@@ -132,14 +176,28 @@ public sealed partial class OwnDataTests
     [InlineData(0x3EBA, 0x3ECA)]
     [InlineData(0x3EF0, 0x3EE0)] // el motor no se calienta, y el sensor no mide
     [InlineData(0x4330, 0x42E2)] // válvula averiada, y cambio pedido por un equipo de diagnóstico
-    public void Averias_de_sentido_contrario_no_comparten_ficha(int one, int other)
-    {
-        var first = KnowledgeBase.Embedded.Find("d71n47c0", (ushort)one);
-        var second = KnowledgeBase.Embedded.Find("d71n47c0", (ushort)other);
+    public void Averias_de_sentido_contrario_no_comparten_ficha(int one, int other) =>
+        AssertDifferentCards("d71n47c0", one, other);
 
-        Assert.NotNull(first);
-        Assert.NotNull(second);
-        Assert.NotEqual(first.Title, second.Title);
+    [Theory]
+    [InlineData(0x244C00, 0x244D00)] // presión del turbo: baja y alta
+    [InlineData(0x245C00, 0x245D00)] // filtro de partículas: obstruido y ausente
+    [InlineData(0x246800, 0x246900)] // todavía se puede regenerar, y ya no
+    [InlineData(0x240500, 0x240400)] // masa de aire: alta y baja
+    [InlineData(0x282B00, 0x282C00)] // recirculación: poca y mucha
+    [InlineData(0x24CF00, 0x24CE00)] // caudalímetro: mide de menos y de más
+    [InlineData(0x254A00, 0x254B00)]
+    [InlineData(0x247500, 0x247700)] // presión del raíl: baja y alta
+    [InlineData(0x247000, 0x247100)]
+    [InlineData(0x248500, 0x248700)]
+    [InlineData(0x24E200, 0x255400)] // el motor no se calienta, y el sensor no mide
+    [InlineData(0x250500, 0x271E00)] // válvula averiada, y cambio pedido por un equipo de diagnóstico
+    public void Averias_de_sentido_contrario_no_comparten_ficha_en_el_F31(int one, int other)
+    {
+        foreach (var sgbd in TouringEngines)
+        {
+            AssertDifferentCards(sgbd, one, other);
+        }
     }
 
     [Fact]
@@ -147,6 +205,7 @@ public sealed partial class OwnDataTests
     {
         // La huella del título en alemán es la misma en las tres variantes que comparten fichas.
         var different = KnowledgeBase.Embedded.Covered
+            .Where(k => k.Code <= ushort.MaxValue)
             .Select(k => (k.Sgbd, Code: k.Code.ToString("X4")))
             .Where(k => File(k.Sgbd).Faults.TryGetValue(k.Code, out var entry)
                 && entry[0] != Engine.Faults[k.Code][0])
@@ -155,6 +214,62 @@ public sealed partial class OwnDataTests
         Assert.Empty(different);
         // Los códigos que BMW marca como «no se usa» no llevan ficha.
         Assert.Null(KnowledgeBase.Embedded.Find("d71n47c0", 0x4360));
+    }
+
+    /// <summary>
+    /// En las DDE del F31 el mismo código puede estar escrito de dos maneras: la huella no vale. Lo que sí tiene que
+    /// coincidir es de qué pieza hablan los títulos de los dos coches con la misma ficha.
+    /// </summary>
+    [Theory]
+    [InlineData("La presión del turbo se queda por debajo de lo pedido", "presión del turbo demasiado baja")]
+    [InlineData("La presión del turbo supera lo pedido", "presión del turbo demasiado alta")]
+    [InlineData("Manguito del aire de carga suelto", "manguito del aire")]
+    [InlineData("Filtro de partículas demasiado cargado", "muy cargado|resistencia al paso demasiado alta|masa de hollín|todavía se puede")]
+    [InlineData("El filtro de partículas ya no se puede regenerar", "ya no se puede regenerar")]
+    [InlineData("La válvula EGR no llega a la posición pedida", "^(Actuador|Posición del actuador) de la EGR")]
+    [InlineData("Circuito de un calentador", "^Calentador del cilindro [1-4], activación")]
+    [InlineData("Presión del raíl demasiado baja", "demasiado baja|presión mínima")]
+    [InlineData("Presión del raíl demasiado alta", "demasiado alta|presión máxima")]
+    [InlineData("Circuito eléctrico de un inyector", "^Inyector del cilindro [1-4], activación")]
+    [InlineData("El motor no se calienta como debería", "termostato|sin aumento de temperatura")]
+    [InlineData("El aceite del motor lleva demasiado gasóleo", "^Aceite del motor, (viscosidad|masa|estado)")]
+    [InlineData("La refrigeración de la EGR rinde menos de lo previsto", "enfriador de la EGR")]
+    [InlineData("Esterilla o sensor de la calefacción de un asiento", "^Calefacción del asiento.*(esterilla|sensor)")]
+    [InlineData("Centralita de la calefacción de un asiento", "^Calefacción del asiento.*(centralita|tensión|temperatura|positivo|falta)")]
+    public void Los_codigos_del_F31_hablan_de_lo_mismo_que_su_ficha(string card, string expected)
+    {
+        var titles = KnowledgeBase.Embedded.Covered
+            .Where(k => k.Code > ushort.MaxValue && KnowledgeBase.Embedded.Find(k.Sgbd, k.Code)!.Title == card)
+            .Select(k => File(k.Sgbd).Faults.GetValueOrDefault(k.Code.ToString("X6"))?[1])
+            .OfType<string>()
+            .ToList();
+
+        Assert.NotEmpty(titles);
+        Assert.All(titles, t => Assert.Matches($"(?i){expected}", t));
+    }
+
+    /// <summary>El título de una ficha no dice de más: los códigos del F31 existen en alguna de sus DDE.</summary>
+    [Fact]
+    public void Todos_los_codigos_con_ficha_existen_en_su_centralita()
+    {
+        var unknown = KnowledgeBase.Embedded.Covered
+            .GroupBy(k => k.Code)
+            .Where(g => !g.Any(k => File(k.Sgbd).Faults.ContainsKey(g.Key.ToString(g.Key > ushort.MaxValue ? "X6" : "X4"))))
+            .Select(g => g.Key.ToString("X"));
+
+        Assert.Empty(unknown);
+    }
+
+    private static readonly string[] TouringEngines = ["d72n47a0", "d70bx7a0", "d75bx7a0"];
+
+    private static void AssertDifferentCards(string sgbd, int one, int other)
+    {
+        var first = KnowledgeBase.Embedded.Find(sgbd, one);
+        var second = KnowledgeBase.Embedded.Find(sgbd, other);
+
+        Assert.NotNull(first);
+        Assert.NotNull(second);
+        Assert.NotEqual(first.Title, second.Title);
     }
 
     private static Translations.File File(string sgbd) => Translations.Embedded.Files.Single(f => f.Sgbd == sgbd);
@@ -175,9 +290,13 @@ public sealed partial class OwnDataTests
             (nameof(file.Values), file.Values), (nameof(file.Info), file.Info), (nameof(file.Pcodes), file.Pcodes),
         }.SelectMany(t => (t.Table ?? []).Select(e => (t.Name, e.Key, e.Value)));
 
-    /// <summary>Sin letras ni palabras alemanas, y escrita como un texto que se enseña tal cual.</summary>
+    /// <summary>
+    /// Sin letras ni palabras alemanas, y escrita como un texto que se enseña tal cual. Empieza en mayúscula, salvo si
+    /// lo primero es un nombre interno de BMW (<c>xDFC_…</c>).
+    /// </summary>
     private static bool LooksSpanish(string text) =>
-        text.Length > 0 && text == text.Trim() && !text.Contains("  ") && !char.IsLower(text[0])
+        text.Length > 0 && text == text.Trim() && !text.Contains("  ")
+        && (!char.IsLower(text[0]) || text.Split(' ')[0].Contains('_'))
         && text.Count(c => c == '(') == text.Count(c => c == ')')
         && !German().IsMatch(text);
 

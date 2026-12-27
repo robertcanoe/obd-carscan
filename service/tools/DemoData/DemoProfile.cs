@@ -219,7 +219,7 @@ public static class DemoProfile
         s.Fault(dde, 0x242000, "Prueba: bujía de precalentamiento del cilindro 1, circuito abierto")
             .Fault(dde, 0x24E200, "Prueba: termostato, temperatura demasiado baja")
             .Fault("fem_20", 0x80402F, "Prueba: batería muy descargada")
-            .Fault("rem_20", 0x804840, "Prueba: contacto del portón")
+            .Fault("rem_20", 0x804911, "Prueba: calefacción del asiento del conductor, línea cortada")
             .Fault("entrynav", 0xB7F80F, "Prueba: antena GPS, circuito abierto")
             .Info("zgw_01", 0x100001, "Prueba: entrada informativa");
         s.Table(dde, "FUMWELTTEXTE", UwColumns,

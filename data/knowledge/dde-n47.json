@@ -1,19 +1,30 @@
 {
-  "version": 2,
-  "variants": [
-    "d71n47c0",
-    "d70n47b0",
-    "d71n47d0"
-  ],
+  "version": 3,
+  "variants": {
+    "e90": [
+      "d71n47c0",
+      "d70n47b0",
+      "d71n47d0"
+    ],
+    "f31": [
+      "d72n47a0",
+      "d70bx7a0",
+      "d75bx7a0"
+    ]
+  },
   "source": "Redacción propia a partir de conocimientos generales de motores diésel de inyección directa. No contrastada con documentación de BMW.",
-  "date": "2026-12-22",
+  "date": "2026-12-27",
   "reviewer": "Sin revisión humana",
   "cards": [
     {
-      "codes": [
-        "4530",
-        "429A"
-      ],
+      "codes": {
+        "e90": [
+          "4530", "429A"
+        ],
+        "f31": [
+          "244C00"
+        ]
+      },
       "title": "La presión del turbo se queda por debajo de lo pedido",
       "causes": [
         "Fuga en los manguitos, las abrazaderas o el intercooler",
@@ -36,10 +47,14 @@
       ]
     },
     {
-      "codes": [
-        "4521",
-        "428B"
-      ],
+      "codes": {
+        "e90": [
+          "4521", "428B"
+        ],
+        "f31": [
+          "244D00"
+        ]
+      },
       "title": "La presión del turbo supera lo pedido",
       "causes": [
         "Geometría variable o varillaje del turbo agarrotados en la posición cerrada por carbonilla",
@@ -60,14 +75,16 @@
       "warning": "Evita acelerar a fondo hasta repararlo: una presión excesiva puede dañar el turbo y el motor."
     },
     {
-      "codes": [
-        "4180",
-        "4191",
-        "41A2",
-        "41A3",
-        "44EC",
-        "4CC7"
-      ],
+      "codes": {
+        "e90": [
+          "4180", "4191", "41A2", "41A3", "44EC", "4CC7"
+        ],
+        "f31": [
+          "249D00", "249F00", "252500", "252600", "252700", "252800", "252900", "252A00", "252B00", "291F00", "292300", "297600",
+          "297A00", "298000", "298700", "298800", "298900", "298E00", "298F00", "299000", "299100", "299200", "299300", "299800",
+          "299900", "299A00"
+        ]
+      },
       "title": "Mando eléctrico del actuador del turbo",
       "causes": [
         "Cableado o conector del actuador dañados",
@@ -76,7 +93,7 @@
       ],
       "checks": [
         "Revisa el conector y el mazo del actuador cerca del turbo (calor y roces)",
-        "La causa de BMW indica si es circuito abierto, cortocircuito a positivo o a masa"
+        "El texto de BMW indica si es circuito abierto, cortocircuito a positivo o a masa"
       ],
       "live": [
         "IPLAD",
@@ -84,16 +101,14 @@
       ]
     },
     {
-      "codes": [
-        "44CC",
-        "44DC",
-        "44FC",
-        "4CC6",
-        "4CC8",
-        "4CD0",
-        "4CD1",
-        "4CD2"
-      ],
+      "codes": {
+        "e90": [
+          "44CC", "44DC", "44FC", "4CC6", "4CC8", "4CD0", "4CD1", "4CD2"
+        ],
+        "f31": [
+          "249B00", "249C00", "249E00", "297400", "297500", "297700", "297800", "297900", "297B00"
+        ]
+      },
       "title": "Actuador de la geometría del turbo",
       "causes": [
         "Geometría o varillaje duros por carbonilla, que sobrecargan el actuador",
@@ -111,10 +126,14 @@
       ]
     },
     {
-      "codes": [
-        "449A",
-        "449B"
-      ],
+      "codes": {
+        "e90": [
+          "449A", "449B"
+        ],
+        "f31": [
+          "24A000", "24A100"
+        ]
+      },
       "title": "Línea de estado del actuador del turbo",
       "causes": [
         "Cable de señal o conector defectuosos",
@@ -129,10 +148,14 @@
       ]
     },
     {
-      "codes": [
-        "3F00",
-        "3F01"
-      ],
+      "codes": {
+        "e90": [
+          "3F00", "3F01"
+        ],
+        "f31": [
+          "25CE00", "25CF00", "25D000", "25D100"
+        ]
+      },
       "title": "Señal eléctrica del sensor de presión del turbo",
       "causes": [
         "Conector o cableado del sensor",
@@ -140,7 +163,7 @@
       ],
       "checks": [
         "Revisa el conector del sensor en el colector de admisión",
-        "La causa de BMW indica si la señal está en cortocircuito o interrumpida"
+        "El texto de BMW indica si la señal está en cortocircuito o interrumpida"
       ],
       "live": [
         "IPLAD",
@@ -148,11 +171,14 @@
       ]
     },
     {
-      "codes": [
-        "3F03",
-        "41AA",
-        "41AB"
-      ],
+      "codes": {
+        "e90": [
+          "3F03", "41AA", "41AB"
+        ],
+        "f31": [
+          "245100", "245200", "246B00", "246C00"
+        ]
+      },
       "title": "El sensor de presión del turbo no concuerda con los demás",
       "causes": [
         "Sensor obstruido por aceite y hollín",
@@ -169,10 +195,14 @@
       ]
     },
     {
-      "codes": [
-        "3F25",
-        "3F35"
-      ],
+      "codes": {
+        "e90": [
+          "3F25", "3F35"
+        ],
+        "f31": [
+          "27F000", "27F100"
+        ]
+      },
       "title": "Manguito del aire de carga suelto",
       "causes": [
         "Manguito suelto, rajado o desconectado",
@@ -191,14 +221,14 @@
       ]
     },
     {
-      "codes": [
-        "4165",
-        "480A",
-        "481A",
-        "4DAF",
-        "4CE0",
-        "4665"
-      ],
+      "codes": {
+        "e90": [
+          "4165", "480A", "481A", "4DAF", "4CE0", "4665"
+        ],
+        "f31": [
+          "245700", "245800", "245C00", "246000", "246800"
+        ]
+      },
       "title": "Filtro de partículas demasiado cargado",
       "causes": [
         "Regeneraciones que no terminan (trayectos cortos, motor que no se calienta)",
@@ -221,9 +251,14 @@
       "warning": "Durante una regeneración el escape alcanza temperaturas muy altas. Esta aplicación no fuerza regeneraciones."
     },
     {
-      "codes": [
-        "4666"
-      ],
+      "codes": {
+        "e90": [
+          "4666"
+        ],
+        "f31": [
+          "246900"
+        ]
+      },
       "title": "El filtro de partículas ya no se puede regenerar",
       "causes": [
         "Demasiado hollín acumulado: la DDE bloquea la regeneración por seguridad",
@@ -241,11 +276,14 @@
       "warning": "Riesgo de incendio si se regenera un filtro demasiado lleno. Acude a un taller."
     },
     {
-      "codes": [
-        "4166",
-        "4C5E",
-        "4D99"
-      ],
+      "codes": {
+        "e90": [
+          "4166", "4C5E", "4D99"
+        ],
+        "f31": [
+          "245400", "245500", "245D00", "280200"
+        ]
+      },
       "title": "Resistencia del filtro de partículas demasiado baja",
       "causes": [
         "Filtro dañado por dentro, retirado o no montado",
@@ -262,11 +300,14 @@
       ]
     },
     {
-      "codes": [
-        "4667",
-        "4C63",
-        "4D40"
-      ],
+      "codes": {
+        "e90": [
+          "4667", "4C63", "4D40"
+        ],
+        "f31": [
+          "245B00", "246A00", "27C200", "27EF00", "280300"
+        ]
+      },
       "title": "Regeneraciones demasiado frecuentes o que no terminan",
       "causes": [
         "Trayectos cortos que interrumpen la regeneración",
@@ -286,10 +327,14 @@
       ]
     },
     {
-      "codes": [
-        "4D4A",
-        "452A"
-      ],
+      "codes": {
+        "e90": [
+          "4D4A", "452A"
+        ],
+        "f31": [
+          "244800", "244900", "245000"
+        ]
+      },
       "title": "Vida útil del filtro de partículas",
       "causes": [
         "El filtro ha llegado, o está cerca, al recorrido previsto por BMW",
@@ -306,12 +351,14 @@
       ]
     },
     {
-      "codes": [
-        "44CF",
-        "4628",
-        "4D13",
-        "4D84"
-      ],
+      "codes": {
+        "e90": [
+          "44CF", "4628", "4D13", "4D84"
+        ],
+        "f31": [
+          "245300", "25C600", "25C700", "25EC00", "272100"
+        ]
+      },
       "title": "Tubos del sensor de presión del filtro",
       "causes": [
         "Tubo suelto, rajado, obstruido o conectado al revés",
@@ -327,10 +374,14 @@
       ]
     },
     {
-      "codes": [
-        "4BF4",
-        "4BF9"
-      ],
+      "codes": {
+        "e90": [
+          "4BF4", "4BF9"
+        ],
+        "f31": [
+          "25DA00", "25E200"
+        ]
+      },
       "title": "Señal eléctrica del sensor de presión diferencial del filtro",
       "causes": [
         "Conector o cableado del sensor",
@@ -345,10 +396,14 @@
       ]
     },
     {
-      "codes": [
-        "4010",
-        "4011"
-      ],
+      "codes": {
+        "e90": [
+          "4010", "4011"
+        ],
+        "f31": [
+          "258300", "258700", "25D200", "25D300", "25DB00", "25E300"
+        ]
+      },
       "title": "Señal eléctrica del sensor de contrapresión de escape",
       "causes": [
         "Conector o cableado",
@@ -356,21 +411,21 @@
       ],
       "checks": [
         "Revisa el conector del sensor y su cable",
-        "La causa de BMW indica si está en cortocircuito o interrumpido"
+        "El texto de BMW indica si está en cortocircuito o interrumpido"
       ],
       "live": [
         "IPDIP"
       ]
     },
     {
-      "codes": [
-        "4CF3",
-        "4D00",
-        "4D01",
-        "4D03",
-        "41BA",
-        "41BB"
-      ],
+      "codes": {
+        "e90": [
+          "4CF3", "4D00", "4D01", "4D03", "41BA", "41BB"
+        ],
+        "f31": [
+          "245900", "245A00", "246100", "25C400", "25C800"
+        ]
+      },
       "title": "El sensor de contrapresión de escape no concuerda",
       "causes": [
         "Sensor o su tubo obstruidos por hollín o agua",
@@ -386,12 +441,14 @@
       ]
     },
     {
-      "codes": [
-        "4020",
-        "4021",
-        "4175",
-        "4176"
-      ],
+      "codes": {
+        "e90": [
+          "4020", "4021", "4175", "4176"
+        ],
+        "f31": [
+          "258500", "258900", "25DE00", "25E600", "260B00", "260C00", "2BAD00", "2BAE00"
+        ]
+      },
       "title": "Señal eléctrica del sensor de temperatura antes del filtro",
       "causes": [
         "Cableado dañado por el calor o conector defectuoso",
@@ -407,11 +464,14 @@
       ]
     },
     {
-      "codes": [
-        "459D",
-        "4C09",
-        "4D8F"
-      ],
+      "codes": {
+        "e90": [
+          "459D", "4C09", "4D8F"
+        ],
+        "f31": [
+          "246700", "259200", "25C900", "284400", "2BAC00"
+        ]
+      },
       "title": "La temperatura antes del filtro no concuerda con la esperada",
       "causes": [
         "Sensor de temperatura desviado o mal montado",
@@ -429,12 +489,14 @@
       ]
     },
     {
-      "codes": [
-        "4030",
-        "4031",
-        "4185",
-        "4186"
-      ],
+      "codes": {
+        "e90": [
+          "4030", "4031", "4185", "4186"
+        ],
+        "f31": [
+          "258400", "258800", "260900", "260A00", "28E200", "28E300"
+        ]
+      },
       "title": "Señal eléctrica del sensor de temperatura antes del catalizador",
       "causes": [
         "Cableado o conector dañados por el calor",
@@ -450,11 +512,14 @@
       ]
     },
     {
-      "codes": [
-        "457D",
-        "4C04",
-        "4D8E"
-      ],
+      "codes": {
+        "e90": [
+          "457D", "4C04", "4D8E"
+        ],
+        "f31": [
+          "246400", "259100", "284300", "28E100"
+        ]
+      },
       "title": "La temperatura antes del catalizador no concuerda con la esperada",
       "causes": [
         "Sensor de temperatura desviado o mal montado",
@@ -472,12 +537,14 @@
       ]
     },
     {
-      "codes": [
-        "457A",
-        "458A",
-        "459A",
-        "45AA"
-      ],
+      "codes": {
+        "e90": [
+          "457A", "458A", "459A", "45AA"
+        ],
+        "f31": [
+          "246200", "246300", "246500", "246600"
+        ]
+      },
       "title": "Temperatura de escape por encima de lo admisible",
       "causes": [
         "Exceso de combustible en el escape (inyector que gotea)",
@@ -497,10 +564,14 @@
       "warning": "El escape puede estar muy caliente: no aparques sobre hierba o materiales que ardan y no toques el escape."
     },
     {
-      "codes": [
-        "4501",
-        "4B82"
-      ],
+      "codes": {
+        "e90": [
+          "4501", "4B82"
+        ],
+        "f31": [
+          "240500", "282B00", "2AEB00", "2AEE00"
+        ]
+      },
       "title": "Entra menos gas de escape recirculado del pedido",
       "causes": [
         "Válvula EGR que no abre lo suficiente",
@@ -519,10 +590,14 @@
       ]
     },
     {
-      "codes": [
-        "4507",
-        "4B81"
-      ],
+      "codes": {
+        "e90": [
+          "4507", "4B81"
+        ],
+        "f31": [
+          "240400", "282C00", "2AEC00", "2AED00"
+        ]
+      },
       "title": "Entra más gas recirculado, o menos aire, de lo pedido",
       "causes": [
         "Válvula EGR que no cierra del todo",
@@ -542,12 +617,14 @@
       ]
     },
     {
-      "codes": [
-        "40D4",
-        "40E9",
-        "40A4",
-        "40B4"
-      ],
+      "codes": {
+        "e90": [
+          "40D4", "40E9", "40A4", "40B4"
+        ],
+        "f31": [
+          "255B00", "255C00", "273600", "273900", "308500"
+        ]
+      },
       "title": "La válvula EGR no llega a la posición pedida",
       "causes": [
         "Válvula que se mueve con dificultad por carbonilla",
@@ -555,7 +632,7 @@
       ],
       "checks": [
         "Revisa el actuador y limpia la válvula si tiene depósitos",
-        "La causa de BMW indica si se queda demasiado abierta, demasiado cerrada o si es una deriva"
+        "El texto de BMW indica si se queda demasiado abierta, demasiado cerrada o si es una deriva"
       ],
       "live": [
         "IAAGR",
@@ -564,11 +641,14 @@
       ]
     },
     {
-      "codes": [
-        "4C9E",
-        "4C9F",
-        "4CA4"
-      ],
+      "codes": {
+        "e90": [
+          "4C9E", "4C9F", "4CA4"
+        ],
+        "f31": [
+          "272E00", "272F00", "273700", "2AF200", "2AF300"
+        ]
+      },
       "title": "Fallo mecánico de la válvula EGR",
       "causes": [
         "Válvula agarrotada por carbonilla o con un cuerpo extraño",
@@ -585,22 +665,16 @@
       ]
     },
     {
-      "codes": [
-        "41B0",
-        "41D1",
-        "41E2",
-        "41E3",
-        "4B19",
-        "4B1E",
-        "4B1F",
-        "4B24",
-        "4B29",
-        "4B2E",
-        "4B2F",
-        "4B39",
-        "4B3E",
-        "4B3F"
-      ],
+      "codes": {
+        "e90": [
+          "41B0", "41D1", "41E2", "41E3", "4B19", "4B1E", "4B1F", "4B24", "4B29", "4B2E", "4B2F", "4B39",
+          "4B3E", "4B3F"
+        ],
+        "f31": [
+          "255D00", "255E00", "255F00", "256000", "256100", "256200", "256300", "256400", "256500", "256600", "257900", "257A00",
+          "257B00", "257C00"
+        ]
+      },
       "title": "Mando eléctrico del actuador de la EGR",
       "causes": [
         "Cortocircuito, circuito abierto o conector en mal estado",
@@ -617,12 +691,14 @@
       ]
     },
     {
-      "codes": [
-        "4CA9",
-        "4CAE",
-        "4C1D",
-        "4C25"
-      ],
+      "codes": {
+        "e90": [
+          "4CA9", "4CAE", "4C1D", "4C25"
+        ],
+        "f31": [
+          "257D00", "257E00", "27D800", "27D900"
+        ]
+      },
       "title": "Sensor de posición de la válvula EGR",
       "causes": [
         "Conector o cableado del sensor",
@@ -636,10 +712,14 @@
       ]
     },
     {
-      "codes": [
-        "487E",
-        "49BE"
-      ],
+      "codes": {
+        "e90": [
+          "487E", "49BE"
+        ],
+        "f31": [
+          "273800", "279200"
+        ]
+      },
       "title": "Valores aprendidos de la EGR o de las mariposas sin guardar",
       "causes": [
         "Centralita sustituida, reprogramada o con la memoria borrada",
@@ -654,14 +734,14 @@
       ]
     },
     {
-      "codes": [
-        "4684",
-        "4689",
-        "4DFF",
-        "4E04",
-        "4E0E",
-        "4E14"
-      ],
+      "codes": {
+        "e90": [
+          "4684", "4689", "4DFF", "4E04", "4E0E", "4E14"
+        ],
+        "f31": [
+          "253400", "253500", "253600", "253700", "279000", "279300"
+        ]
+      },
       "title": "Las mariposas de turbulencia no llegan a su posición",
       "causes": [
         "Mariposas o varillaje duros por depósitos",
@@ -669,7 +749,7 @@
       ],
       "checks": [
         "Comprueba el movimiento del varillaje en el colector de admisión",
-        "La causa de BMW indica si se quedan demasiado abiertas o demasiado cerradas"
+        "El texto de BMW indica si se quedan demasiado abiertas o demasiado cerradas"
       ],
       "live": [
         "ILMMG",
@@ -677,11 +757,14 @@
       ]
     },
     {
-      "codes": [
-        "4ADE",
-        "4E09",
-        "4E0F"
-      ],
+      "codes": {
+        "e90": [
+          "4ADE", "4E09", "4E0F"
+        ],
+        "f31": [
+          "24A500", "278F00", "279100", "279400", "29A900", "2AE600", "2AE700"
+        ]
+      },
       "title": "Fallo mecánico de las mariposas de turbulencia",
       "causes": [
         "Muelle, varillaje o eje rotos",
@@ -697,20 +780,15 @@
       "warning": "Una pieza suelta del colector puede entrar en el motor. No lo dejes para más adelante."
     },
     {
-      "codes": [
-        "4AE4",
-        "4AF4",
-        "4AF9",
-        "4AFE",
-        "4AFF",
-        "4B04",
-        "4B09",
-        "4B0E",
-        "4B0F",
-        "4B14",
-        "4E19",
-        "4E1E"
-      ],
+      "codes": {
+        "e90": [
+          "4AE4", "4AF4", "4AF9", "4AFE", "4AFF", "4B04", "4B09", "4B0E", "4B0F", "4B14", "4E19", "4E1E"
+        ],
+        "f31": [
+          "24A600", "24A700", "24A800", "263200", "263300", "263400", "263500", "263600", "263700", "263800", "263900", "263A00",
+          "263B00", "263C00", "263D00", "263E00", "263F00", "264000", "264100", "2AE800", "2AE900", "2AEA00", "2AF000"
+        ]
+      },
       "title": "Circuito eléctrico de las mariposas de turbulencia",
       "causes": [
         "Conector o cableado del actuador o de su sensor de posición",
@@ -719,7 +797,7 @@
       ],
       "checks": [
         "Revisa el conector y el mazo del actuador",
-        "La causa de BMW indica qué salida falla y cómo"
+        "El texto de BMW indica qué salida falla y cómo"
       ],
       "live": [
         "ILMMG",
@@ -728,13 +806,15 @@
       ]
     },
     {
-      "codes": [
-        "4677",
-        "4687",
-        "4697",
-        "483D",
-        "49E7"
-      ],
+      "codes": {
+        "e90": [
+          "4677", "4687", "4697", "483D", "49E7"
+        ],
+        "f31": [
+          "249700", "249800", "249900", "249A00", "278900", "278A00", "278B00", "278C00", "278D00", "278E00", "2AE200", "2AE300",
+          "2AE400", "2AE500", "2C5600", "2C5700"
+        ]
+      },
       "title": "Actuador de la mariposa de admisión",
       "causes": [
         "Mariposa sucia o agarrotada",
@@ -751,14 +831,15 @@
       ]
     },
     {
-      "codes": [
-        "43C0",
-        "43D1",
-        "43E2",
-        "43E3",
-        "4DF9",
-        "4DFE"
-      ],
+      "codes": {
+        "e90": [
+          "43C0", "43D1", "43E2", "43E3", "4DF9", "4DFE"
+        ],
+        "f31": [
+          "251300", "251400", "251500", "251600", "251700", "251800", "251900", "251A00", "251B00", "251C00", "251D00", "251E00",
+          "251F00", "252000", "260F00", "261000", "2AEF00"
+        ]
+      },
       "title": "Circuito eléctrico de la mariposa de admisión",
       "causes": [
         "Conector o cableado del actuador o de su sensor de posición",
@@ -766,20 +847,21 @@
       ],
       "checks": [
         "Revisa el conector de la mariposa",
-        "La causa de BMW indica si es circuito abierto o cortocircuito"
+        "El texto de BMW indica si es circuito abierto o cortocircuito"
       ],
       "live": [
         "ILMMG"
       ]
     },
     {
-      "codes": [
-        "3FE1",
-        "3FF0",
-        "4933",
-        "4BB5",
-        "4BC0"
-      ],
+      "codes": {
+        "e90": [
+          "3FE1", "3FF0", "4933", "4BB5", "4BC0"
+        ],
+        "f31": [
+          "24CF00", "254A00", "27D100"
+        ]
+      },
       "title": "El caudalímetro mide menos aire del esperado",
       "causes": [
         "Caudalímetro sucio o averiado",
@@ -797,14 +879,14 @@
       ]
     },
     {
-      "codes": [
-        "3FE0",
-        "3FF1",
-        "4878",
-        "4932",
-        "4BB6",
-        "4BC1"
-      ],
+      "codes": {
+        "e90": [
+          "3FE0", "3FF1", "4878", "4932", "4BB6", "4BC1"
+        ],
+        "f31": [
+          "24CE00", "254B00", "27D000"
+        ]
+      },
       "title": "El caudalímetro mide más aire del esperado",
       "causes": [
         "Fuga de aire después del turbo (manguitos o intercooler)",
@@ -822,10 +904,14 @@
       ]
     },
     {
-      "codes": [
-        "3FC0",
-        "3FD0"
-      ],
+      "codes": {
+        "e90": [
+          "3FC0", "3FD0"
+        ],
+        "f31": [
+          "2A6400", "2A6500", "2F9600", "2F9700", "2F9800", "2F9900", "2F9A00", "2F9B00"
+        ]
+      },
       "title": "El caudalímetro se desvía",
       "causes": [
         "Caudalímetro sucio o envejecido",
@@ -842,20 +928,14 @@
       ]
     },
     {
-      "codes": [
-        "4A64",
-        "4A69",
-        "4A6E",
-        "4A54",
-        "4A59",
-        "4A5E",
-        "4A44",
-        "4A49",
-        "4A4E",
-        "4A34",
-        "4A39",
-        "4A3E"
-      ],
+      "codes": {
+        "e90": [
+          "4A64", "4A69", "4A6E", "4A54", "4A59", "4A5E", "4A44", "4A49", "4A4E", "4A34", "4A39", "4A3E"
+        ],
+        "f31": [
+          "242000", "242100", "242200", "242400", "242500", "242600", "242800", "242900", "242A00", "242C00", "242D00", "242E00"
+        ]
+      },
       "title": "Circuito de un calentador",
       "causes": [
         "Calentador (bujía de precalentamiento) fundido, en corto o envejecido",
@@ -872,14 +952,14 @@
       "warning": "Los calentadores pueden partirse al extraerlos. Sin experiencia, mejor en un taller."
     },
     {
-      "codes": [
-        "4A3F",
-        "4A4F",
-        "4A5F",
-        "4A6F",
-        "4A0E",
-        "4A7F"
-      ],
+      "codes": {
+        "e90": [
+          "4A3F", "4A4F", "4A5F", "4A6F", "4A0E", "4A7F"
+        ],
+        "f31": [
+          "241B00", "241F00", "242300", "242700", "242B00", "243800"
+        ]
+      },
       "title": "Fallo interno de la centralita de calentadores",
       "causes": [
         "Centralita de calentadores averiada",
@@ -894,11 +974,14 @@
       ]
     },
     {
-      "codes": [
-        "494A",
-        "49FF",
-        "4A0F"
-      ],
+      "codes": {
+        "e90": [
+          "494A", "49FF", "4A0F"
+        ],
+        "f31": [
+          "243A00", "243C00"
+        ]
+      },
       "title": "Alimentación de la centralita de calentadores",
       "causes": [
         "Fusible o cable de positivo de la centralita de calentadores",
@@ -914,12 +997,14 @@
       ]
     },
     {
-      "codes": [
-        "4A09",
-        "4A7E",
-        "4A74",
-        "4A79"
-      ],
+      "codes": {
+        "e90": [
+          "4A09", "4A7E", "4A74", "4A79"
+        ],
+        "f31": [
+          "241C00", "241D00", "241E00", "2AAD00", "2C5A00"
+        ]
+      },
       "title": "La centralita de calentadores no contesta",
       "causes": [
         "Cable del bus LIN interrumpido o conector suelto",
@@ -933,11 +1018,14 @@
       ]
     },
     {
-      "codes": [
-        "3F30",
-        "3F31",
-        "48A9"
-      ],
+      "codes": {
+        "e90": [
+          "3F30", "3F31", "48A9"
+        ],
+        "f31": [
+          "250900", "250A00", "26F300"
+        ]
+      },
       "title": "Señal del sensor de presión del raíl",
       "causes": [
         "Conector o cableado del sensor",
@@ -954,10 +1042,14 @@
       "warning": "El raíl trabaja a muy alta presión. No busques fugas con la mano ni aflojes tuberías con el motor en marcha o recién parado."
     },
     {
-      "codes": [
-        "3F40",
-        "3F41"
-      ],
+      "codes": {
+        "e90": [
+          "3F40", "3F41"
+        ],
+        "f31": [
+          "276B00", "276C00", "2AF600", "2AF700"
+        ]
+      },
       "title": "El sensor del raíl no marca cero sin presión",
       "causes": [
         "Sensor desviado o averiado"
@@ -971,17 +1063,14 @@
       "warning": "El raíl trabaja a muy alta presión. No busques fugas con la mano ni aflojes tuberías con el motor en marcha o recién parado."
     },
     {
-      "codes": [
-        "3EBA",
-        "4560",
-        "4570",
-        "4590",
-        "4600",
-        "4610",
-        "4630",
-        "4B90",
-        "4CE4"
-      ],
+      "codes": {
+        "e90": [
+          "3EBA", "4560", "4570", "4590", "4600", "4610", "4630", "4B90", "4CE4"
+        ],
+        "f31": [
+          "247000", "247500", "247600", "247900", "248500", "248600", "248900", "249300", "25A400", "2ADE00", "2AE100", "2CB300"
+        ]
+      },
       "title": "Presión del raíl demasiado baja",
       "causes": [
         "Filtro de combustible obstruido o bomba de prealimentación débil",
@@ -1003,13 +1092,14 @@
       "warning": "El raíl trabaja a muy alta presión. No busques fugas con la mano ni aflojes tuberías con el motor en marcha o recién parado."
     },
     {
-      "codes": [
-        "3ECA",
-        "4580",
-        "45A0",
-        "4620",
-        "4640"
-      ],
+      "codes": {
+        "e90": [
+          "3ECA", "4580", "45A0", "4620", "4640"
+        ],
+        "f31": [
+          "247100", "247700", "247A00", "248700", "248A00", "2ADF00", "2AE000"
+        ]
+      },
       "title": "Presión del raíl demasiado alta",
       "causes": [
         "Válvula reguladora de presión o de caudal que no abre o no cierra a tiempo",
@@ -1028,11 +1118,14 @@
       "warning": "El raíl trabaja a muy alta presión. No busques fugas con la mano ni aflojes tuberías con el motor en marcha o recién parado."
     },
     {
-      "codes": [
-        "3EAA",
-        "4C4E",
-        "4C4F"
-      ],
+      "codes": {
+        "e90": [
+          "3EAA", "4C4E", "4C4F"
+        ],
+        "f31": [
+          "246F00", "271C00", "271D00"
+        ]
+      },
       "title": "La válvula reguladora de presión del raíl trabaja fuera de lo normal",
       "causes": [
         "Válvula sucia o desgastada",
@@ -1048,11 +1141,14 @@
       "warning": "Circuito de alta presión: no desmontes componentes sin formación."
     },
     {
-      "codes": [
-        "4330",
-        "4340",
-        "4350"
-      ],
+      "codes": {
+        "e90": [
+          "4330", "4340", "4350"
+        ],
+        "f31": [
+          "250500", "250600", "25CD00", "283A00"
+        ]
+      },
       "title": "Circuito eléctrico de la válvula reguladora de presión del raíl",
       "causes": [
         "Cableado o conector",
@@ -1060,7 +1156,7 @@
       ],
       "checks": [
         "Revisa el conector de la válvula",
-        "La causa de BMW indica si es circuito abierto o cortocircuito"
+        "El texto de BMW indica si es circuito abierto o cortocircuito"
       ],
       "live": [
         "IPRDR",
@@ -1069,13 +1165,14 @@
       "warning": "Circuito de alta presión: no desmontes componentes sin formación."
     },
     {
-      "codes": [
-        "4300",
-        "4310",
-        "4320",
-        "4730",
-        "4731"
-      ],
+      "codes": {
+        "e90": [
+          "4300", "4310", "4320", "4730", "4731"
+        ],
+        "f31": [
+          "250100", "250200", "25AD00", "283900"
+        ]
+      },
       "title": "Circuito eléctrico de la válvula de caudal de la bomba de alta presión",
       "causes": [
         "Cableado o conector",
@@ -1083,7 +1180,7 @@
       ],
       "checks": [
         "Revisa el conector en la bomba de alta presión",
-        "La causa de BMW indica si es circuito abierto o cortocircuito"
+        "El texto de BMW indica si es circuito abierto o cortocircuito"
       ],
       "live": [
         "IPRDR",
@@ -1092,10 +1189,14 @@
       "warning": "Circuito de alta presión: no desmontes componentes sin formación."
     },
     {
-      "codes": [
-        "42E2",
-        "42F2"
-      ],
+      "codes": {
+        "e90": [
+          "42E2", "42F2"
+        ],
+        "f31": [
+          "271E00", "271F00"
+        ]
+      },
       "title": "Regulación del raíl cambiada durante un diagnóstico",
       "causes": [
         "Un equipo de diagnóstico cambió la forma de regular la presión para hacer una prueba: no indica por sí mismo una avería"
@@ -1109,29 +1210,16 @@
       ]
     },
     {
-      "codes": [
-        "4413",
-        "441C",
-        "4423",
-        "442C",
-        "4433",
-        "443C",
-        "4443",
-        "444C",
-        "4929",
-        "492E",
-        "492F",
-        "4934",
-        "4B94",
-        "4BAE",
-        "4BAF",
-        "4BB4",
-        "4BB9",
-        "4BC4",
-        "4BC9",
-        "4BCE",
-        "4BCF"
-      ],
+      "codes": {
+        "e90": [
+          "4413", "441C", "4423", "442C", "4433", "443C", "4443", "444C", "4929", "492E", "492F", "4934",
+          "4B94", "4BAE", "4BAF", "4BB4", "4BB9", "4BC4", "4BC9", "4BCE", "4BCF"
+        ],
+        "f31": [
+          "267800", "267A00", "267C00", "267D00", "267E00", "268000", "268200", "268300", "268400", "268600", "268800", "268900",
+          "268A00", "268C00", "268E00", "268F00", "269000", "269200", "269400", "269500", "28A900", "28AB00", "28AD00", "28AE00"
+        ]
+      },
       "title": "Circuito eléctrico de un inyector",
       "causes": [
         "Cableado o conector del inyector",
@@ -1148,24 +1236,15 @@
       "warning": "Los inyectores trabajan con tensiones altas y peligrosas. No toques sus conectores con el contacto puesto."
     },
     {
-      "codes": [
-        "44A5",
-        "44A6",
-        "44B5",
-        "44B6",
-        "44C5",
-        "44C6",
-        "44D5",
-        "44D6",
-        "4AD5",
-        "4AD6",
-        "4AE5",
-        "4AE6",
-        "4AF5",
-        "4AF6",
-        "4B05",
-        "4B06"
-      ],
+      "codes": {
+        "e90": [
+          "44A5", "44A6", "44B5", "44B6", "44C5", "44C6", "44D5", "44D6", "4AD5", "4AD6", "4AE5", "4AE6",
+          "4AF5", "4AF6", "4B05", "4B06"
+        ],
+        "f31": [
+          "24BB00", "24BD00", "24BF00", "24C000", "24C100", "24C300", "24C500", "24C600"
+        ]
+      },
       "title": "Adaptación de caudal cero de un inyector",
       "causes": [
         "Inyector desgastado o con depósitos: se sale del margen que la DDE puede corregir",
@@ -1181,13 +1260,14 @@
       ]
     },
     {
-      "codes": [
-        "4C24",
-        "4CE9",
-        "4CEE",
-        "4CEF",
-        "4CF4"
-      ],
+      "codes": {
+        "e90": [
+          "4C24", "4CE9", "4CEE", "4CEF", "4CF4"
+        ],
+        "f31": [
+          "270500", "270C00", "270E00", "271000", "271100", "27F400", "27F600", "27F800", "27F900"
+        ]
+      },
       "title": "Códigos de corrección de los inyectores sin registrar",
       "causes": [
         "Se cambió un inyector o la DDE y no se registró su código de corrección",
@@ -1203,13 +1283,14 @@
       ]
     },
     {
-      "codes": [
-        "4870",
-        "4880",
-        "4890",
-        "4930",
-        "4940"
-      ],
+      "codes": {
+        "e90": [
+          "4870", "4880", "4890", "4930", "4940"
+        ],
+        "f31": [
+          "274C00", "274E00", "275000", "275100", "275200", "30E000", "30E200", "30E400", "30E500", "30E800"
+        ]
+      },
       "title": "Fallos de combustión",
       "causes": [
         "Inyector defectuoso",
@@ -1229,9 +1310,14 @@
       ]
     },
     {
-      "codes": [
-        "3EF0"
-      ],
+      "codes": {
+        "e90": [
+          "3EF0"
+        ],
+        "f31": [
+          "24E200", "272900", "2B9100"
+        ]
+      },
       "title": "El motor no se calienta como debería",
       "causes": [
         "Termostato que se queda abierto",
@@ -1248,12 +1334,14 @@
       ]
     },
     {
-      "codes": [
-        "3EE0",
-        "3EE1",
-        "3EE2",
-        "4CF1"
-      ],
+      "codes": {
+        "e90": [
+          "3EE0", "3EE1", "3EE2", "4CF1"
+        ],
+        "f31": [
+          "255200", "255300", "255400", "255500", "272800", "272A00", "283C00"
+        ]
+      },
       "title": "Señal del sensor de temperatura del refrigerante",
       "causes": [
         "Conector o cableado del sensor",
@@ -1268,6 +1356,87 @@
         "ITMOT",
         "ITUMG"
       ]
+    },
+    {
+      "codes": {
+        "e90": [
+          "4B64", "4B6E", "4B74", "4B79"
+        ],
+        "f31": [
+          "244000", "244100", "244200", "244400"
+        ]
+      },
+      "title": "El aceite del motor lleva demasiado gasóleo",
+      "causes": [
+        "Regeneraciones del filtro de partículas muy seguidas o interrumpidas: parte del gasóleo acaba en el aceite",
+        "Inyector que gotea o no cierra bien",
+        "Muchos kilómetros desde el último cambio de aceite"
+      ],
+      "checks": [
+        "Mira el nivel de aceite: si sube solo, lleva gasóleo",
+        "Mira los kilómetros desde la última regeneración y cuántas lleva",
+        "Cambia el aceite y busca por qué regenera tanto: si no, volverá a pasar"
+      ],
+      "live": [
+        "IMRUP",
+        "IDSLRE",
+        "PFltRgn_numRgn",
+        "ITOEL"
+      ],
+      "warning": "El aceite diluido protege peor el motor. No lo dejes para más adelante."
+    },
+    {
+      "codes": {
+        "e90": [
+          "4C88"
+        ],
+        "f31": [
+          "264700", "280500", "29A700", "29EB00", "2C5900"
+        ]
+      },
+      "title": "La refrigeración de la EGR rinde menos de lo previsto",
+      "causes": [
+        "Enfriador de la EGR obstruido por hollín",
+        "Mariposa de derivación del enfriador que no cierra",
+        "Poco refrigerante, o fuga interna del enfriador",
+        "Sensor de temperatura tras el enfriador que mide mal"
+      ],
+      "checks": [
+        "Mira el nivel del refrigerante en frío: si baja sin fugas a la vista, puede perderse dentro del enfriador",
+        "Pregunta en un concesionario, con tu bastidor, si tienes pendiente una revisión del enfriador de la EGR: BMW ha llamado a taller a muchos diésel por esa pieza"
+      ],
+      "live": [
+        "OBD_PID05_CEngDsT_tSens",
+        "ITMOT",
+        "IAAGR"
+      ],
+      "warning": "Un enfriador que pierde por dentro puede provocar un incendio. Si baja el refrigerante o huele a quemado, no circules hasta revisarlo."
+    },
+    {
+      "codes": {
+        "e90": [
+          "4B22"
+        ],
+        "f31": [
+          "241400", "241500", "241600", "241700"
+        ]
+      },
+      "title": "El electroventilador del radiador gira con dificultad o no gira",
+      "causes": [
+        "Suciedad, hojas o hielo que frenan las aspas",
+        "Motor del ventilador desgastado o averiado",
+        "Conector, fusible o cable de alimentación del ventilador"
+      ],
+      "checks": [
+        "Con el contacto quitado y el motor frío, comprueba que las aspas giran libres",
+        "Revisa el conector y el fusible del ventilador",
+        "Vigila la temperatura del refrigerante en los atascos y con calor"
+      ],
+      "live": [
+        "OBD_PID05_CEngDsT_tSens",
+        "ITMOT"
+      ],
+      "warning": "El ventilador puede ponerse en marcha solo, también con el motor parado: no acerques las manos con el contacto puesto."
     }
   ]
 }

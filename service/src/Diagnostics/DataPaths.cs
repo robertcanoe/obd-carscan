@@ -14,5 +14,8 @@ public static class DataPaths
             : configured;
     }
 
-    public static string DefaultProfilePath() => Path.Combine(DefaultDirectory(), "perfil-e90.sqlite");
+    /// <summary>El perfil: los datos de BMW de los dos coches.</summary>
+    public const string ProfileFile = "perfil.sqlite";
+
+    public static string DefaultProfilePath() => Path.Combine(DefaultDirectory(), ProfileFile);
 }

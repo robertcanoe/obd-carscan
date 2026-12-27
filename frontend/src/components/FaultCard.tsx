@@ -113,6 +113,9 @@ const URGENCY: Record<number, string> = {
   4: "revisarla de inmediato",
 };
 
+/** Las centralitas de la serie F numeran con tres bytes, y con el detalle no dan el código P. */
+const hasThreeByteCode = (fault: Fault) => fault.code > 0xffff;
+
 const cause = (fault: Fault) => (fault.symptom?.specific ? fault.symptom : null);
 
 /** El sitio y, si se conoce, la causa concreta; lo que no está traducido se dice. */
@@ -223,10 +226,12 @@ export function FaultCard({ fault, module, engine = false, open = false }: {
             <dt className="label">Última</dt>
             <dd>{last ? km(last.mileageKm) : "no disponible"}</dd>
           </div>
-          <div>
-            <dt className="label">Código P</dt>
-            <dd>{fault.pCode ? fault.pCode.code : fault.withheld ? "sin validar" : "no disponible"}</dd>
-          </div>
+          {!hasThreeByteCode(fault) && (
+            <div>
+              <dt className="label">Código P</dt>
+              <dd>{fault.pCode ? fault.pCode.code : fault.withheld ? "sin validar" : "no disponible"}</dd>
+            </div>
+          )}
         </dl>
         {fault.pCode && (
           <p className="text-sm">

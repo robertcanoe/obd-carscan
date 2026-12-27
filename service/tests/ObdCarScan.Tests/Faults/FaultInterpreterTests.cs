@@ -77,7 +77,7 @@ public sealed class FaultInterpreterTests
 
         Assert.Equal("Filtro de partículas demasiado cargado", card.Title);
         Assert.Contains("No contrastada", card.Source, StringComparison.Ordinal);
-        Assert.Equal(new DateOnly(2026, 12, 22), card.Date);
+        Assert.Equal(new DateOnly(2026, 12, 27), card.Date);
         Assert.Equal("Sin revisión humana", card.Reviewer);
     }
 

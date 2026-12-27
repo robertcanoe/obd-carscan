@@ -44,7 +44,7 @@ public sealed record ServiceOptions
     /// <summary>Espera entre una escritura y la relectura.</summary>
     public TimeSpan SettleDelay { get; init; } = TimeSpan.FromSeconds(1);
 
-    public string Profile => ProfilePath ?? Path.Combine(DataDirectory, "perfil.sqlite");
+    public string Profile => ProfilePath ?? Path.Combine(DataDirectory, DataPaths.ProfileFile);
 
     /// <summary>El perfil que dejaban las versiones que solo conocían el E90: ya no sirve.</summary>
     public string? OldProfile => ProfilePath is null ? Path.Combine(DataDirectory, "perfil-e90.sqlite") : null;

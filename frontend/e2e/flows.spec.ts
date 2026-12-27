@@ -106,7 +106,7 @@ test("el otro coche: elegir el F31, escanearlo, ver sus valores y volver al E90 
   await expect(page.getByRole("region", { name: "Próximos servicios" })).toContainText("no los lee");
   await page.getByRole("link", { name: "Averías", exact: true }).click();
   await expect(page.getByText("DDE · 242000")).toBeVisible();
-  await expect(page.getByText("REM · 804840")).toBeVisible();
+  await expect(page.getByText("REM · 804911")).toBeVisible();
   await expect(page.getByText(/4CE0/)).toHaveCount(0);
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -122,7 +122,7 @@ test("el otro coche: elegir el F31, escanearlo, ver sus valores y volver al E90 
   await cars.getByRole("button", { name: "320d E90" }).click();
   await expect(cars.getByRole("button", { name: "320d E90" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("link", { name: "Averías", exact: true }).click();
-  await expect(page.getByText(/242000|804840/)).toHaveCount(0);
+  await expect(page.getByText(/242000|804911/)).toHaveCount(0);
 
   expect(problems).toEqual([]);
 });

@@ -139,12 +139,21 @@ describe("lo que cambia en un serie F", () => {
 
   it("una avería dice lo que pide BMW y si mandó más de lo que se sabe leer", () => {
     render(<FaultCard open fault={fault({
-      codeHex: "242000", urgency: 2, records: [{ mileageKm: null, values: [], incomplete: true }],
+      code: 0x242000, codeHex: "242000", urgency: 2, records: [{ mileageKm: null, values: [], incomplete: true }],
     })} />);
 
     expect(screen.getByText(/Lo que pide BMW/)).toHaveTextContent("revisarla en la próxima parada");
     expect(screen.getByText("Mandó más datos, que las tablas de BMW no describen.")).toBeInTheDocument();
     expect(screen.getAllByText("no disponible").length).toBeGreaterThan(0);
+  });
+
+  it("solo se habla del código P en el coche cuyas centralitas lo dan", () => {
+    const { unmount } = render(<FaultCard open fault={fault()} />);
+    expect(screen.getByText("Código P")).toBeInTheDocument();
+    unmount();
+
+    render(<FaultCard open fault={fault({ code: 0x242000, codeHex: "242000" })} />);
+    expect(screen.queryByText("Código P")).toBeNull();
   });
 
   it("en Ajustes no hay nada que declarar, solo valores que contrastar", async () => {

@@ -21,7 +21,8 @@ internal static class DemoValues
             ? null
             : parameter.Name switch
             {
-                "INMOT" or "OBD_PID0C_Epm_nEngRaw" or "IPRDR" or "SPRDR" or "ILMMG" or "SLMMG" or "IMEIA" or "IMOAK" => 0,
+                "INMOT" or "OBD_PID0C_Epm_nEngRaw" or "IPRDR" or "SPRDR" or "ILMMG" or "SLMMG" or "IMEIA" or "IMOAK"
+                    or "OBD_PID04_CoETS_rTrq" => 0,
                 // Con el motor parado, los 13 V o más solo salen de un cargador.
                 "IUBAT2" => (chargerConnected ? 13_600 : 12_520) + (10 * wave),
                 "IUBAT" => (chargerConnected ? 13.6 : 12.52) + (0.01 * wave),
@@ -33,7 +34,10 @@ internal static class DemoValues
             "INMOT" or "OBD_PID0C_Epm_nEngRaw" => 830 + (25 * wave),
             "OBD_PID0D_VehV_vSens" or "IVKMH" => 0,
             "T15_stRaw" => 1,
+            "OBD_PID04_CoETS_rTrq" => 18,
             "OBD_PID05_CEngDsT_tSens" => 84,
+            "OBD_PID0F_Air_tSensTAFS" => 21,
+            "Dspl_volFlTnkQnt" => 34,
             "ITMOT" => 86,
             "ITOEL" => 91,
             "ITKRS" => 34,
@@ -174,6 +178,8 @@ internal static class DemoValues
         {
             "RPM" => 1850,
             "DEGC" => 78,
+            // Así escribe la unidad quien solo mide la temperatura de la calle.
+            "°C" => 19,
             "BAR" => 320,
             "HPA" => 1010,
             "MV" => 13_600,

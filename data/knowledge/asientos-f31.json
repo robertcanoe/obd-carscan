@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "variants": {
+    "rem": [
+      "rem_20"
+    ]
+  },
+  "source": "Redacción propia a partir de conocimientos generales de asientos con calefacción. No contrastada con documentación de BMW.",
+  "date": "2026-12-27",
+  "reviewer": "Sin revisión humana",
+  "cards": [
+    {
+      "codes": {
+        "rem": [
+          "8048E0", "8048E1", "8048E2", "8048E3", "8048E5", "8048E6", "8048E7", "8048E8", "8048E9", "8048EA", "8048F0", "8048F1",
+          "8048F2", "8048F3", "8048F5", "8048F6", "8048F7", "8048F8", "8048F9", "8048FA", "804900", "804901", "804902", "804903",
+          "804905", "804906", "804907", "804908", "804909", "80490A", "804910", "804911", "804912", "804913", "804915", "804916",
+          "804917", "804918", "804919", "80491A"
+        ]
+      },
+      "title": "Esterilla o sensor de la calefacción de un asiento",
+      "causes": [
+        "Esterilla calefactora cortada: es una resistencia fina que se parte con el uso, sobre todo en la banqueta",
+        "Conector bajo el asiento flojo, o cable rozado al mover el asiento",
+        "Sensor de temperatura de la esterilla averiado"
+      ],
+      "checks": [
+        "El título indica qué asiento es, y si falla la banqueta o el respaldo",
+        "Enciende la calefacción y comprueba si calienta solo una de las dos partes",
+        "Un taller puede medir la resistencia de la esterilla y la de su sensor"
+      ],
+      "warning": "Bajo el asiento pasan los cables del airbag y del pretensor: no los desenchufes ni midas en ellos."
+    },
+    {
+      "codes": {
+        "rem": [
+          "8048E4", "8048EB", "8048EC", "8048ED", "8048EE", "8048EF", "8048F4", "8048FB", "8048FC", "8048FD", "8048FE", "8048FF",
+          "804904", "80490B", "80490C", "80490D", "80490E", "80490F", "804914", "80491B", "80491C", "80491D", "80491E", "80491F",
+          "E58C43", "E58C45", "E58C47", "E58C49"
+        ]
+      },
+      "title": "Centralita de la calefacción de un asiento",
+      "causes": [
+        "Fusible, masa o cable de datos (LIN) del asiento interrumpidos",
+        "Centralita de la calefacción del asiento averiada o recalentada",
+        "Batería baja o alternador, si la avería habla de la tensión"
+      ],
+      "checks": [
+        "Mira si falla un solo asiento o los dos: si son los dos, sospecha del fusible o de los cables que comparten",
+        "Comprueba la batería si la avería habla de la tensión"
+      ],
+      "warning": "Bajo el asiento pasan los cables del airbag y del pretensor: no los desenchufes ni midas en ellos."
+    }
+  ]
+}

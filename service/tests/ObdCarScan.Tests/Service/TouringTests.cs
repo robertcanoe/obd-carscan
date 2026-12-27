@@ -47,7 +47,7 @@ public sealed class TouringTests
             m => Assert.NotEqual(JsonValueKind.Null, m.GetProperty("sgbd").ValueKind));
         var faults = modules.SelectMany(m => m.GetProperty("faults").ValueKind == JsonValueKind.Null
             ? [] : m.GetProperty("faults").EnumerateArray()).ToList();
-        Assert.Equal(["24E200", "242000", "80402F", "804840", "B7F80F"],
+        Assert.Equal(["24E200", "242000", "80402F", "804911", "B7F80F"],
             faults.Select(f => f.GetProperty("codeHex").GetString()).Order(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(c => c == "24E200" ? 0 : 1));
         var glow = faults.Single(f => f.GetProperty("codeHex").GetString() == "242000");
@@ -83,7 +83,7 @@ public sealed class TouringTests
         Assert.DoesNotContain(SimulatedCar.DemoTouringVin, html, StringComparison.Ordinal);
         var csv = await service.Http.GetAsync($"/api/scans/{id}/csv");
         Assert.Contains("averias-f31-", csv.Content.Headers.ContentDisposition!.ToString(), StringComparison.Ordinal);
-        Assert.Contains("804840", await csv.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Contains("804911", await csv.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 
         // Solo se ha leído, y con las formas de UDS (salvo la primera pregunta, que era para un E90).
         Assert.All(service.Cable.Requests, r => Assert.Equal(OperationClass.Read, HardLimits.Shape(r.Data)));

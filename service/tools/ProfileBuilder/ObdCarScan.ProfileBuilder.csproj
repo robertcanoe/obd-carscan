@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Orden de consola: descarga bmw-unified-db, verifica su suma y genera el perfil del E90. -->
+  <!-- Orden de consola: descarga bmw-unified-db, verifica su suma y genera el perfil de los dos coches. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>obd-carscan-profile</AssemblyName>

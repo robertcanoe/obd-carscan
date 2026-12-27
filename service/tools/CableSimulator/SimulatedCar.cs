@@ -164,7 +164,7 @@ public sealed class SimulatedCar
             MileageKm = 146_720, Frequency = 2, Counter = 11, Saved = [0x5955, 0x5205, 0x4848, 0x4C16],
         });
         front.Faults.Add(new SimulatedFault(0x80402F, 0x28) { MileageKm = 141_030, Frequency = 1, Counter = 25, Saved = [0x4040, 0x4060] });
-        rear.Faults.Add(new SimulatedFault(0x804840, 0x68) { MileageKm = 147_550, Frequency = 4, Counter = 2 });
+        rear.Faults.Add(new SimulatedFault(0x804911, 0x68) { MileageKm = 147_550, Frequency = 4, Counter = 2 });
         radio.Faults.Add(new SimulatedFault(0xB7F80F, 0x2F) { MileageKm = 148_310, Frequency = 1, Counter = 0 });
 
         return new SimulatedCar(CarModel.F31,

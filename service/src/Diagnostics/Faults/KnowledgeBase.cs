@@ -13,12 +13,19 @@ public sealed record KnowledgeCard(
     DateOnly Date,
     string Reviewer);
 
+/// <remarks>
+/// Los dos coches llevan el mismo motor: una ficha vale para los dos, pero cada uno numera sus averías de una forma. Por
+/// eso las variantes van en grupos, y cada ficha da los códigos de cada grupo.
+/// </remarks>
 public sealed class KnowledgeBase
 {
+    /// <param name="Codes">Códigos de avería de cada grupo de variantes.</param>
     public sealed record Card(
-        string[] Codes, string Title, string[] Causes, string[] Checks, string[]? Live, string? Warning);
+        Dictionary<string, string[]> Codes, string Title, string[] Causes, string[] Checks, string[]? Live, string? Warning);
 
-    public sealed record File(int Version, string[] Variants, string Source, DateOnly Date, string Reviewer, Card[] Cards);
+    /// <param name="Variants">Grupos de variantes en las que un código significa lo mismo.</param>
+    public sealed record File(
+        int Version, Dictionary<string, string[]> Variants, string Source, DateOnly Date, string Reviewer, Card[] Cards);
 
     private static readonly Lazy<KnowledgeBase> EmbeddedInstance =
         new(() => new KnowledgeBase(EmbeddedData.Load<File>("knowledge/")));
@@ -33,10 +40,10 @@ public sealed class KnowledgeBase
             {
                 var entry = new KnowledgeCard(card.Title, card.Causes, card.Checks, card.Live ?? [], card.Warning,
                     file.Source, file.Date, file.Reviewer);
-                foreach (var code in card.Codes)
+                foreach (var (group, code) in card.Codes.SelectMany(g => g.Value.Select(code => (g.Key, code))))
                 {
                     var number = int.Parse(code, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-                    foreach (var sgbd in file.Variants)
+                    foreach (var sgbd in file.Variants[group])
                     {
                         if (!_cards.TryAdd((sgbd, number), entry))
                         {

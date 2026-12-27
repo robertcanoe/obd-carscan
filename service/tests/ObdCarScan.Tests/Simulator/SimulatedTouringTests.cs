@@ -35,7 +35,7 @@ public sealed class SimulatedTouringTests
             }
         }
 
-        Assert.Equal([0x242000, 0x24E200, 0x80402F, 0xB7F80F, 0x804840], codes);
+        Assert.Equal([0x242000, 0x24E200, 0x80402F, 0xB7F80F, 0x804911], codes);
         Assert.Equal(SimulatedCar.DemoTouringVin, Vin.DecodeUds(_car.Ecu(0x10).Respond(UdsRequests.Vin)!));
     }
 

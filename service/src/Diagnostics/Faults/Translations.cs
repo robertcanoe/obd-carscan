@@ -60,7 +60,9 @@ public sealed class Translations
     public Translation? Value(string sgbd, string list, long value, string? german) =>
         Find(sgbd, f => f.Values, $"{list.ToUpperInvariant()}:{value.ToString("X2", CultureInfo.InvariantCulture)}", german);
 
-    public Translation? Info(string sgbd, int code, string? german) => Find(sgbd, f => f.Info, Key(code), german);
+    /// <remarks>En las DDE de la serie F las dos memorias comparten textos: los iguales se guardan una vez, con las averías.</remarks>
+    public Translation? Info(string sgbd, int code, string? german) =>
+        Find(sgbd, f => f.Info, Key(code), german) ?? Find(sgbd, f => f.Faults, Key(code), german);
 
     /// <summary>Nombre en español de un parámetro en vivo.</summary>
     public Translation? Parameter(string sgbd, string name, string? german) => Find(sgbd, f => f.Parameters, name, german);

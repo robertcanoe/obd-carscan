@@ -1,6 +1,7 @@
 using ObdCarScan.Diagnostics.Faults;
 using ObdCarScan.Diagnostics.Profile;
 using ObdCarScan.Diagnostics.Protocol;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Session;
 using ObdCarScan.Service.Storage;
 
@@ -150,7 +151,7 @@ public sealed class CatalogService(
             Units.Display(parameter.Unit),
             Translations.Embedded.Parameter(engine.Sgbd, parameter.Name, parameter.Description)?.Text,
             Described(parameter) ? parameter.Description : null,
-            Notes.GetValueOrDefault(parameter.Name),
+            engine.Protocol == DiagnosticProtocol.Kwp ? Notes.GetValueOrDefault(parameter.Name) : null,
             validated.TryGetValue(parameter.Name, out var at) ? at : null,
             Digits(parameter));
 
