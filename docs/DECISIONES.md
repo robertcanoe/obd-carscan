@@ -14,7 +14,10 @@ Este documento manda sobre el plan donde no coincidan. Nada de lo que sigue se h
 | Una respuesta que no cuadra es un fallo del cable | Puede ser de otra centralita o de la petición anterior: se descarta y se sigue esperando | Pruebas con respuestas rezagadas y ecos mezclados |
 | Buscar centralitas da una respuesta por módulo | Puede haber repetidas o contradictorias, y las lentas no llegan a tiempo: se pregunta a esas por separado | Pruebas con un puerto que las provoca |
 
-## Dos coches
+## Más de un coche
+
+La aplicación se hace para un coche, el 320d E90, y desde el principio se pensó para poder sumar otros. El 318d F31 es el primero
+que entra, y con él se decidió cómo se añade uno:
 
 | Se pensó en | Se ha hecho | Por qué |
 |---|---|---|

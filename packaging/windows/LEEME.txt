@@ -1,7 +1,8 @@
 OBD CarScan para Windows (x64)
 ==============================
 
-Para el BMW 320d E90 y el BMW 318d F31. No hace falta instalar .NET ni Node. Descomprime la carpeta y ejecuta app\obd-carscan.exe: se abre el
+Diagnóstico para el coche propio y, poco a poco, para los de familiares y amigos. Hoy conoce dos: el BMW 320d E90 y el
+BMW 318d F31. No hace falta instalar .NET ni Node. Descomprime la carpeta y ejecuta app\obd-carscan.exe: se abre el
 navegador.
 
 Antes de usar el cable K+DCAN (FTDI): Administrador de dispositivos, Puertos, «USB Serial Port»,

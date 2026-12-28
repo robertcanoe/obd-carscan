@@ -1,6 +1,7 @@
 # Manual de uso
 
-Para el **BMW 320d E90 LCI de 2009** y el **BMW 318d Touring F31 de 2015**, con el mismo cable.
+OBD CarScan es una aplicación de diagnóstico hecha para un coche, un BMW 320d E90, que se va ampliando a los de familiares y
+amigos. Hoy conoce dos, con el mismo cable: el **320d E90 LCI de 2009** y el **318d Touring F31 de 2015**.
 
 > **Aún no se ha probado en ningún coche.** La aplicación se ha probado con un simulador, con grabaciones públicas y con
 > las tablas de BMW. Hasta que superes las comprobaciones en tu coche, considera las lecturas **sin validar** y
