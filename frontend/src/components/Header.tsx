@@ -18,7 +18,7 @@ export function Header({ theme = "dark", onTheme, buttons = true }: {
   const locked = useStore((s) => s.app?.readOnly ?? false);
   const controller = useStore((s) => s.controller);
   const now = useNow();
-  const state = describeSession(session);
+  const state = describeSession(session, car);
   const volts = session?.voltage ?? null;
   const seconds = age(session?.voltageAt, now);
   const stale = seconds === null || seconds > 5;

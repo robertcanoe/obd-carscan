@@ -127,6 +127,97 @@ test("el otro coche: elegir el F31, escanearlo, ver sus valores y volver al E90 
   expect(problems).toEqual([]);
 });
 
+test("el Škoda, con su adaptador: elegirlo, escanearlo, ver sus averías y valores, y volver al BMW sin mezclar datos", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  page.on("response", (r) => {
+    if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`);
+  });
+
+  await page.goto(process.env.OBDCS_URL!);
+  await expect(page.getByText(/Conectado ·/).first()).toBeVisible({ timeout: 30_000 });
+  const take = page.getByRole("button", { name: "Tomar el control" });
+  if (await take.isVisible()) await take.click();
+  const cars = page.getByRole("group", { name: "Coche" });
+  await cars.getByRole("button", { name: "Rapid 1.2 TSI" }).click();
+  await expect(cars.getByRole("button", { name: "Rapid 1.2 TSI" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/Conectado · motor/).first()).toBeVisible({ timeout: 30_000 });
+
+  await page.getByRole("button", { name: "Escanear" }).click();
+  await expect(page.getByText("Escaneo terminado.")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("region", { name: "Vehículo" })).toContainText("Škoda Rapid 1.2 TSI");
+  await expect(page.getByRole("region", { name: "Vehículo" })).toContainText("Este coche no da el kilometraje");
+  await expect(page.getByRole("heading", { name: "Filtro de partículas" })).toHaveCount(0);
+  await expect(page.getByRole("main")).not.toContainText(/BMW|DDE/);
+
+  await page.getByRole("link", { name: "Averías", exact: true }).click();
+  await page.getByText("Motor · P0171").click();
+  await expect(page.getByText(/Es permanente: solo la quita el propio coche/)).toBeVisible();
+  await expect(page.getByRole("row", { name: "Velocidad 83 km/h" })).toBeVisible();
+  // La de otra centralita, con su número y sin inventar qué significa.
+  await page.getByText("BCM · 10099221").click();
+  await expect(page.getByText(/no publica/).first()).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: /Descargar el informe/ }).first().click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^SIMULADO-informe-rapid-.*\.html$/);
+  expect(readFileSync(await download.path(), "utf8")).not.toContain("BMW");
+
+  await page.getByRole("link", { name: "Centralitas", exact: true }).click();
+  await expect(page.getByText(/^No han contestado: /)).toBeVisible();
+
+  await page.getByRole("link", { name: "En vivo", exact: true }).click();
+  await expect(page.getByText(/Frecuencia medida/)).toBeVisible({ timeout: 30_000 });
+  const rpm = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Régimen del motor", exact: true }) });
+  await expect(rpm).toContainText(/\d+\s*rpm/);
+  await expect(page.locator(".uplot").first()).toBeVisible();
+
+  await cars.getByRole("button", { name: "320d E90" }).click();
+  await expect(cars.getByRole("button", { name: "320d E90" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("link", { name: "Averías", exact: true }).click();
+  await expect(page.getByText(/P0171|10099221/)).toHaveCount(0);
+
+  expect(problems).toEqual([]);
+});
+
+test("el Škoda por primera vez: comprobar el adaptador, repetir el escaneo y descargar el informe", async ({ page }) => {
+  await page.goto(process.env.OBDCS_URL!);
+  await expect(page.getByText(/Conectado ·/).first()).toBeVisible({ timeout: 30_000 });
+  const take = page.getByRole("button", { name: "Tomar el control" });
+  if (await take.isVisible()) await take.click();
+  const cars = page.getByRole("group", { name: "Coche" });
+  await cars.getByRole("button", { name: "Rapid 1.2 TSI" }).click();
+  await expect(page.getByText(/Conectado · motor/).first()).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(() => (location.hash = "#/conexion"));
+
+  await expect(page.getByText(/Datos de BMW/)).toHaveCount(0);
+  await expect(page.getByText(/Adaptador: OBDLink EX/)).toBeVisible();
+  const check = page.getByRole("listitem").filter({ hasText: "3. Comprobación del adaptador" });
+  await check.getByRole("button", { name: "Comprobar el adaptador" }).click();
+  await expect(check).toContainText(/El adaptador comunica bien: (\d+) de \1 peticiones contestadas y enteras/, { timeout: 60_000 });
+  await expect(check).toContainText("no dice nada de tu adaptador");
+
+  const repeat = page.getByRole("listitem").filter({ hasText: "4. Tres escaneos" });
+  for (let i = 0; i < 3; i++) {
+    await repeat.getByRole("button", { name: "Escanear" }).click();
+    await expect(repeat.getByRole("progressbar")).toBeVisible();
+    await expect(repeat.getByRole("progressbar")).toHaveCount(0, { timeout: 60_000 });
+  }
+  await expect(repeat).toContainText(/Los últimos \d+ escaneos han leído lo mismo/);
+
+  const [report] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Descargar el informe de conexión" }).click(),
+  ]);
+  const html = readFileSync(await report.path(), "utf8");
+  expect(html).toContain("y todas son lecturas conocidas");
+  expect(html).not.toContain("PRUEBA03");
+
+  await cars.getByRole("button", { name: "320d E90" }).click();
+  await expect(cars.getByRole("button", { name: "320d E90" })).toHaveAttribute("aria-pressed", "true");
+});
+
 test("vehículo y mantenimiento: tarjetas de inicio, intervalos, filtro y libro", async ({ page }) => {
   const problems: string[] = [];
   page.on("pageerror", (e) => problems.push(e.message));

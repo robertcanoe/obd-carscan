@@ -9,7 +9,7 @@ import { toSeries } from "../components/live/readings";
 import { Readouts } from "../components/live/Readouts";
 import { RecordingBar } from "../components/live/RecordingBar";
 import { href } from "../lib/router";
-import { number } from "../lib/format";
+import { number, plural } from "../lib/format";
 import { useNow } from "../lib/useNow";
 import { pointsSince } from "../state/history";
 import { notify, update, useStore, type LiveView } from "../state/store";
@@ -64,6 +64,7 @@ export function EnVivo({ view }: { view: string[] | null }) {
   const live = useStore((s) => s.liveView);
   const controller = useStore((s) => s.controller);
   const driving = useStore((s) => s.driving);
+  const bmw = useStore((s) => s.app?.car.needsBmwData ?? true);
 
   const entries = useMemo(
     () => new Map((catalog.data?.parameters ?? []).map((e) => [e.name, e])),
@@ -141,7 +142,11 @@ export function EnVivo({ view }: { view: string[] | null }) {
           )}
           {!controller && <Notice tone="text-muted">Otra ventana tiene el control: aquí se ven sus lecturas.</Notice>}
           {missing.length > 0 && (
-            <Notice tone="text-muted">No disponibles en esta variante: {missing.join(", ")}.</Notice>
+            <Notice tone="text-muted">
+              {bmw
+                ? `No disponibles en esta variante: ${missing.join(", ")}.`
+                : `Este motor no da ${plural(missing.length, "valor", "valores")} de los que se proponen aquí.`}
+            </Notice>
           )}
           <RecordingBar parameters={available} />
           <Frequency />
@@ -170,8 +175,10 @@ export function EnVivo({ view }: { view: string[] | null }) {
             </section>
           )}
           <p className="text-xs text-muted">
-            Las escalas salen de la base de datos de la variante {catalog.data.sgbd}. «Sin validar»: no se ha
-            contrastado todavía con otro medio en tu coche.
+            {bmw
+              ? `Las escalas salen de la base de datos de la variante ${catalog.data.sgbd}.`
+              : "Son los valores que el motor dice tener, con las escalas de la norma OBD-II."}{" "}
+            «Sin validar»: no se ha contrastado todavía con otro medio en tu coche.
           </p>
         </>
       )}

@@ -24,6 +24,11 @@ function Retry({ address, name }: { address: number; name: string }) {
 
 export function ModuleTile({ module, detailed = false }: { module: ModuleSummary; detailed?: boolean }) {
   const look = moduleAppearance(module);
+  const bmw = useStore((s) => s.app?.car.needsBmwData ?? true);
+  // La variante es el nombre que le dan las tablas de BMW. En los demás coches, lo que hay es el número de pieza.
+  const identity = bmw
+    ? `${module.identified ? `Variante ${module.sgbd}` : "No identificado"}${module.partNumber ? ` · pieza ${module.partNumber}` : ""}`
+    : module.partNumber ? `Pieza ${module.partNumber}` : "No dice su pieza";
   return (
     <article className="card relative flex min-h-28 flex-col gap-2 hover:border-accent" data-state={module.state}>
       <span className="flex items-baseline justify-between gap-2">
@@ -44,12 +49,7 @@ export function ModuleTile({ module, detailed = false }: { module: ModuleSummary
       {(module.state === "no_response" || module.state === "unreadable") && (
         <Retry address={module.address} name={module.shortName} />
       )}
-      {detailed && module.readAt && (
-        <span className="text-xs text-muted">
-          {module.identified ? `Variante ${module.sgbd}` : "No identificado"}
-          {module.partNumber ? ` · pieza ${module.partNumber}` : ""}
-        </span>
-      )}
+      {detailed && module.readAt && <span className="text-xs text-muted">{identity}</span>}
     </article>
   );
 }

@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { act, download, request } from "../api/client";
-import type { Milestones, PortAdvice, PortReport, RepeatedReading, SettingsResponse, StoredCableCheck } from "../api/types";
+import type { Car, Milestones, PortAdvice, PortReport, RepeatedReading, SettingsResponse, StoredCableCheck } from "../api/types";
 import { Notice, Tag } from "../components/Badges";
 import { CableCheck } from "../components/connection/CableCheck";
 import { RepeatedScans } from "../components/connection/RepeatedScans";
 import { Icon } from "../components/Icon";
-import { cablePassed, describeSession } from "../components/status";
+import { cablePassed, connector, describeSession } from "../components/status";
 import { number, when } from "../lib/format";
 import { href } from "../lib/router";
 import { useStore } from "../state/store";
@@ -60,14 +60,22 @@ function Step({ done, title, children }: { done: boolean; title: string; childre
 /** Cada cuánto se mira qué hay en los USB, para que el cable aparezca al enchufarlo. */
 const LOOK_EVERY = 3000;
 
-/** Hay un cable en el USB que se puede abrir. */
-const usable = (report: PortReport | null) => report?.ports.some((p) => p.accessible && p.users.length === 0) ?? false;
+type Port = PortReport["ports"][number];
 
-function Ports({ report: data, error }: { report: PortReport | null; error: string | null }) {
+/** El adaptador del Škoda se reconoce por su nombre; un ELM327 no lo dice, y hay que elegirlo a mano. */
+const suits = (car: Car, port: Port, chosen: string | null) =>
+  car.cable === "obd" ? port.saysObdLink || port.path === chosen || port.stablePath === chosen : !port.saysObdLink;
+
+/** Hay en el USB algo que sirve para ese coche y que se puede abrir. */
+const usable = (report: PortReport | null, car: Car, chosen: string | null) =>
+  report?.ports.some((p) => p.accessible && p.users.length === 0 && suits(car, p, chosen)) ?? false;
+
+function Ports({ report: data, error, car }: { report: PortReport | null; error: string | null; car: Car }) {
   const controller = useStore((s) => s.controller);
   const port = useStore((s) => s.app?.session.port);
+  const thing = connector(car);
   if (error) return <Notice tone="text-high">{error}</Notice>;
-  if (!data) return <p className="text-sm text-muted">Buscando cables…</p>;
+  if (!data) return <p className="text-sm text-muted">Mirando qué hay en los USB…</p>;
   return (
     <>
       {data.system.length > 0 && (
@@ -86,14 +94,17 @@ function Ports({ report: data, error }: { report: PortReport | null; error: stri
             {p.revision && <Tag>revisión {p.revision}</Tag>}
             {p.latencyMs !== null && <Tag>latencia {p.latencyMs} ms</Tag>}
             {port && (p.path === port || p.stablePath === port) && <Tag>elegido</Tag>}
-            <button
-              type="button"
-              className="button ml-auto px-2 py-1 text-xs"
-              disabled={!controller || !p.accessible || p.users.length > 0}
-              onClick={() => act(() => request("POST", "/api/session/connect", { port: p.bestPath }))}
-            >
-              Usar este cable
-            </button>
+            {/* Con un OBDLink no se leen los BMW: no se ofrece. Lo demás no se puede saber sin probarlo. */}
+            {(car.cable === "obd" || !p.saysObdLink) && (
+              <button
+                type="button"
+                className="button ml-auto px-2 py-1 text-xs"
+                disabled={!controller || !p.accessible || p.users.length > 0}
+                onClick={() => act(() => request("POST", "/api/session/connect", { port: p.bestPath }))}
+              >
+                Usar este {thing}
+              </button>
+            )}
           </div>
           <p className="mt-1 text-xs text-muted">
             {[p.product, p.serial && `n.º de serie ${p.serial}`, p.driver && `controlador ${p.driver}`, p.stablePath]
@@ -106,7 +117,7 @@ function Ports({ report: data, error }: { report: PortReport | null; error: stri
           </ul>
         </div>
       ))}
-      {data.ports.length === 0 && <p className="text-sm text-muted">No se ve ningún cable USB serie.</p>}
+      {data.ports.length === 0 && <p className="text-sm text-muted">No se ve ningún {thing} USB serie.</p>}
     </>
   );
 }
@@ -119,13 +130,13 @@ function Profile() {
     <>
       {profile.available ? (
         <p className="text-sm">
-          Datos de los dos coches generados {when(profile.generatedAt)}.{" "}
+          Datos de los dos BMW generados {when(profile.generatedAt)}.{" "}
           <span className="text-muted break-all">Origen SHA-256 {profile.sourceSha256?.slice(0, 16)}…</span>
         </p>
       ) : (
         <p className="text-sm">
           Hacen falta para nombrar las averías y leer valores. Se descarga la base de datos pública gediz/bmw-unified-db, se
-          comprueba su suma y se saca de ella lo de los dos coches, en este ordenador. Sus textos son de BMW: no se redistribuyen.
+          comprueba su suma y se saca de ella lo de los dos BMW, en este ordenador. Sus textos son de BMW: no se redistribuyen.
         </p>
       )}
       {profile.problem && <Notice>{profile.problem}</Notice>}
@@ -202,7 +213,7 @@ function Report() {
         Informe de conexión
       </h3>
       <p className="text-sm">
-        Con qué cable, qué ha contestado, qué ha fallado y qué se ha enviado al coche. No lleva el bastidor ni las respuestas del
+        Con qué se ha conectado, qué ha contestado, qué ha fallado y qué se ha enviado al coche. No lleva el bastidor ni las respuestas del
         coche: es lo que hay que enviar para pedir ayuda.
       </p>
       <button
@@ -216,6 +227,38 @@ function Report() {
   );
 }
 
+/** Con qué se ha conectado, según lo que el adaptador dice de sí mismo. El cable K+DCAN no dice nada. */
+function Adapter() {
+  const adapter = useStore((s) => s.app?.session.adapter);
+  if (!adapter) return null;
+  return (
+    <>
+      <p className="text-sm text-muted">
+        Adaptador: {[adapter.name, adapter.firmware, adapter.serial && `n.º de serie ${adapter.serial}`].filter(Boolean).join(" · ")}
+      </p>
+      {adapter.warning && <Notice>{adapter.warning}</Notice>}
+    </>
+  );
+}
+
+const PLUG_IN = {
+  cable: {
+    title: "Cable K+DCAN en un USB del portátil",
+    need: "Hace falta un cable K+DCAN con chip FTDI. Los adaptadores ELM327 no sirven para leer las centralitas de BMW.",
+    car: "Enchufa el cable en la toma OBD, bajo el volante. Si tiene un interruptor, en la posición DCAN. Pon el contacto sin " +
+      "arrancar: pulsa el botón START/STOP sin pisar el embrague ni el freno.",
+    change: "Se cambia arriba; si el cable está en el otro BMW, se reconoce al conectar.",
+  },
+  adaptador: {
+    title: "Adaptador OBD en un USB del portátil",
+    need: "La aplicación está hecha para el OBDLink EX. Un ELM327 por USB que tenga las mismas órdenes también puede servir: si le falta " +
+      "alguna, se dice y no se usa. El cable K+DCAN de los BMW no habla con este coche.",
+    car: "Enchufa el adaptador en la toma OBD, cerca del volante. Pon el contacto sin arrancar: con llave, gírala hasta que se encienda " +
+      "el cuadro; con botón, púlsalo sin pisar el embrague.",
+    change: "Se cambia arriba. Al conectar se mira el bastidor: si el adaptador está en otro coche, no se lee nada.",
+  },
+} as const;
+
 export function Conexion() {
   const app = useStore((s) => s.app);
   const controller = useStore((s) => s.controller);
@@ -225,7 +268,12 @@ export function Conexion() {
   const milestones = useResource<Milestones>("/api/milestones");
   if (!app) return <p className="text-muted">Cargando…</p>;
   const session = app.session;
-  const state = describeSession(session);
+  const state = describeSession(session, app.car);
+  const thing = connector(app.car);
+  const plug = PLUG_IN[thing];
+  // Al Škoda no le hacen falta los datos de BMW: sus pasos empiezan en el adaptador.
+  const first = app.car.needsBmwData ? 2 : 1;
+  const mine = checks.data?.filter((c) => c.result.kind === app.car.cable) ?? null;
   const values = milestones.data?.values ?? [];
   // En un serie F no hay hito que declarar: basta con haber contrastado los valores en vivo.
   const checked = app.car.milestones ? (milestones.data?.hito2Passed ?? false) : values.length > 0 && values.every((v) => v.validatedAt);
@@ -244,9 +292,10 @@ export function Conexion() {
           Puerto {session.port ?? "—"} · tensión {session.voltage === null ? "—" : `${number(session.voltage, 1)} V`}
           {session.nextRetryAt && ` · reintento ${when(session.nextRetryAt)}`}
         </p>
+        <Adapter />
         {session.problem && <Notice>{session.problem}</Notice>}
         <p className="text-sm text-muted">
-          Coche elegido: {app.car.name}. Se cambia arriba; si el cable está en el otro, se reconoce al conectar.
+          Coche elegido: {app.car.name}. {plug.change}
         </p>
         <div className="flex gap-2">
           {(!session.wantsConnection || session.state !== "connected") && (
@@ -272,35 +321,36 @@ export function Conexion() {
         </div>
       </section>
       <ol className="flex flex-col gap-3">
-        <Step done={app.profile.available} title="1. Datos de BMW">
-          <Profile />
+        {app.car.needsBmwData && (
+          <Step done={app.profile.available} title="1. Datos de BMW">
+            <Profile />
+          </Step>
+        )}
+        <Step
+          done={!session.simulated
+            && (usable(ports.data, app.car, session.port) || ["cable_ready", "car_silent", "connected"].includes(session.state))}
+          title={`${first}. ${plug.title}`}
+        >
+          {session.simulated && <Notice>En modo simulador no se usa ningún {thing}.</Notice>}
+          <p className="text-sm text-muted">{plug.need}</p>
+          <Ports report={ports.data} error={ports.error} car={app.car} />
         </Step>
         <Step
-          done={!session.simulated && (usable(ports.data) || ["cable_ready", "car_silent", "connected"].includes(session.state))}
-          title="2. Cable K+DCAN en un USB del portátil"
+          done={!session.simulated && session.state === "connected"}
+          title={`${first + 1}. ${thing === "cable" ? "Cable" : "Adaptador"} en el coche, con el contacto puesto`}
         >
-          {session.simulated && <Notice>En modo simulador no se usa ningún cable.</Notice>}
-          <p className="text-sm text-muted">
-            Hace falta un cable K+DCAN con chip FTDI. Los adaptadores ELM327 no sirven para leer las centralitas de BMW.
-          </p>
-          <Ports report={ports.data} error={ports.error} />
+          <p className="text-sm text-muted">{plug.car}</p>
         </Step>
-        <Step done={!session.simulated && session.state === "connected"} title="3. Cable en el coche, con el contacto puesto">
-          <p className="text-sm text-muted">
-            Enchufa el cable en la toma OBD, bajo el volante. Si tiene un interruptor, en la posición DCAN. Pon el contacto sin
-            arrancar: pulsa el botón START/STOP sin pisar el embrague ni el freno.
-          </p>
-        </Step>
-        <Step done={!session.simulated && cablePassed(checks.data?.[0])} title="4. Comprobación del cable">
-          <CableCheck checks={checks.data} />
+        <Step done={!session.simulated && cablePassed(mine?.[0])} title={`${first + 2}. Comprobación del ${thing}`}>
+          <CableCheck checks={mine} />
         </Step>
         <Step
           done={!session.simulated && (repeated.data ? repeated.data.equal >= repeated.data.needed : false)}
-          title="5. Tres escaneos que lean lo mismo"
+          title={`${first + 3}. Tres escaneos que lean lo mismo`}
         >
           <RepeatedScans reading={repeated.data} />
         </Step>
-        <Step done={!session.simulated && checked} title="6. Lo que lees, contrastado">
+        <Step done={!session.simulated && checked} title={`${first + 4}. Lo que lees, contrastado`}>
           <p className="text-sm text-muted">
             Abre <a className="underline" href={href("vivo")}>En vivo</a> y compara la tensión con un polímetro y el régimen con el
             cuadro.{" "}
@@ -315,7 +365,7 @@ export function Conexion() {
         </Step>
       </ol>
       <Report />
-      <BmwFolder />
+      {app.car.needsBmwData && <BmwFolder />}
     </div>
   );
 }

@@ -12,8 +12,9 @@ public sealed record RecordingSummary(
     long Id, string Name, DateTimeOffset StartedAt, DateTimeOffset? StoppedAt, string Sgbd, int Channels,
     int Samples, long DurationMs, int Markers);
 
+/// <param name="Car">De qué coche es: se puede estar viendo otro.</param>
 public sealed record RecordingDetail(
-    RecordingSummary Summary, IReadOnlyList<RecordingChannel> Channels, IReadOnlyList<RecordingMarker> Markers);
+    RecordingSummary Summary, CarView Car, IReadOnlyList<RecordingChannel> Channels, IReadOnlyList<RecordingMarker> Markers);
 
 /// <param name="TimeMs">Milisegundos desde el inicio.</param>
 /// <param name="Values">En el orden de los canales; NaN si no hubo dato.</param>
@@ -97,12 +98,14 @@ public sealed class RecordingStore(Database database, CarSelection cars)
             return null;
         }
 
+        var car = c.Query("SELECT v.model FROM recording r JOIN vehicle v ON v.id = r.vehicle_id WHERE r.id = $id",
+            r => CarView.From(ScanStore.Model(r.GetString(0))), ("$id", id))[0];
         var channels = c.Query(
             "SELECT parameter, unit, label FROM channel WHERE recording_id = $id ORDER BY position",
             r => new RecordingChannel(r.GetString(0), r.TextOrNull(1), r.GetString(2)), ("$id", id));
         var markers = c.Query("SELECT t_ms, label FROM marker WHERE recording_id = $id ORDER BY t_ms",
             r => new RecordingMarker(r.GetInt64(0), r.GetString(1)), ("$id", id));
-        return new RecordingDetail(summary, channels, markers);
+        return new RecordingDetail(summary, car, channels, markers);
     });
 
     public IReadOnlyList<StoredSample> Samples(long id, long fromMs, long toMs) => database.Read(c => c.Query(

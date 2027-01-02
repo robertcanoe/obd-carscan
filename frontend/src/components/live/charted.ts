@@ -5,9 +5,11 @@ export const MAX_CHARTED = 6;
 
 /** Gráficas de serie de cada panel: las parejas consigna y real juntas. */
 const DEFAULTS: Record<string, string[]> = {
-  Motor: ["INMOT", "OBD_PID0D_VehV_vSens"],
+  Motor: ["INMOT", "OBD_PID0D_VehV_vSens", "PID_0C", "PID_0D"],
   Turbo: ["IPLAD", "SPLAD", "ILMMG", "SLMMG"],
   "Filtro de partículas": ["IPDIP", "IMRUP", "ITAVO", "ITAVP1"],
+  "Turbo y admisión": ["PID_0B", "PID_33", "PID_70_BC", "PID_70_DE"],
+  "Mezcla y encendido": ["PID_06", "PID_07"],
 };
 
 export function defaultCharted(panel: string | null, names: string[]): Record<string, number> {

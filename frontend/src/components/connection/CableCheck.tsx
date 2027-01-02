@@ -4,7 +4,7 @@ import { number, when } from "../../lib/format";
 import { useStore } from "../../state/store";
 import { Notice } from "../Badges";
 import { Icon } from "../Icon";
-import { CABLE_VERDICT } from "../status";
+import { CABLE_VERDICT, connector } from "../status";
 
 const COLUMNS = [
   ["sent", "Enviadas"],
@@ -22,7 +22,8 @@ function Counts({ check }: { check: StoredCableCheck }) {
     <div className="overflow-x-auto">
       <table className="w-full text-right text-xs">
         <caption className="pb-1 text-left text-muted">
-          {[cable.chip, cable.serial && `n.º ${cable.serial}`, cable.latencyMs !== null && `latencia ${cable.latencyMs} ms`]
+          {[cable.firmware && cable.product, cable.firmware ?? cable.chip, cable.serial && `n.º ${cable.serial}`,
+            cable.latencyMs !== null && `latencia ${cable.latencyMs} ms`]
             .filter(Boolean).join(" · ")}
         </caption>
         <thead>
@@ -59,7 +60,7 @@ function Outcome({ check, other }: { check: StoredCableCheck; other: boolean }) 
       <p className={`flex items-center gap-2 text-sm font-medium ${look.tone}`}>
         <Icon name={look.icon} /> {look.label}
         <span className="font-normal text-muted">
-          {when(check.at)}{other && " · con otro cable"}
+          {when(check.at)}{other && ` · con otro ${check.result.kind === "obd" ? "adaptador" : "cable"}`}
         </span>
       </p>
       <p className="text-sm">{check.result.summary}</p>
@@ -68,9 +69,10 @@ function Outcome({ check, other }: { check: StoredCableCheck; other: boolean }) 
   );
 }
 
-/** Mide si el cable es de fiar preguntando muchas veces lo mismo a la electrónica del motor. */
+/** Mide si el cable, o el adaptador, es de fiar preguntando muchas veces lo mismo a la electrónica del motor. */
 export function CableCheck({ checks }: { checks: StoredCableCheck[] | null }) {
   const session = useStore((s) => s.app?.session);
+  const thing = connector(useStore((s) => s.app?.car));
   const controller = useStore((s) => s.controller);
   const running = useStore((s) => s.cable);
   const scanning = useStore((s) => s.scan !== null);
@@ -79,7 +81,7 @@ export function CableCheck({ checks }: { checks: StoredCableCheck[] | null }) {
   const why = !controller
     ? "Otra ventana tiene el control."
     : !session?.wantsConnection
-      ? "Conecta antes el cable."
+      ? `Conecta antes el ${thing}.`
       : scanning
         ? "Espera a que termine el escaneo."
         : null;
@@ -87,13 +89,16 @@ export function CableCheck({ checks }: { checks: StoredCableCheck[] | null }) {
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted">
         Le hace cientos de preguntas seguidas a la electrónica del motor y cuenta las que fallan. Con el contacto puesto y el coche parado.
-        Dura menos de un minuto y solo lee. Es la forma de saber si un cable es de fiar, diga lo que diga su chip.
+        Dura menos de un minuto y solo lee.{" "}
+        {thing === "cable"
+          ? "Es la forma de saber si un cable es de fiar, diga lo que diga su chip."
+          : "Es la forma de saber si el adaptador y este ordenador se entienden bien."}
       </p>
-      {session?.simulated && <Notice>Esto es el simulador: el resultado no dice nada de tu cable.</Notice>}
+      {session?.simulated && <Notice>Esto es el simulador: el resultado no dice nada de tu {thing}.</Notice>}
       {running ? (
         <div className="flex flex-col gap-2" role="status" aria-live="polite">
           <progress className="h-2 w-full accent-(--accent)" max={running.total} value={running.done} aria-label="Progreso de la comprobación" />
-          <p className="text-sm text-muted">Comprobando el cable: {running.done} de {running.total}</p>
+          <p className="text-sm text-muted">Comprobando el {thing}: {running.done} de {running.total}</p>
           {controller && (
             <button
               type="button"
@@ -113,7 +118,7 @@ export function CableCheck({ checks }: { checks: StoredCableCheck[] | null }) {
             aria-describedby={why ? "comprobar-cable" : undefined}
             onClick={() => act(() => request("POST", "/api/cable-checks"))}
           >
-            <Icon name="refresh" /> Comprobar el cable
+            <Icon name="refresh" /> Comprobar el {thing}
           </button>
           {why && <span id="comprobar-cable" className="text-sm text-muted">{why}</span>}
         </div>

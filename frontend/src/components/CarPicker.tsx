@@ -3,7 +3,7 @@ import { act, request } from "../api/client";
 import type { Car } from "../api/types";
 import { useStore } from "../state/store";
 
-/** «318d F31», con la generación destacada: es lo que distingue a los dos. */
+/** «318d F31», con la generación destacada; «Rapid 1.2 TSI», con el motor. */
 export function CarName({ car }: { car: Car }) {
   return (
     <>
@@ -12,7 +12,7 @@ export function CarName({ car }: { car: Car }) {
   );
 }
 
-/** El coche que se está viendo, y el cambio al otro. Cada uno tiene sus lecturas, su libro y sus paneles. */
+/** El coche que se está viendo, y el cambio a los demás. Cada uno tiene sus lecturas, su libro y sus paneles. */
 export function CarPicker() {
   const app = useStore((s) => s.app);
   const controller = useStore((s) => s.controller);

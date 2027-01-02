@@ -22,6 +22,9 @@ internal static class DemoObd
         ["PID_42"] = 12.5, ["PID_43"] = 0,
     };
 
+    /// <summary>La tensión que pone un cargador con el motor parado.</summary>
+    private const double Charging = 13.6;
+
     /// <summary>Lo que se guardó al producirse la avería: subiendo una cuesta.</summary>
     private static readonly Dictionary<string, double> Frozen = new(StringComparer.Ordinal)
     {
@@ -43,9 +46,11 @@ internal static class DemoObd
     /// <summary>La respuesta a una petición de valores: los que tiene, seguidos.</summary>
     /// <param name="own">Lo que vale en este coche, por encima de lo de cualquiera.</param>
     public static byte[]? Values(
-        ReadOnlySpan<byte> pids, double seconds, bool engineRunning, IReadOnlyDictionary<string, double> own, byte monitors)
+        ReadOnlySpan<byte> pids, double seconds, bool engineRunning, bool chargerConnected, IReadOnlyDictionary<string, double> own,
+        byte monitors)
     {
         var wave = Math.Sin(seconds * 1.7);
+        double Parked(string name, double still) => chargerConnected && name == ObdValues.Voltage ? Charging : still;
         var answer = new List<byte> { 0x41 };
         foreach (var pid in pids)
         {
@@ -65,7 +70,7 @@ internal static class DemoObd
             {
                 answer.Add(pid);
                 answer.AddRange(Encode(pid, name => own.TryGetValue(name, out var here) ? here
-                    : (!engineRunning && Stopped.TryGetValue(name, out var still) ? still
+                    : (!engineRunning && Stopped.TryGetValue(name, out var still) ? Parked(name, still)
                         : Idle[name] + (engineRunning ? Moves.GetValueOrDefault(name) * wave : 0))));
             }
         }

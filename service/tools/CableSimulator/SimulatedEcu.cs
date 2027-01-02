@@ -135,7 +135,7 @@ public sealed class SimulatedEcu(byte address, byte[]? identification)
 
     private byte[]? RespondObd(byte[] request) => request switch
     {
-        [0x01, .. var pids] => DemoObd.Values(pids, Clock(), EngineRunning, Values, Monitors) ?? Negative(request, 0x12),
+        [0x01, .. var pids] => DemoObd.Values(pids, Clock(), EngineRunning, ChargerConnected, Values, Monitors) ?? Negative(request, 0x12),
         // De qué avería son los datos guardados: cero si no hay ninguno.
         [0x02, 0x02, 0x00] => [0x42, 0x02, 0x00, (byte)((Frozen?.Code ?? 0) >> 8), (byte)(Frozen?.Code ?? 0)],
         [0x02, var pid, 0x00] => Frozen is not null && DemoObd.FreezeFrame(pid) is { } saved

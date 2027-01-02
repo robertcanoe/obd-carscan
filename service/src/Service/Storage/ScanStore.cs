@@ -107,7 +107,7 @@ public sealed class ScanStore(Database database, TimeProvider time, CarSelection
         """,
         r => new VehicleRecord(r.GetInt64(0), r.TextOrNull(1), r.Time(2), Model(r.GetString(3))), ("$model", model?.Id));
 
-    private static CarModel Model(string id) =>
+    internal static CarModel Model(string id) =>
         CarModel.Find(id) ?? throw new InvalidDataException($"Los datos son de un coche que esta versión no conoce ({id}).");
 
     public IReadOnlyList<ModuleRecord> Modules(long vehicleId) => database.Read(c => Modules(c, vehicleId));

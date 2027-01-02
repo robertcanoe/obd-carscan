@@ -80,6 +80,57 @@ test("cada pantalla y la ficha de una centralita cumplen WCAG AA en los dos tema
   expect(found).toEqual([]);
 });
 
+/** Las del Škoda que no se ven igual que en un BMW. */
+const RAPID_PAGES: [string, string][] = [
+  ["#/", "Estado general"],
+  ["#/averias", "Averías"],
+  ["#/centralitas", "Centralitas"],
+  ["#/centralitas/09", "Identificación"],
+  ["#/vivo", "En vivo"],
+  ["#/mantenimiento", "Mantenimiento"],
+  ["#/conexion", "Conexión"],
+];
+
+test("el Škoda cumple WCAG AA en los dos temas, y en un móvil nada se sale por los lados", async ({ page }) => {
+  test.setTimeout(180_000);
+  await open(page);
+  const cars = page.getByRole("group", { name: "Coche" });
+  await cars.getByRole("button", { name: "Rapid 1.2 TSI" }).click();
+  await expect(page.getByText(/Conectado · motor/).first()).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Escanear" }).click();
+  await expect(page.getByText("Escaneo terminado.")).toBeVisible({ timeout: 60_000 });
+
+  const found: string[] = [];
+  for (const theme of ["Oscuro", "Claro, para usar el portátil al sol"]) {
+    await page.evaluate(() => (location.hash = "#/ajustes"));
+    await page.getByRole("radio", { name: theme }).check();
+    for (const [hash, heading] of RAPID_PAGES) {
+      await page.evaluate((h) => (location.hash = h), hash);
+      await settled(page, heading);
+      found.push(...(await violations(page, `${theme} ${hash}`)));
+    }
+  }
+
+  await page.evaluate(() => (location.hash = "#/ajustes"));
+  await page.getByRole("radio", { name: "Oscuro" }).check();
+  expect(found).toEqual([]);
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  const wide: string[] = [];
+  for (const car of ["Rapid 1.2 TSI", "320d E90"]) {
+    await cars.getByRole("button", { name: car }).click();
+    await expect(cars.getByRole("button", { name: car })).toHaveAttribute("aria-pressed", "true");
+    for (const [hash, heading] of car === "320d E90" ? PAGES : RAPID_PAGES) {
+      await page.evaluate((h) => (location.hash = h), hash);
+      await settled(page, heading);
+      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      if (width > 360) wide.push(`${car} ${hash}: ${width} px`);
+    }
+  }
+
+  expect(wide).toEqual([]);
+});
+
 /** Va con el tabulador hasta el elemento, hacia atrás si está antes: no todos los navegadores vuelven al principio al llegar al final. */
 async function tabTo(page: Page, target: Locator) {
   await expect(target).toBeVisible();

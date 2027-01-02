@@ -8,7 +8,20 @@ import { moduleAppearance, presence } from "../components/status";
 import { Described } from "../components/Words";
 import { hex, when } from "../lib/format";
 import { href } from "../lib/router";
+import { useStore } from "../state/store";
 import { useResource } from "../state/useResource";
+
+/** Las que se buscaron y no contestaron. En un coche del que no se sabe qué lleva, callarse también es un dato. */
+function Silent({ names }: { names: string[] }) {
+  const unread = useStore((s) => s.app?.car.unread);
+  if (!unread) return null;
+  return (
+    <div className="card flex flex-col gap-1 text-sm">
+      {names.length > 0 && <p>No han contestado: {names.join(", ")}.</p>}
+      <p className="text-muted">{unread}</p>
+    </div>
+  );
+}
 
 export function Centralitas() {
   const { data, error } = useResource<Inventory>("/api/modules");
@@ -27,16 +40,24 @@ export function Centralitas() {
           <ModuleTile key={module.address} module={module} detailed />
         ))}
       </div>
+      <Silent names={data.silent} />
     </section>
   );
 }
 
 function Identification({ detail }: { detail: ModuleDetail }) {
   const id = detail.identification;
+  const bmw = useStore((s) => s.app?.car.needsBmwData ?? true);
   // Un serie F solo dice qué variante es: lo que no da no se enseña.
-  const brief = id !== null && id.partNumber === null && id.supplier === null;
+  const brief = bmw && id !== null && id.partNumber === null && id.supplier === null;
   const variant: [string, string] = ["Variante", detail.summary.identified ? (detail.summary.sgbd ?? "—") : "no identificado"];
-  const rows: [string, string][] = id && brief
+  const rows: [string, string][] = id && !bmw
+    ? [
+        ["Número de pieza", id.partNumber ?? "no lo dice"],
+        ["Versión del programa", id.softwareVersions.join(", ") || "no la dice"],
+        ["Cómo se llama a sí misma", id.name ?? "no lo dice"],
+      ]
+    : id && brief
     ? [variant, ["Índice de variante", id.variantIndex.toString(16).toUpperCase().padStart(6, "0")]]
     : id
     ? [
@@ -88,6 +109,7 @@ function Identification({ detail }: { detail: ModuleDetail }) {
 
 function Faults({ detail }: { detail: ModuleDetail }) {
   const { summary } = detail;
+  const engine = useStore((s) => s.app?.car.engineAddress);
   if (summary.state === "not_scanned") return <p className="card">Aún no escaneado.</p>;
   if (summary.state === "no_response") {
     return (
@@ -118,7 +140,7 @@ function Faults({ detail }: { detail: ModuleDetail }) {
     <>
       {detail.faultsProblem && <Notice>{detail.faultsProblem}</Notice>}
       {detail.faults.map((fault) => (
-        <FaultCard key={fault.code} fault={fault} engine={summary.address === 0x12} />
+        <FaultCard key={fault.code} fault={fault} engine={summary.address === engine} />
       ))}
     </>
   );
@@ -126,6 +148,7 @@ function Faults({ detail }: { detail: ModuleDetail }) {
 
 export function Centralita({ address }: { address: string }) {
   const { data, error } = useResource<ModuleDetail>(`/api/modules/${address}`);
+  const bmw = useStore((s) => s.app?.car.needsBmwData ?? true);
   if (error) return <Notice tone="text-high">{error}</Notice>;
   if (!data) return <p className="text-muted">Cargando…</p>;
 
@@ -154,7 +177,7 @@ export function Centralita({ address }: { address: string }) {
         </h3>
         <Faults detail={data} />
       </section>
-      {data.infoStatus === "not_requested" && summary.state !== "not_scanned" && (
+      {bmw && data.infoStatus === "not_requested" && summary.state !== "not_scanned" && (
         <p className="text-sm text-muted">
           Sin memoria de información: las tablas de BMW no la describen para esta variante, y no se le ha pedido.
         </p>

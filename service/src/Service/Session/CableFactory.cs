@@ -135,6 +135,9 @@ public sealed class SimulatorCableFactory(SimulatedCable cable, WriteLock? write
 
     public SimulatedAdapter? Adapter => adapter;
 
+    /// <summary>El coche simulado en el que está lo que usa ese modelo.</summary>
+    public SimulatedCar? Car(CarModel model) => model.Cable == CableKind.Obd ? adapter?.Car : cable.Car;
+
     public string Choose(CarModel model, string? requested, string? current) =>
         model.Cable == CableKind.Obd ? AdapterPortName : PortName;
 

@@ -11,6 +11,7 @@ import { useResource } from "../state/useResource";
 export function Grabaciones() {
   const { data, error } = useResource<RecordingSummary[]>("/api/recordings");
   const controller = useStore((s) => s.controller);
+  const bmw = useStore((s) => s.app?.car.needsBmwData ?? true);
   const [doomed, setDoomed] = useState<RecordingSummary | null>(null);
 
   return (
@@ -29,7 +30,8 @@ export function Grabaciones() {
             </a>
             <span className="text-sm text-muted">
               {when(r.startedAt)} · {elapsed(r.durationMs)} · {plural(r.channels, "parámetro", "parámetros")} ·{" "}
-              {plural(r.markers, "marca", "marcas")} · {r.sgbd}
+              {plural(r.markers, "marca", "marcas")}
+              {bmw && ` · ${r.sgbd}`}
               {!r.stoppedAt && " · en marcha"}
             </span>
             <span className="ml-auto flex gap-2">

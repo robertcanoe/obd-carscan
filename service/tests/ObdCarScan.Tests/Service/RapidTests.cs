@@ -34,6 +34,28 @@ public sealed class RapidTests
 
     private static List<JsonElement> List(JsonElement array) => [.. array.EnumerateArray()];
 
+    /// <summary>Regresión: con el Škoda elegido, los interruptores del simulador cambiaban el BMW.</summary>
+    [Fact]
+    public async Task Los_interruptores_del_simulador_son_los_del_coche_que_se_ve()
+    {
+        await using var service = await RunningService.Start(configure: o => o with { Simulate = true });
+        await using var window = await service.OpenWindow();
+        (await Choose(service, window, "rapid")).EnsureSuccessStatusCode();
+        await service.Connect(window);
+
+        (await service.Send(HttpMethod.Put, "/api/simulator", window, new { engineRunning = false })).EnsureSuccessStatusCode();
+
+        Assert.False((await service.Get("/api/simulator")).GetProperty("engineRunning").GetBoolean());
+        Assert.False(service.Adapter.Car.EngineRunning);
+        Assert.True(service.Cable.Car.EngineRunning);
+        (await service.Send(HttpMethod.Put, "/api/simulator", window, new { chargerConnected = true })).EnsureSuccessStatusCode();
+        await window.WaitFor("session", s => s.GetProperty("voltage").ValueKind == JsonValueKind.Number
+            && Math.Abs(s.GetProperty("voltage").GetDouble() - 13.6) < 0.05, TimeSpan.FromSeconds(20));
+
+        (await Choose(service, window, "e90")).EnsureSuccessStatusCode();
+        Assert.True((await service.Get("/api/simulator")).GetProperty("engineRunning").GetBoolean());
+    }
+
     private static string Text(JsonElement element, string name) => element.GetProperty(name).GetString()!;
 
     [Fact]
@@ -67,6 +89,7 @@ public sealed class RapidTests
         var saved = List(lean.GetProperty("records")[0].GetProperty("values")).ToDictionary(v => Text(v, "name"), v => v.GetProperty("value").GetDouble());
         Assert.Equal(83, saved["Velocidad"]);
         Assert.Equal(2450, saved["Régimen del motor"]);
+        Assert.Equal(74.1, saved["Carga del motor"]);
         Assert.Equal("pending", Text(engine[1].GetProperty("status"), "presence"));
         Assert.Contains("son de P0171", Text(engine[1], "detailProblem"), StringComparison.Ordinal);
 
@@ -183,6 +206,14 @@ public sealed class RapidTests
         var csv = await service.Http.GetAsync($"/api/recordings/{recording.GetProperty("id").GetInt64()}/csv");
         Assert.Contains("grabacion-rapid-", csv.Content.Headers.ContentDisposition!.ToString(), StringComparison.Ordinal);
         Assert.Contains("Régimen del motor (PID_0C) [rpm]", await csv.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        // Regresión: viendo otro coche, el fichero salía a nombre de ese.
+        (await Choose(service, window, "e90")).EnsureSuccessStatusCode();
+        var id = recording.GetProperty("id").GetInt64();
+        Assert.Equal("rapid", Text((await service.Get($"/api/recordings/{id}")).GetProperty("car"), "id"));
+        csv = await service.Http.GetAsync($"/api/recordings/{id}/csv");
+        Assert.Contains("grabacion-rapid-", csv.Content.Headers.ContentDisposition!.ToString(), StringComparison.Ordinal);
+        Assert.Contains("# Coche: Škoda Rapid 1.2 TSI", await csv.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 
     [Fact]

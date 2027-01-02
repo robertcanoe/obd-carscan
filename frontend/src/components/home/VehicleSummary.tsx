@@ -11,6 +11,7 @@ import { Notice } from "../Badges";
 export function VehicleSummary() {
   const { data, error } = useResource<VehicleCard>("/api/vehicle");
   const car = useStore((s) => s.app?.car);
+  const bmw = car?.needsBmwData ?? true;
   const [vin, setVin] = useState<string | null>(null);
 
   return (
@@ -42,17 +43,20 @@ export function VehicleSummary() {
           ) : (
             <p className="text-sm text-muted">Bastidor sin leer.</p>
           )}
-          <p className="text-lg font-semibold">{data.odometerKm === null ? "Kilometraje sin leer" : km(data.odometerKm)}</p>
+          <p className="text-lg font-semibold">
+            {data.odometerKm !== null ? km(data.odometerKm)
+              : bmw || !data.lastScanAt ? "Kilometraje sin leer" : "Este coche no da el kilometraje"}
+          </p>
           {data.engineSgbd && (
             <p className="text-sm text-muted">
-              DDE {data.engineSgbd}
+              {bmw ? `DDE ${data.engineSgbd}` : "Motor"}
               {data.enginePartNumber && ` · pieza ${data.enginePartNumber}`}
               {data.engineProductionDate && ` · fabricada el ${date(data.engineProductionDate)}`}
             </p>
           )}
           <p className="text-xs text-muted">
             {data.odometerAt ? `Kilometraje leído ${when(data.odometerAt)}. ` : ""}
-            El equipamiento de fábrica necesita ficheros de BMW.
+            {bmw && "El equipamiento de fábrica necesita ficheros de BMW."}
           </p>
           <p className="text-sm">
             <a className="underline" href={href("centralitas")}>

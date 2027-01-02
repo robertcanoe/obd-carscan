@@ -1,15 +1,20 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { handle } from "../api/live";
 import type { ModuleDetail } from "../api/types";
 import { FaultCard } from "../components/FaultCard";
 import { pointsSince } from "../state/history";
 import { getStore, update } from "../state/store";
-import { appState, book, e90, f31, fault, filter, inventory, module, sample, service, vehicle } from "./fixtures";
+import {
+  appState, book, catalog, e90, entry, f31, fault, filter, inventory, module, rapid, sample, service, vehicle,
+} from "./fixtures";
 import { answer, fakeService } from "./server";
+
+// En las pruebas no hay lienzo donde pintar las gráficas.
+vi.mock("../components/live/TimeCharts", () => ({ default: () => <p>gráficas</p> }));
 
 const hello = (controller = true, car = e90, change = {}) =>
   act(() => handle({ type: "hello", data: { clientId: "ventana-1", controller, state: appState(change, car) } }));
@@ -87,6 +92,54 @@ describe("elegir el coche", () => {
     expect(pointsSince(0)).toHaveLength(0);
     await waitFor(() => expect(calls.filter((c) => c.path === "/api/vehicle").length).toBeGreaterThan(before));
     expect(screen.getByRole("region", { name: "Vehículo" })).toHaveTextContent("BMW 318d F31 · Touring, 2015");
+  });
+
+  it("al cambiar de coche en En vivo no se le piden al nuevo los valores del anterior", async () => {
+    let engine = { ...catalog() };
+    const mine = { custom: false, panels: [{ name: "Motor", parameters: ["INMOT", "IPLAD"] }] };
+    let shown = mine;
+    window.location.hash = "#/vivo";
+    const calls = fakeService({
+      ...HOME, "GET /api/parameters": () => answer(engine), "GET /api/panels": () => answer(shown), "GET /api/thresholds": [],
+      "PUT /api/telemetry": null, "DELETE /api/telemetry": null,
+    });
+    const asked = () => calls.filter((c) => c.path === "/api/telemetry").map((c) => (c.body as { parameters: string[] } | undefined)?.parameters.join() ?? c.method);
+    render(<App />);
+    hello();
+    await waitFor(() => expect(asked()).toContain("INMOT,IPLAD"));
+    const before = asked().length;
+
+    engine = { ...engine, available: false, parameters: [] };
+    shown = { custom: false, panels: [{ name: "Motor", parameters: ["PID_0C"] }] };
+    // Llegan todos seguidos, antes de que la pantalla se entere del primero.
+    act(() => {
+      handle({ type: "car", data: { car: rapid, recognized: false } });
+      handle({ type: "session", data: { ...appState().session, state: "no_cable", modules: [] } });
+      handle({ type: "session", data: { ...appState().session, modules: [] } });
+    });
+    await waitFor(() => expect(asked().slice(before)).toContain("DELETE"));
+
+    engine = { ...engine, available: true, parameters: [entry("PID_0C", "rpm", "Régimen del motor")] };
+    act(() => handle({ type: "session", data: { ...appState().session, modules: [0x01] } }));
+    await waitFor(() => expect(asked()).toContain("PID_0C"));
+    expect(asked().slice(before).filter((a) => a.includes("INMOT"))).toEqual([]);
+  });
+
+  it("una grabación dice de qué coche es, aunque se esté viendo otro", async () => {
+    window.location.hash = "#/vivo/grabacion/3";
+    const summary = {
+      id: 3, name: "Ralentí", startedAt: "2027-01-02T10:00:00+00:00", stoppedAt: "2027-01-02T10:00:10+00:00", durationMs: 10_000,
+      samples: 90, channels: 1, markers: 0, sgbd: "obd2",
+    };
+    fakeService({
+      "GET /api/recordings/3": { summary, car: rapid, channels: [{ parameter: "PID_0C", unit: "rpm", label: "Régimen del motor" }], markers: [] },
+      "GET /api/recordings/3/data?points=3000": { t: [0], series: [[760]], stats: [{ minimum: 760, average: 760, maximum: 760, samples: 90 }] },
+      "GET /api/parameters": catalog(),
+    });
+    render(<App />);
+    hello();
+
+    expect(await screen.findByText(/^Škoda Rapid 1\.2 TSI · .* 90 lecturas$/)).toBeInTheDocument();
   });
 
   it("desconectar a propósito no se cuenta como una pérdida", () => {

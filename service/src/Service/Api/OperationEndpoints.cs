@@ -5,6 +5,7 @@ using ObdCarScan.Service.Operations;
 using ObdCarScan.Service.Session;
 using ObdCarScan.Service.Settings;
 using ObdCarScan.Service.Storage;
+using ObdCarScan.Service.Vehicle;
 
 namespace ObdCarScan.Service.Api;
 
@@ -93,15 +94,15 @@ public static class OperationEndpoints
             return TypedResults.Ok(views.State());
         });
 
-        api.MapGet("/simulator", Results<Ok<SimulatorState>, NotFound> (ICableFactory cable, ServiceOptions options) =>
-            Simulator(cable, options) is { } car
+        api.MapGet("/simulator", Results<Ok<SimulatorState>, NotFound> (ICableFactory cable, CarSelection cars, ServiceOptions options) =>
+            Simulator(cable, cars, options) is { } car
                 ? TypedResults.Ok(new SimulatorState(car.EngineRunning, car.ChargerConnected))
                 : TypedResults.NotFound());
 
         control.MapPut("/simulator", Results<Ok<SimulatorState>, NotFound> (
-            SimulatorChange request, ICableFactory cable, ServiceOptions options) =>
+            SimulatorChange request, ICableFactory cable, CarSelection cars, ServiceOptions options) =>
         {
-            if (Simulator(cable, options) is not { } car)
+            if (Simulator(cable, cars, options) is not { } car)
             {
                 return TypedResults.NotFound();
             }
@@ -112,8 +113,9 @@ public static class OperationEndpoints
         });
     }
 
-    private static CableSimulator.SimulatedCar? Simulator(ICableFactory cable, ServiceOptions options) =>
-        options.Simulate && cable is SimulatorCableFactory simulator ? simulator.Cable.Car : null;
+    /// <summary>El coche simulado que se está viendo, o null si no es un simulador.</summary>
+    private static CableSimulator.SimulatedCar? Simulator(ICableFactory cable, CarSelection cars, ServiceOptions options) =>
+        options.Simulate && cable is SimulatorCableFactory simulator ? simulator.Car(cars.Current) : null;
 
     private static JsonHttpResult<ErrorResponse> ReadOnly(WriteBlockedException e) =>
         TypedResults.Json(new ErrorResponse(e.Message), statusCode: StatusCodes.Status403Forbidden);

@@ -5,6 +5,7 @@ import { VehicleSummary } from "../components/home/VehicleSummary";
 import { ModuleTile } from "../components/ModuleTile";
 import { ScanControls } from "../components/ScanControls";
 import { Notice } from "../components/Badges";
+import { connector } from "../components/status";
 import { km, number, plural, when } from "../lib/format";
 import { href } from "../lib/router";
 import { useStore } from "../state/store";
@@ -12,6 +13,7 @@ import { useResource } from "../state/useResource";
 
 /** La primera vez, por dónde empezar. Desaparece con el primer escaneo. */
 function GettingStarted() {
+  const car = useStore((s) => s.app?.car);
   const profile = useStore((s) => s.app?.profile.available ?? false);
   const simulated = useStore((s) => s.app?.session.simulated ?? false);
   if (simulated) return null;
@@ -21,7 +23,7 @@ function GettingStarted() {
         Para empezar
       </h2>
       <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm">
-        {!profile && (
+        {!profile && car?.needsBmwData && (
           <li>
             En <a className="underline" href={href("conexion")}>Conexión</a>, genera los datos de BMW. Hace falta internet, solo esta vez.
           </li>
@@ -31,7 +33,7 @@ function GettingStarted() {
           qué esperar en cada paso y cuándo parar.
         </li>
         <li>
-          Con el cable y el coche delante, sigue los pasos de <a className="underline" href={href("conexion")}>Conexión</a>.
+          Con el {connector(car)} y el coche delante, sigue los pasos de <a className="underline" href={href("conexion")}>Conexión</a>.
         </li>
       </ol>
       <p className="text-sm text-muted">
@@ -67,6 +69,7 @@ function Totals({ modules }: { modules: ModuleSummary[] }) {
 
 export function Inicio() {
   const { data, error } = useResource<Inventory>("/api/modules");
+  const diesel = useStore((s) => s.app?.car.particulateFilter ?? true);
   if (error) return <Notice tone="text-high">{error}</Notice>;
   if (!data) return <p className="text-muted">Cargando…</p>;
 
@@ -114,10 +117,10 @@ export function Inicio() {
           <ScanControls />
         </section>
       </div>
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className={`grid gap-4 ${diesel ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
         <VehicleSummary />
         <NextServices />
-        <FilterSummary />
+        {diesel && <FilterSummary />}
       </div>
       <section aria-labelledby="modulos">
         <h2 id="modulos" className="label mb-2">

@@ -244,7 +244,7 @@ public sealed class ObdSource(GuardedBus bus) : IDiagnosisSource
                     .Where(p => ObdValues.Pid(p) == pid && answer.Value!.Length >= p.Position + p.Size)
                     .Select(p => ObdData.Value(p, answer.Value))
                     .OfType<LiveValue>()
-                    .Select(v => new EnvironmentValue(pid, v.Parameter.Description, v.Parameter.Unit, v.Raw, v.Value, null)));
+                    .Select(v => new EnvironmentValue(pid, v.Parameter.Description, v.Parameter.Unit, v.Raw, Readable(v), null)));
             }
         }
 
@@ -255,6 +255,9 @@ public sealed class ObdSource(GuardedBus bus) : IDiagnosisSource
             Raw = [.. raw],
         };
     }
+
+    /// <summary>Sin los decimales que solo salen de la escala: 74,1 % y no 74,118 %.</summary>
+    private static double Readable(LiveValue value) => Math.Round(value.Value, value.Parameter.Unit is null or "V" ? 2 : 1);
 
     private SourceResult<byte[]> AskFreezeFrame(byte pid) =>
         Interpret(bus.Read(Engine, ObdRequests.FreezeFrame(pid)), d => ObdData.FreezeFrame(d, pid));

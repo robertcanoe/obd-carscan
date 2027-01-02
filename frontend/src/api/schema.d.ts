@@ -3660,6 +3660,7 @@ export interface components {
         };
         RecordingDetail: {
             summary: components["schemas"]["RecordingSummary"];
+            car: components["schemas"]["CarView"];
             channels: components["schemas"]["RecordingChannel"][];
             markers: components["schemas"]["RecordingMarker"][];
         };

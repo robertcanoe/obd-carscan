@@ -36,7 +36,7 @@ export function Thresholds() {
     <section className="card flex flex-col gap-3">
       <h3 className="label">Límites de aviso</h3>
       <p className="text-sm text-muted">
-        Los pones tú: la aplicación no conoce los de BMW y no inventa ninguno. Se avisa en pantalla y se marca en la
+        Los pones tú: la aplicación no conoce los del fabricante y no inventa ninguno. Se avisa en pantalla y se marca en la
         grabación. Solo se vigilan los parámetros que se estén leyendo.
       </p>
       {list.length === 0 && <p className="text-sm">No hay ninguno.</p>}
@@ -60,7 +60,7 @@ export function Thresholds() {
         ))}
       </ul>
       {!catalog.data?.available ? (
-        <p className="text-sm text-muted">{catalog.data?.problem ?? "Para añadir límites hace falta identificar la DDE."}</p>
+        <p className="text-sm text-muted">{catalog.data?.problem ?? "Para añadir límites hace falta identificar la electrónica del motor."}</p>
       ) : (
         <form
           className="flex flex-wrap items-end gap-2"

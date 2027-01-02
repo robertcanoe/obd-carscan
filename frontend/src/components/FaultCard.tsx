@@ -1,6 +1,7 @@
 import type { Fault } from "../api/types";
 import { href } from "../lib/router";
 import { day, km, number, when } from "../lib/format";
+import { useStore } from "../state/store";
 import { Notice, SeverityBadge, Tag } from "./Badges";
 import { Icon } from "./Icon";
 import { presence } from "./status";
@@ -31,7 +32,7 @@ function History({ fault }: { fault: Fault }) {
   );
 }
 
-function Records({ fault }: { fault: Fault }) {
+function Records({ fault, bmw }: { fault: Fault; bmw: boolean }) {
   const records = [...fault.records].reverse();
   const withValues = records.filter((r) => r.values.length > 0 || r.incomplete);
   if (withValues.length === 0) return null;
@@ -40,7 +41,7 @@ function Records({ fault }: { fault: Fault }) {
       <h4 className="label mb-1">Datos al producirse</h4>
       {withValues.map((record, index) => (
         <table key={index} className="mb-2 w-full text-sm">
-          <caption className="pb-1 text-left text-muted">{km(record.mileageKm)}</caption>
+          {(bmw || record.mileageKm !== null) && <caption className="pb-1 text-left text-muted">{km(record.mileageKm)}</caption>}
           <tbody>
             {record.values.map((value, i) => (
               <tr key={i} className="border-t border-line">
@@ -118,6 +119,35 @@ const hasThreeByteCode = (fault: Fault) => fault.code > 0xffff;
 
 const cause = (fault: Fault) => (fault.symptom?.specific ? fault.symptom : null);
 
+/** Lo que guarda la centralita de cada vez que ha salido. En los demás coches solo se enseña lo que dan. */
+function Counters({ fault, bmw }: { fault: Fault; bmw: boolean }) {
+  const first = fault.records[0]?.mileageKm ?? null;
+  const last = fault.records[fault.records.length - 1]?.mileageKm ?? null;
+  const all: [string, string | null][] = bmw
+    ? [
+        ["Apariciones", fault.frequency === null ? "no disponible" : String(fault.frequency)],
+        ["Primera", fault.records.length > 0 ? km(first) : "no disponible"],
+        ["Última", fault.records.length > 0 ? km(last) : "no disponible"],
+        ["Código P", hasThreeByteCode(fault) ? null : fault.pCode ? fault.pCode.code : fault.withheld ? "sin validar" : "no disponible"],
+      ]
+    : [
+        ["Apariciones", fault.frequency === null ? null : String(fault.frequency)],
+        ["Kilometraje", last === null ? null : km(last)],
+      ];
+  const shown = all.filter((row): row is [string, string] => row[1] !== null);
+  if (shown.length === 0) return null;
+  return (
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
+      {shown.map(([term, value]) => (
+        <div key={term}>
+          <dt className="label">{term}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** El sitio y, si se conoce, la causa concreta; lo que no está traducido se dice. */
 function Title({ fault }: { fault: Fault }) {
   if (!fault.titleUntranslated || !fault.original) return fault.title;
@@ -173,12 +203,11 @@ function Meaning({ fault }: { fault: Fault }) {
 export function FaultCard({ fault, module, engine = false, open = false }: {
   fault: Fault;
   module?: string;
-  /** De la DDE: sus comprobaciones se pueden seguir en vivo. */
+  /** De la electrónica del motor: sus comprobaciones se pueden seguir en vivo. */
   engine?: boolean;
   open?: boolean;
 }) {
-  const first = fault.records[0];
-  const last = fault.records[fault.records.length - 1];
+  const bmw = useStore((s) => s.app?.car.needsBmwData ?? true);
   const specific = cause(fault);
   return (
     <details className="card group" open={open}>
@@ -209,30 +238,17 @@ export function FaultCard({ fault, module, engine = false, open = false }: {
             Lo que pide BMW: <strong className="font-semibold">{URGENCY[fault.urgency]}</strong>.
           </p>
         )}
+        {fault.hint && <p className="text-sm">{fault.hint}</p>}
         {fault.status.warningLamp && (
           <p className="text-sm">Es de las averías que pueden encender un testigo del cuadro.</p>
         )}
+        {fault.status.permanent && (
+          <p className="text-sm">
+            Es permanente: solo la quita el propio coche, cuando comprueba que ya no falla. Ningún aparato puede borrarla.
+          </p>
+        )}
         <Meaning fault={fault} />
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-          <div>
-            <dt className="label">Apariciones</dt>
-            <dd>{fault.frequency ?? "no disponible"}</dd>
-          </div>
-          <div>
-            <dt className="label">Primera</dt>
-            <dd>{first ? km(first.mileageKm) : "no disponible"}</dd>
-          </div>
-          <div>
-            <dt className="label">Última</dt>
-            <dd>{last ? km(last.mileageKm) : "no disponible"}</dd>
-          </div>
-          {!hasThreeByteCode(fault) && (
-            <div>
-              <dt className="label">Código P</dt>
-              <dd>{fault.pCode ? fault.pCode.code : fault.withheld ? "sin validar" : "no disponible"}</dd>
-            </div>
-          )}
-        </dl>
+        <Counters fault={fault} bmw={bmw} />
         {fault.pCode && (
           <p className="text-sm">
             Equivale a {fault.pCode.code}: <Described of={fault.pCode.text} />
@@ -243,9 +259,9 @@ export function FaultCard({ fault, module, engine = false, open = false }: {
             El código P de la DDE no se muestra hasta contrastarlo en el coche (hito 2).
           </Notice>
         )}
-        {fault.detailProblem && <Notice>{fault.detailProblem}</Notice>}
-        <Records fault={fault} />
-        <Knowledge fault={fault} live={engine} />
+        {fault.detailProblem && <Notice tone={bmw ? undefined : "text-muted"}>{fault.detailProblem}</Notice>}
+        <Records fault={fault} bmw={bmw} />
+        {(bmw || engine) && <Knowledge fault={fault} live={engine} />}
         <History fault={fault} />
         {fault.rawDetail && (
           <details className="text-xs text-muted">

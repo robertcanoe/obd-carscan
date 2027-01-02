@@ -61,7 +61,7 @@ export function Grabacion({ id }: { id: string }) {
 
   if (detail.error) return <Notice tone="text-high">{detail.error}</Notice>;
   if (!detail.data) return <p className="text-muted">Cargando…</p>;
-  const { summary } = detail.data;
+  const { summary, car } = detail.data;
 
   return (
     <div className="flex flex-col gap-4">
@@ -72,8 +72,8 @@ export function Grabacion({ id }: { id: string }) {
         </button>
       </div>
       <p className="text-sm text-muted">
-        {when(summary.startedAt)} · {elapsed(summary.durationMs)} · {summary.samples.toLocaleString("es-ES")} lecturas ·
-        variante {summary.sgbd}
+        {car.name} · {when(summary.startedAt)} · {elapsed(summary.durationMs)} · {summary.samples.toLocaleString("es-ES")} lecturas
+        {car.needsBmwData && ` · variante ${summary.sgbd}`}
       </p>
       <a className="text-sm underline" href={href("vivo", "grabaciones")}>
         Todas las grabaciones

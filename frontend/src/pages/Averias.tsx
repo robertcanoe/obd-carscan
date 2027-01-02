@@ -8,6 +8,7 @@ import { ScanControls } from "../components/ScanControls";
 import { ScanNote } from "../components/ScanNote";
 import { presence, SEVERITY } from "../components/status";
 import { hex, number, plural, when } from "../lib/format";
+import { useStore } from "../state/store";
 import { useResource } from "../state/useResource";
 
 /** El mismo aviso que da el servicio mientras se escanea. */
@@ -38,6 +39,7 @@ function Rules() {
 function FaultList() {
   const faults = useResource<ModuleFault[]>("/api/faults");
   const inventory = useResource<Inventory>("/api/modules");
+  const engine = useStore((s) => s.app?.car.engineAddress);
   const [level, setLevel] = useState<SeverityLevel | "">("");
   const [module, setModule] = useState("");
   const [onlyPresent, setOnlyPresent] = useState(false);
@@ -113,7 +115,7 @@ function FaultList() {
               key={`${entry.address}-${entry.fault.code}`}
               fault={entry.fault}
               module={entry.moduleName}
-              engine={entry.address === 0x12}
+              engine={entry.address === engine}
             />
           ))}
         </>

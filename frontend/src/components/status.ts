@@ -1,4 +1,4 @@
-import type { CableVerdict, FaultStatus, ModuleSummary, Session, SeverityLevel, StoredCableCheck } from "../api/types";
+import type { CableVerdict, Car, FaultStatus, ModuleSummary, Session, SeverityLevel, StoredCableCheck } from "../api/types";
 import { plural } from "../lib/format";
 import type { IconName } from "./Icon";
 
@@ -23,6 +23,9 @@ export const CABLE_VERDICT: Record<CableVerdict, Appearance> = {
   no_echo: { icon: "circle", label: "Sin corriente", tone: "text-medium" },
   interrupted: { icon: "dash", label: "Sin terminar", tone: "text-muted" },
 };
+
+/** Con qué se conecta cada coche: los BMW, con un cable; el Škoda, con un adaptador. */
+export const connector = (car: Car | undefined) => (car?.cable === "obd" ? "adaptador" : "cable");
 
 /** Con este resultado ya se puede leer con el cable. */
 export const cablePassed = (check: StoredCableCheck | undefined) =>
@@ -63,11 +66,12 @@ export function moduleAppearance(module: ModuleSummary): Appearance {
   }
 }
 
-export function describeSession(session: Session | undefined): Appearance {
+export function describeSession(session: Session | undefined, car?: Car): Appearance {
+  const thing = connector(car);
   switch (session?.state) {
     case "connected": {
       const others = session.modules.length - 1;
-      const main = session.modules.includes(0x12) ? "DDE" : "centralitas";
+      const main = !session.modules.includes(car?.engineAddress ?? 0x12) ? "centralitas" : thing === "cable" ? "DDE" : "motor";
       return {
         icon: "dot",
         label: others > 0 ? `Conectado · ${main}, ${others} más` : `Conectado · ${main}`,
@@ -81,11 +85,15 @@ export function describeSession(session: Session | undefined): Appearance {
         tone: "text-medium",
       };
     case "cable_ready":
-      return { icon: "circle", label: "Cable en el USB, sin respuesta del coche", tone: "text-medium" };
+      return {
+        icon: "circle",
+        label: `${thing === "cable" ? "Cable" : "Adaptador"} en el USB, sin respuesta del coche`,
+        tone: "text-medium",
+      };
     case "cable_blocked":
-      return { icon: "triangle", label: "El cable no se puede abrir", tone: "text-high" };
+      return { icon: "triangle", label: `El ${thing} no se puede ${thing === "cable" ? "abrir" : "usar"}`, tone: "text-high" };
     default:
       // Sin haber pedido la conexión no se sabe si hay cable: decir que falta confundiría.
-      return { icon: "dash", label: session?.wantsConnection ? "Sin cable" : "Sin conectar", tone: "text-muted" };
+      return { icon: "dash", label: session?.wantsConnection ? `Sin ${thing}` : "Sin conectar", tone: "text-muted" };
   }
 }
