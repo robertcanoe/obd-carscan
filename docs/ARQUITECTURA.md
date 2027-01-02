@@ -7,6 +7,7 @@ Cómo está hecho OBD CarScan por dentro y por qué. Para compilarlo, probarlo y
 - [Los coches](#los-coches)
 - [De un botón al coche](#de-un-botón-al-coche)
 - [El cable](#el-cable)
+- [El adaptador](#el-adaptador)
 - [De unos bytes a una avería](#de-unos-bytes-a-una-avería)
 - [En vivo](#en-vivo)
 - [Datos guardados](#datos-guardados)
@@ -29,14 +30,18 @@ flowchart LR
         G[GuardedBus<br/>política y movimiento]
         E[EdiabasBus<br/>última lista de lecturas]
         L[EdiabasLib]
+        A[AdapterBus<br/>última lista de lecturas]
     end
     D[(Tus datos<br/>SQLite)]
     P[(Perfil con las<br/>tablas de BMW)]
-    C[Centralitas<br/>del coche]
+    C[Centralitas<br/>de un BMW]
+    S[Centralitas<br/>del Škoda]
     UI <--> API
     API --> W
     W --> G --> E --> L
     L <-->|cable K+DCAN| C
+    G --> A
+    A <-->|adaptador OBD| S
     API <--> D
     P --> W
 ```
@@ -46,33 +51,35 @@ flowchart LR
 ```text
 service/
 ├── src/Diagnostics/   Coches, protocolos, averías, perfil y política de solo lectura. No conoce el cable ni la red
-├── src/Engine/        El puerto serie y EdiabasLib
+├── src/Engine/        El puerto serie, EdiabasLib y el adaptador OBD
 ├── src/Service/       API, escaneos, valores en vivo, mantenimiento, informes y base de datos
-├── tools/             Simulador, perfil inventado, generador del perfil y puente para el cable emulado
+├── tools/             Simulador, perfil inventado, generador del perfil y puente para el cable y el adaptador emulados
 ├── tests/             Pruebas del servicio
 └── vendor/            EdiabasLib, sin modificar
 frontend/
 ├── src/               La interfaz
 ├── e2e/               Recorridos en el navegador, con el simulador
-├── rehearsal/         Ensayo del programa instalado, con un cable emulado
+├── rehearsal/         Ensayo del programa instalado, con un cable y un adaptador emulados
 └── capturas/          Las capturas de esta documentación
-data/                  Traducciones propias, fichas de causas y reglas de lo que se puede pedir
+data/                  Traducciones y textos propios, fichas de causas y reglas de lo que se puede pedir
 packaging/             Instalador y notas de los paquetes
 scripts/               Paquetes y comprobaciones del repositorio
 ```
 
 ## Los coches
 
-Cada coche es un `CarModel`: sus centralitas, su forma de hablar y a quién se le pide el bastidor. La interfaz recibe la lista del servicio, así que uno nuevo aparece solo en el selector.
+Cada coche es un `CarModel`: con qué se conecta, sus centralitas, su forma de hablar, a quién se le pide el bastidor y cómo se llaman sus valores en vivo. La interfaz recibe la lista del servicio, así que uno nuevo aparece solo en el selector.
 
-| | Serie E | Serie F |
-| --- | --- | --- |
-| Protocolo | KWP2000 (`KwpSource`) | UDS, ISO 14229 (`UdsSource`) |
-| Código de avería | Dos bytes | Tres bytes |
-| Valores en vivo | Varios a la vez, con una lista temporal | De uno en uno |
-| Hoy | 320d E90 | 318d F31 |
+| | BMW serie E | BMW serie F | Škoda |
+| --- | --- | --- | --- |
+| Se conecta con | Cable K+DCAN | Cable K+DCAN | Adaptador OBD |
+| Protocolo | KWP2000 (`KwpSource`) | UDS, ISO 14229 (`UdsSource`) | El motor, OBD-II; las demás, UDS (`ObdSource`) |
+| Código de avería | Dos bytes | Tres bytes | `P0171` en el motor; un número en las demás |
+| Valores en vivo | Varios a la vez, con una lista temporal | De uno en uno | De seis en seis |
+| Sus tablas | El perfil | El perfil | `data/obd`, dentro del programa |
+| Hoy | 320d E90 | 318d F31 | Rapid 1.2 TSI |
 
-Los dos cumplen `IDiagnosisSource`, y el resto del programa no distingue uno de otro. En [Añadir otro coche](AMPLIAR.md) está qué hay que tocar para sumar uno.
+Los tres cumplen `IDiagnosisSource`, y el resto del programa no distingue uno de otro. En [Añadir otro coche](AMPLIAR.md) está qué hay que tocar para sumar uno.
 
 ## De un botón al coche
 
@@ -111,6 +118,17 @@ sequenceDiagram
 
 `SystemPortInterface` corrige por encima dos cosas del puerto serie que encontró el ensayo con el cable emulado: desenchufarlo a mitad de una respuesta dejaba el programa esperando para siempre, y con el ordenador ocupado se perdían respuestas que habían llegado bien.
 
+## El adaptador
+
+`AdapterBus` hace lo mismo que `EdiabasBus` para un coche con adaptador OBD: es la última puerta, y solo deja pasar lecturas conocidas. Le habla al adaptador con órdenes de texto, las de un OBDLink o un ELM327:
+
+1. Escribe la petición **sin darle paso** y espera el eco. Si no es letra por letra lo que ha escrito, cierra la línea de forma que el adaptador la rechace y vuelve a empezar.
+2. Le da paso. El adaptador la manda a la red del coche y escribe cada trama de la respuesta.
+3. `IsoTpReader` junta las tramas. Si falta, sobra o se repite alguna, no vale nada de la respuesta.
+4. Con la respuesta entera, lo interrumpe para no esperar a que termine de escuchar.
+
+Al conectar se le reinicia, se prueba que acepta todas las órdenes que hacen falta y se le pregunta qué es. Después se mira el **bastidor**: a la norma OBD-II contesta cualquier coche, y lo de otro no se puede guardar como si fuera de este.
+
 ## De unos bytes a una avería
 
 1. La centralita dice quién es. `VariantResolver` busca su **variante** en el perfil. Si hay dos posibles no elige: queda sin identificar.
@@ -118,6 +136,8 @@ sequenceDiagram
 3. `Translations` le pone el texto en español. Cada traducción guarda la huella del original: si el alemán cambia, deja de usarse.
 4. `KnowledgeBase` añade la **ficha de causas**, si la hay para ese código en esa variante.
 5. `SeverityRule` le da una gravedad orientativa.
+
+En el Škoda no hay variantes que buscar: `ObdTables` tiene los códigos estándar con su texto en español, y del resto de sus averías solo se sabe el número.
 
 El **perfil** es una base de datos que se genera en cada ordenador a partir de una fuente pública fijada por su suma SHA-256. [De dónde sale cada dato](DATOS.md).
 
@@ -153,4 +173,4 @@ Puede haber varias ventanas abiertas, pero solo una tiene el control. Los docume
 
 ## El simulador
 
-`SimulatedCable` se hace pasar por el puerto serie, con un coche detrás que contesta byte a byte, también mal: tarde, a medias o con la suma equivocada. Por eso el modo `--simulate` y las pruebas pasan por el mismo código que usará el cable de verdad.
+`SimulatedCable` se hace pasar por el puerto serie, con un BMW detrás que contesta byte a byte, también mal: tarde, a medias o con la suma equivocada. `SimulatedAdapter` hace de OBDLink EX con el Škoda detrás: repite cada letra, sigue escuchando después de contestar y puede oír una letra por otra. Por eso el modo `--simulate` y las pruebas pasan por el mismo código que usarán el cable y el adaptador de verdad.

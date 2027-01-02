@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala OBD CarScan en tu carpeta personal y prepara Linux para el cable K+DCAN.
+# Instala OBD CarScan en tu carpeta personal y prepara Linux para el cable K+DCAN y el adaptador OBDLink.
 #
 #   ./instalar.sh            instala o actualiza
 #   ./instalar.sh --quitar   desinstala el programa (los datos se conservan)
@@ -65,7 +65,7 @@ cat > "$acceso" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=OBD CarScan
-Comment=Diagnóstico del BMW 320d E90 y del 318d F31
+Comment=Diagnóstico del BMW 320d E90, el 318d F31 y el Škoda Rapid 1.2 TSI
 Exec="$programa/obd-carscan" --menu
 Icon=$programa/wwwroot/favicon.svg
 Terminal=true
@@ -74,7 +74,7 @@ DESKTOP
 
 if ! cmp -s "$aqui/99-kdcan.rules" "$regla"; then
     echo
-    echo "Voy a poner la latencia del cable a 1 ms con una regla de udev en $regla (pide tu contraseña)."
+    echo "Voy a poner la latencia del cable, o del adaptador, a 1 ms con una regla de udev en $regla (pide tu contraseña)."
     sudo install -m 0644 "$aqui/99-kdcan.rules" "$regla"
     sudo udevadm control --reload
     # También para un cable que ya estuviera enchufado.
@@ -86,10 +86,10 @@ en_dialout() { tr ' ' '\n' | grep -qx dialout; }
 reiniciar=no
 if ! getent group dialout > /dev/null; then
     echo
-    echo "Este sistema no tiene el grupo dialout: mira de qué grupo es el cable con «ls -l /dev/ttyUSB0» y añádete a él."
+    echo "Este sistema no tiene el grupo dialout: mira de qué grupo es el puerto con «ls -l /dev/ttyUSB0» y añádete a él."
 elif ! id -nG "$usuario" | en_dialout; then
     echo
-    echo "Voy a añadirte al grupo dialout para que puedas abrir el cable (pide tu contraseña)."
+    echo "Voy a añadirte al grupo dialout para que puedas abrir el cable o el adaptador (pide tu contraseña)."
     sudo usermod -aG dialout "$usuario"
     reiniciar=si
 elif ! id -nG | en_dialout; then
@@ -101,6 +101,6 @@ echo
 echo "Instalado. Ábrelo desde el menú de aplicaciones («OBD CarScan») o con: $orden"
 if [ "$reiniciar" = si ]; then
     echo
-    echo "IMPORTANTE: reinicia el ordenador antes de usar el cable. Hasta entonces no tendrás permiso para abrirlo"
+    echo "IMPORTANTE: reinicia el ordenador antes de conectar nada. Hasta entonces no tendrás permiso para abrir el puerto"
     echo "(cerrar la sesión no siempre basta). El resto de la aplicación ya funciona."
 fi

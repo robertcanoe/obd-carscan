@@ -1,26 +1,29 @@
 OBD CarScan para Linux (x86-64)
 ================================
 
-Diagnóstico para el coche propio y, poco a poco, para los de familiares y amigos. Hoy conoce dos: el BMW 320d E90 y el
-BMW 318d F31. No hace falta instalar .NET ni Node.
+Diagnóstico para el coche propio y, poco a poco, para los de familiares y amigos. Hoy conoce tres: el BMW 320d E90, el
+BMW 318d F31 y el Škoda Rapid 1.2 TSI. No hace falta instalar .NET ni Node.
 
 Instalar (desde la carpeta descomprimida):
 
     ./instalar.sh
 
-Copia el programa a ~/.local/lib/obd-carscan, crea el acceso «OBD CarScan», pone la latencia del cable a
-1 ms y te añade al grupo dialout. Si te añade, lo dice: reinicia el ordenador antes de usar el cable. Las
-siguientes veces no hace falta reiniciar.
+Copia el programa a ~/.local/lib/obd-carscan, crea el acceso «OBD CarScan», pone la latencia del cable o
+del adaptador a 1 ms y te añade al grupo dialout. Si te añade, lo dice: reinicia el ordenador antes de
+conectar nada. Las siguientes veces no hace falta reiniciar.
+
+Los BMW se leen con un cable K+DCAN con chip FTDI; el Škoda, con un adaptador OBDLink EX. Lo de uno no
+sirve para el otro.
 
 Actualizar: cierra el programa y ejecuta el ./instalar.sh del paquete nuevo. Tus datos se conservan. Si vienes de la 2.1 o
-anterior, vuelve a pulsar «Generar perfil» en «Conexión»: los datos de BMW de antes solo tenían el E90.
+anterior, pulsa «Generar los datos» en «Conexión»: los datos de BMW de antes solo tenían el E90.
 Desinstalar: ./instalar.sh --quitar
 
 Probarlo sin instalar:     ./app/obd-carscan
 Conocerlo sin cable:       ./app/obd-carscan --simulate
 
 Al abrirlo se abre el navegador. En «Conexión», sigue los pasos en orden. La primera vez con el coche, lee antes
-PRIMERA_CONEXION.md. Para cerrarlo: Ajustes, «Cerrar OBD CarScan», o cierra su terminal.
+PRIMERA_CONEXION.md (con un BMW) o PRIMERA_CONEXION_SKODA.md. Para cerrarlo: Ajustes, «Cerrar OBD CarScan», o cierra su terminal.
 
 Los documentos están también dentro de la aplicación, en «Ayuda»: manual (MANUAL.md), por qué no escribe nada en
 el coche (SOLO_LECTURA.md) y qué se ha verificado y cómo (VERIFICACION.md).

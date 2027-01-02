@@ -31,6 +31,21 @@ que entra, y con él se decidió cómo se añade uno:
 El F31 habla UDS (ISO 14229) y numera sus averías con tres bytes; el E90, KWP2000 y dos. Las lecturas de cada uno están en
 [Solo lectura](SOLO_LECTURA.md), y no hay ninguna escritura para el F31.
 
+## Un coche de otra marca
+
+El Škoda Rapid 1.2 TSI es el tercero, y el primero que no es un BMW:
+
+| Se pensó en | Se ha hecho | Por qué |
+|---|---|---|
+| Leerlo con el mismo cable | Otro aparato, un adaptador OBDLink EX | El cable K+DCAN solo manda y oye las direcciones que usa BMW, y a muchos ELM327 baratos les faltan órdenes |
+| Otra interfaz como VCDS u OBDeleven | El OBDLink EX | Sus aparatos solo trabajan con sus propios programas. El OBDLink tiene las órdenes publicadas |
+| Programar también el protocolo antiguo del grupo (TP 2.0) | No, de momento | Los Rapid con este motor llevan, hasta donde se sabe, la electrónica nueva, que usa UDS. Si el tuyo no, se verá al conectarlo |
+| Un perfil que generar, como en los BMW | Tablas dentro del programa | Todo lo que se sabe de él es público: la norma OBD-II y textos propios |
+| Buscar en internet qué significa cada número de avería de sus centralitas | Enseñar el número y decir que no es público | Las listas que circulan no dicen de dónde salen. Un texto equivocado lleva a cambiar una pieza buena |
+| Reconocerlo por su electrónica, como a los BMW | Por el bastidor | A la norma OBD-II contesta el motor de cualquier coche |
+| Cambiar solo de coche si contesta otro | Soltar el adaptador y no leer nada | Con ese adaptador no hay otro coche conocido al que cambiar, y lo leído quedaría guardado como si fuera del Škoda |
+| Llamar «sin averías» a lo que no sale | Decir qué centralitas no han contestado | De un coche del que no hay escaneos publicados no se sabe cuáles lleva |
+
 ## Solo lectura
 
 La aplicación nació con una escritura, borrar averías, protegida con condiciones. Hoy está **cerrada**: primero hay que
@@ -69,6 +84,18 @@ lecturas. El cierre no es un ajuste: solo se abre cambiando el código ([cómo f
 | Culpar al cable en cuanto falla el puerto | Esperar hasta dos segundos por si desaparece | Al desenchufarlo, el puerto falla un instante antes de irse, y en ese hueco se decía que el cable no era de fiar |
 | Probarlo con el cable cuando llegue | Un ensayo repetible (`frontend/rehearsal`) con el programa instalado y un chip FTDI emulado | Los fallos del puerto, de los permisos y del instalador no aparecen con el simulador, que no usa un puerto de verdad |
 
+## El adaptador
+
+| Se pensó en | Se ha hecho | Por qué |
+|---|---|---|
+| Usar EdiabasLib también con él | Un programa propio y pequeño que le habla (`AdapterBus`) | EdiabasLib solo lee otras marcas con adaptadores que llevan su propio firmware |
+| Quitarle el eco, como hacen casi todos los programas | Dejárselo y comprobarlo letra a letra antes de darle paso | Entre el ordenador y el adaptador no hay suma de comprobación. Es lo que impide que una letra estropeada convierta una lectura en otra cosa |
+| Que junte él las respuestas largas | Juntarlas en la aplicación | Así se ve si falta, sobra o se repite una trama. Con una sola fuera de sitio no vale nada de la respuesta |
+| Que busque él solo el protocolo del coche | Decírselo | Al buscarlo manda peticiones por su cuenta |
+| Esperar a que termine de escuchar | Interrumpirlo en cuanto llega la respuesta | Sigue escuchando un segundo por si contesta alguien más: cada valor en vivo tardaría eso |
+| Dar por bueno el que se anuncia como ELM327 | Probar todas las órdenes que hacen falta al conectar | Muchas copias dicen ser una versión que no son |
+| Nada sobre los OBDLink que fallan | Avisar si el tuyo puede ser uno | El fabricante lo reconoce para una revisión y unos números de serie, y el adaptador dice los dos |
+
 ## Tráfico hacia el coche
 
 - **Contacto quitado:** no había límite. La aplicación podía enviar unas 1.900 peticiones por hora e impedir
@@ -76,7 +103,8 @@ lecturas. El cierre no es un ajuste: solo se abre cambiando el código ([cómo f
 - **En marcha:** al conectar se buscaban todas las centralitas, también tras un mal contacto del cable. Ahora solo se
   habla con la DDE; lo demás lo pides tú y con el coche parado. El bus de la aplicación (`GuardedBus`) rechaza lo que
   no cumpla esto, venga de donde venga.
-- **Solo lo documentado:** a cada módulo se le piden únicamente los servicios que describen sus tablas.
+- **Solo lo documentado:** a cada módulo se le piden únicamente los servicios que describen sus tablas; en el Škoda, los de la norma
+  OBD-II al motor y cinco lecturas de UDS a las demás.
 
 ## El programa
 
@@ -105,7 +133,8 @@ Solo se resuelve con el coche delante:
 - Qué variante de DDE lleva cada uno. En el E90 se espera `d71n47c0`; si es otra, puede no haber valores en vivo. En el F31 se
   esperan tres posibles.
 - Si las centralitas del F31 contestan como las del coche de la grabación, que es más moderno.
+- Qué centralitas del Škoda contestan, si alguna usa todavía el protocolo antiguo y si el motor da el kilometraje.
 - Qué valores da el borne 15 (`T15_stRaw`) del E90 con el contacto puesto: por eso el contacto lo confirmas tú.
 - Cuánto difieren las dos tensiones de su DDE, y si los límites elegidos son cómodos en la práctica.
 - Si el orden de los datos del detalle de una avería de su DDE es el que se supone.
-- La velocidad real de lectura con el cable.
+- La velocidad real de lectura con el cable y con el adaptador.

@@ -6,7 +6,8 @@
 | --- | --- |
 | [Recorrido por las pantallas](PANTALLAS.md) | Qué hay en cada una, con capturas |
 | [Manual de uso](MANUAL.md) | Instalar, conectar, leer una avería, grabar, y qué hacer si algo falla |
-| [Primera conexión con el coche](PRIMERA_CONEXION.md) | Desde que llega el cable hasta saber si te puedes fiar de lo que lee |
+| [Primera conexión con un BMW](PRIMERA_CONEXION.md) | Desde que llega el cable hasta saber si te puedes fiar de lo que lee |
+| [Primera conexión con el Škoda](PRIMERA_CONEXION_SKODA.md) | Lo mismo, con su adaptador |
 | [Qué está verificado, y cómo](VERIFICACION.md) | En qué se apoya cada función, y lo que solo se sabrá en el coche |
 | [Solo lectura](SOLO_LECTURA.md) | Cada petición que se envía al coche y los cierres que impiden escribir |
 

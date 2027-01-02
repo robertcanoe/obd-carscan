@@ -7,6 +7,7 @@ import type { Plugin } from "vite";
 export const DOCUMENTS = [
   ["manual", "MANUAL.md"],
   ["primera-conexion", "PRIMERA_CONEXION.md"],
+  ["primera-conexion-skoda", "PRIMERA_CONEXION_SKODA.md"],
   ["solo-lectura", "SOLO_LECTURA.md"],
   ["verificacion", "VERIFICACION.md"],
   ["datos", "DATOS.md"],

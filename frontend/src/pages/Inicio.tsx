@@ -29,8 +29,10 @@ function GettingStarted() {
           </li>
         )}
         <li>
-          Lee <a className="underline" href={href("ayuda", "primera-conexion")}>la primera conexión con el coche</a>: qué mirar antes,
-          qué esperar en cada paso y cuándo parar.
+          Lee{" "}
+          <a className="underline" href={href("ayuda", car?.cable === "obd" ? "primera-conexion-skoda" : "primera-conexion")}>
+            la primera conexión con el coche
+          </a>: qué mirar antes, qué esperar en cada paso y cuándo parar.
         </li>
         <li>
           Con el {connector(car)} y el coche delante, sigue los pasos de <a className="underline" href={href("conexion")}>Conexión</a>.

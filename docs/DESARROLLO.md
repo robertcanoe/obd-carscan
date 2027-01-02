@@ -21,7 +21,7 @@ dotnet run --project service/src/Service -c Release -- --simulate
 
 | Opción | Qué hace |
 | --- | --- |
-| `--simulate` | Dos coches inventados, sin cable |
+| `--simulate` | Tres coches inventados, sin cable |
 | `--port N` | Puerto local; por defecto, 8720 |
 | `--data RUTA` | Carpeta de datos |
 | `--profile RUTA` | Perfil con los datos de BMW |
@@ -47,7 +47,7 @@ Queda en `artifacts/`, con su propio .NET. `--smoke` lo arranca y comprueba que 
 | Recorridos en el navegador, con accesibilidad WCAG AA | `pnpm e2e`, o `pnpm e2e:firefox`. Antes, `pnpm build` y `dotnet build -c Release` de `service/src/Service` y `service/tools/DemoData` |
 | Instalador y comprobaciones del repositorio | `python3 -m unittest discover -s scripts` |
 | Que no se cuele nada de BMW ni un bastidor | `python3 scripts/check_repo.py` |
-| El programa instalado, con un cable emulado | `pnpm rehearsal` ([cómo se prepara](../frontend/rehearsal/README.md)) |
+| El programa instalado, con un cable y un adaptador emulados | `pnpm rehearsal` ([cómo se prepara](../frontend/rehearsal/README.md)) |
 
 Usan un perfil inventado: no hace falta ningún dato de BMW.
 
@@ -66,7 +66,7 @@ En cada *push*:
 
 ## Versiones
 
-Tres números, como **2.2.0**: principal, novedades y arreglos. El [historial](../CHANGELOG.md) explica cuándo sube cada uno.
+Tres números, como **2.3.0**: principal, novedades y arreglos. El [historial](../CHANGELOG.md) explica cuándo sube cada uno.
 
 Para publicar una:
 
@@ -98,12 +98,12 @@ En la ficha de una avería se deja fuera la línea con el texto original de BMW,
 
 ## Documentos de la aplicación
 
-`frontend/build/docs.ts` convierte siete de estas páginas al compilar y las mete en **Ayuda**. En ellas no puede haber imágenes ni enlaces a páginas que no estén en esa lista: la compilación y las pruebas fallan si las hay.
+`frontend/build/docs.ts` convierte ocho de estas páginas al compilar y las mete en **Ayuda**. En ellas no puede haber imágenes ni enlaces a páginas que no estén en esa lista: la compilación y las pruebas fallan si las hay.
 
 ## Normas
 
 - El código y los commits, en inglés; la interfaz, los comentarios y la documentación, en español.
-- **Solo lectura.** Una petición nueva al coche tiene que ser de lectura y pasar por `HardLimits`.
-- Ni ficheros ni textos de BMW, ni bastidores, tampoco en las pruebas ni en una captura.
+- **Solo lectura.** Una petición nueva al coche tiene que ser de lectura y pasar por `HardLimits` o, en un coche con adaptador, por `ObdRequests`.
+- Ni ficheros ni textos de BMW ni del grupo Volkswagen, ni bastidores, tampoco en las pruebas ni en una captura.
 - Lo que no se ha comprobado en un coche se dice.
 - Sin dependencias nuevas sin una razón. EdiabasLib obliga a la licencia GPL-3.0.

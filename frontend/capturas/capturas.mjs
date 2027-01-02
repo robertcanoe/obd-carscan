@@ -119,11 +119,18 @@ await pagina.getByRole('button', { name: 'Salir del modo conducción' }).click()
 await ir('Conexión')
 await captura('conexion')
 
-// El segundo coche.
+// El coche de otra marca, y una avería de la que solo se sabe el número.
 await ir('Inicio')
-await elegir('318d F31')
+await elegir('Rapid 1.2 TSI')
 await escanear()
 await captura('otro-coche')
+await ir('Averías')
+const numero = pagina.locator('details.card').filter({ hasText: '10099221' }).first()
+await numero.locator('summary').first().click()
+await captura('numero', async () => {
+  const c = await numero.boundingBox()
+  return { x: c.x - 12, y: c.y + (await pagina.evaluate(() => window.scrollY)) - 12, width: c.width + 24, height: c.height + 24 }
+})
 
 const icono = imagen(join(RAIZ, 'frontend/public/favicon.svg'))
 for (const [tema, claro] of TEMAS) {

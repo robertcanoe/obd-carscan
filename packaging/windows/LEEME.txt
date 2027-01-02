@@ -1,16 +1,17 @@
 OBD CarScan para Windows (x64)
 ==============================
 
-Diagnóstico para el coche propio y, poco a poco, para los de familiares y amigos. Hoy conoce dos: el BMW 320d E90 y el
-BMW 318d F31. No hace falta instalar .NET ni Node. Descomprime la carpeta y ejecuta app\obd-carscan.exe: se abre el
-navegador.
+Diagnóstico para el coche propio y, poco a poco, para los de familiares y amigos. Hoy conoce tres: el BMW 320d E90, el
+BMW 318d F31 y el Škoda Rapid 1.2 TSI. No hace falta instalar .NET ni Node. Descomprime la carpeta y
+ejecuta app\obd-carscan.exe: se abre el navegador.
 
-Antes de usar el cable K+DCAN (FTDI): Administrador de dispositivos, Puertos, «USB Serial Port»,
+Los BMW se leen con un cable K+DCAN con chip FTDI; el Škoda, con un adaptador OBDLink EX. Antes de usar
+cualquiera de los dos: Administrador de dispositivos, Puertos, «USB Serial Port»,
 Propiedades, Configuración de puerto, Opciones avanzadas: temporizador de latencia en 1 ms.
 
 Conocerlo sin cable:  app\obd-carscan.exe --simulate
 Para cerrarlo, cierra su ventana o pulsa Ctrl+C.
 
-El destino principal es Linux. En Windows se comprueba que arranca; con un cable real no se ha probado.
+El destino principal es Linux. En Windows se comprueba que arranca; con un cable o un adaptador reales no se ha probado.
 
 Manual de uso: MANUAL.md. Por qué no escribe nada en el coche: SOLO_LECTURA.md.

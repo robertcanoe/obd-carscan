@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LINUX = ROOT / "packaging/linux"
-RESTART = "reinicia el ordenador antes de usar el cable"
+RESTART = "reinicia el ordenador antes de conectar nada"
 
 FAKES = {
     # Runs what it is given, except for the rule, which goes to a folder of the test.

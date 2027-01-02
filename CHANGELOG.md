@@ -1,12 +1,35 @@
 # Historial de versiones
 
-Cada versión lleva tres números, como **2.2.0**:
+Cada versión lleva tres números, como **2.3.0**:
 
 - El primero cambia si la aplicación se rehace.
 - El segundo, cuando trae algo nuevo.
 - El tercero, cuando solo mejora o arregla lo que ya había.
 
-La ves en la primera línea de la terminal al abrirla. Ninguna se ha probado todavía con un cable real ni en un coche: [qué está verificado, y cómo](https://github.com/robertcanoe/obd-carscan/blob/main/docs/VERIFICACION.md).
+La ves en la primera línea de la terminal al abrirla. Ninguna se ha probado todavía con un cable ni un adaptador reales, ni en un coche: [qué está verificado, y cómo](https://github.com/robertcanoe/obd-carscan/blob/main/docs/VERIFICACION.md).
+
+## 2.3.0 · 2 de enero de 2027
+
+Entra el primer coche de otra marca.
+
+Nuevo:
+
+- **El tercer coche:** el Škoda Rapid 1.2 TSI (2017), con un adaptador **OBDLink EX** por USB. El cable K+DCAN solo habla con BMW.
+- De su motor se leen las averías, con su significado en español y los datos del momento, y los valores en vivo que diga tener. De las demás centralitas, cuáles contestan, su pieza y sus averías, **con su número**: el grupo Volkswagen no publica qué significan, y la aplicación lo dice.
+- Se dice también qué centralitas no han contestado. Hasta conectarlo no se sabe cuáles lleva.
+- **Solo lee el coche que es.** Al conectar el adaptador mira el bastidor: si está en otro coche, lo suelta y no guarda nada.
+- **Comprobación del adaptador**, con cientos de lecturas, como la del cable. Y un aviso si tu OBDLink EX puede ser de los que el fabricante reconoce con un fallo.
+- 34 fichas de causas de un motor de gasolina con turbo.
+- Una [hoja de primera conexión](https://github.com/robertcanoe/obd-carscan/blob/main/docs/PRIMERA_CONEXION_SKODA.md) para él.
+
+Arreglos:
+
+- El informe de conexión cuenta solo lo enviado al coche elegido. Antes sumaba lo de todos.
+- Una grabación se exporta siempre a nombre de su coche, aunque estés viendo otro.
+- Al cambiar de coche ya no se ve ni un instante lo del anterior.
+- Los documentos llaman a cada botón por su nombre: los datos de BMW se preparan con **Generar los datos**.
+
+Los dos BMW se leen igual que antes. Al actualizar desde la 2.2.0 no hay que generar nada.
 
 ## 2.2.0 · 28 de diciembre de 2026
 
@@ -26,7 +49,7 @@ Arreglos:
 - Si se desenchufa el cable mientras se comprueba, ya no se dice que no es de fiar.
 - Una tensión de batería antigua se sigue leyendo bien en la cabecera.
 
-Al actualizar, vuelve a pulsar **Generar perfil** en Conexión: los datos de BMW de antes solo tenían el E90.
+Al actualizar, vuelve a pulsar **Generar los datos** en Conexión: los datos de BMW de antes solo tenían el E90.
 
 ## 2.1.0 · 23 de diciembre de 2026
 

@@ -12,7 +12,9 @@ const parsed = documents.map((d) => ({ ...d, body: new DOMParser().parseFromStri
 
 group("los documentos de la Ayuda", () => {
   it("están todos, con su título y su texto", () => {
-    expect(documents.map((d) => d.id)).toEqual(["manual", "primera-conexion", "solo-lectura", "verificacion", "datos", "decisiones", "borrado"]);
+    expect(documents.map((d) => d.id)).toEqual([
+      "manual", "primera-conexion", "primera-conexion-skoda", "solo-lectura", "verificacion", "datos", "decisiones", "borrado",
+    ]);
     for (const d of documents) {
       expect(d.title).not.toBe(d.id);
       expect(d.html.length).toBeGreaterThan(500);
@@ -44,8 +46,8 @@ group("los documentos de la Ayuda", () => {
     await userEvent.click(screen.getByRole("link", { name: "Ayuda" }));
     expect(await screen.findByRole("heading", { level: 2, name: "Manual de uso" })).toBeInTheDocument();
     const list = screen.getByRole("navigation", { name: "Documentos" });
-    await userEvent.click(within(list).getByRole("link", { name: "Primera conexión con el coche" }));
-    await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Primera conexión con el coche" })).toBeInTheDocument());
+    await userEvent.click(within(list).getByRole("link", { name: "Primera conexión con un BMW" }));
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Primera conexión con un BMW" })).toBeInTheDocument());
   });
 });
 

@@ -1,11 +1,12 @@
-# Primera conexión con el coche
+# Primera conexión con un BMW
 
 Paso a paso, desde que llega el cable hasta saber si te puedes fiar de lo que lee. **Todo es de lectura**: la aplicación no
 puede borrar ni cambiar nada en el coche ([por qué](SOLO_LECTURA.md)). Reserva una hora, de la que el contacto estará
 puesto unos 15 minutos.
 
-Sirve para los dos coches, el **320d E90** y el **318d F31**, con el mismo cable. Haz la hoja entera con uno y repite los pasos 3
-a 7 con el otro. Si puedes elegir, empieza por el E90: es del que más se sabe.
+Sirve para los dos BMW, el **320d E90** y el **318d F31**, con el mismo cable. Haz la hoja entera con uno y repite los pasos 3
+a 7 con el otro. Si puedes elegir, empieza por el E90: es del que más se sabe. El Škoda se conecta con otro aparato y tiene
+[su propia hoja](PRIMERA_CONEXION_SKODA.md).
 
 ## Para y desconecta si…
 
@@ -18,8 +19,8 @@ Cómo: pulsa «Desconectar», quita el contacto y saca el cable de la toma. Anot
 
 ## Antes de comprar el cable
 
-- **K+DCAN con chip FTDI FT232RL** y conector OBD de 16 patillas. Un ELM327 no sirve.
-- Con **interruptor** entre K y DCAN, o que diga que vale para coches de 2007 en adelante sin tocar nada. Los dos coches usan DCAN.
+- **K+DCAN con chip FTDI FT232RL** y conector OBD de 16 patillas. Ni un ELM327 ni el OBDLink del Škoda sirven.
+- Con **interruptor** entre K y DCAN, o que diga que vale para coches de 2007 en adelante sin tocar nada. Los dos BMW usan DCAN.
 - En un sitio que **admita devoluciones**: hasta acabar esta hoja no sabrás si el cable vale.
 - Nada en el anuncio demuestra que el chip sea auténtico, y tampoco lo demuestra lo que diga Linux: las copias se identifican
   igual. Lo que decide es la «Comprobación del cable», en el coche.
@@ -38,7 +39,7 @@ Cómo: pulsa «Desconectar», quita el contacto y saca el cable de la toma. Anot
 ## 2. En casa, sin el coche
 
 1. Instala la aplicación con `./instalar.sh` y, si lo pide, **reinicia el ordenador**.
-2. Ábrela desde el menú. En **Conexión**, paso 1, pulsa «Generar perfil» (necesita internet).
+2. Ábrela desde el menú. En **Conexión**, paso 1, pulsa «Generar los datos» (necesita internet).
 3. Enchufa el cable **solo al USB**. En unos segundos aparece en el paso 2. Lo esperado:
 
    | Dato | Esperado | Si no |
