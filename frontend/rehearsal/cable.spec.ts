@@ -7,10 +7,18 @@ test.describe.configure({ mode: "serial" });
 
 const PROFILE = "--profile ~/ensayo/perfil.sqlite";
 const DATA = "~/.local/share/obd-carscan";
-/** Las únicas peticiones que puede recibir cada coche, además de preguntarle al motor cuál de los dos es. */
+/** Las únicas peticiones que puede recibir cada BMW, además de preguntarle al motor cuál de los dos es. */
 const READS = {
   e90: /^(ef 1a80|12 22f150|[0-9a-f]{2} (1a80|1802ffff|17[0-9a-f]{4}|222000|221001|221010)|12 2c10([0-9a-f]{4})*)$/,
   f31: /^(df 22f150|12 1a80|[0-9a-f]{2} (22f150|19020c|190[46][0-9a-f]{6}ff|222000)|10 22f190|12 22(f101|[45][0-9a-f]{3}))$/,
+};
+
+/** Lo que puede oír el adaptador del Škoda: sus propias órdenes, que no salen de él, y las lecturas. */
+const ADAPTER = {
+  orders: /^(AT(Z|L0|S1|H1|CAF1|CFC1|SP6|AT1|STFF|RV|FCSD300000|FCSM1|(SH|FCSH|CRA)[0-9A-F]{3})|ST(I|DI|SN))$/,
+  reads: /^(01([0-9A-F]{2}){1,6}|02[0-9A-F]{2}00|03|07|0A|090[24]|22F1(87|89|97)|19022D|1906[0-9A-F]{6}FF)$/,
+  /** Las líneas con las que se cierra lo que ha oído mal: no son ni una cosa ni la otra, y las rechaza. */
+  refused: /^(?!AT|ST).*X$/,
 };
 
 let page: Page;
@@ -98,15 +106,18 @@ const checks = () => page.evaluate(async () => {
   return ((await answer.json()) as { id: number }[])[0]?.id ?? 0;
 });
 
-/** Comprueba el cable y devuelve lo que dice la aplicación. Con el coche callado acaba enseguida, sin llegar a verse el progreso. */
-async function checkCable(): Promise<string> {
+/**
+ * Comprueba el cable, o el adaptador, y devuelve lo que dice la aplicación. Con el coche callado acaba enseguida, sin llegar a verse el
+ * progreso.
+ */
+async function checkCable(at = 4, thing = "cable"): Promise<string> {
   await go("Conexión");
   const before = await checks();
-  await step(4).getByRole("button", { name: "Comprobar el cable" }).click();
+  await step(at).getByRole("button", { name: `Comprobar el ${thing}` }).click();
   await expect.poll(checks, { timeout: 120_000 }).toBeGreaterThan(before);
-  await expect(step(4).getByRole("progressbar")).toHaveCount(0);
+  await expect(step(at).getByRole("progressbar")).toHaveCount(0);
   await pause(500);
-  return step(4).innerText();
+  return step(at).innerText();
 }
 
 test.beforeAll(async ({ browser }) => {
@@ -397,5 +408,97 @@ test("con el 318d F31 enchufado lo reconoce solo, lo lee y tampoco le escribe", 
   cable = await Cable.plug("e90");
   await state(/Conectado · DDE/);
   await expect(carButton("320d E90")).toHaveAttribute("aria-pressed", "true");
+  expect(cable.requests().filter((request) => !READS.e90.test(request))).toEqual([]);
+});
+
+test("con el Škoda y su adaptador se conecta, se lee entero y tampoco se le escribe", async () => {
+  // Se puede ensayar suelta. El Škoda no necesita el perfil, pero los BMW sí.
+  if (!running()) {
+    install(PACKAGE);
+    vm("mkdir -p ~/ensayo && cat > ~/ensayo/perfil.sqlite", readFileSync(process.env.ENSAYO_PERFIL!));
+    await enter(await open(PROFILE));
+  }
+  await unplug();
+  await go("Conexión");
+  const main = page.getByRole("main");
+  if (await main.getByRole("button", { name: "Desconectar" }).isVisible()) await main.getByRole("button", { name: "Desconectar" }).click();
+  await carButton("Rapid 1.2 TSI").click();
+  await expect(carButton("Rapid 1.2 TSI")).toHaveAttribute("aria-pressed", "true");
+  await expect(step(1)).toContainText("No se ve ningún adaptador USB serie.");
+
+  // El chip que emula QEMU no dice ser un OBDLink, como un ELM327: hay que elegirlo a mano.
+  cable = await Cable.plug("rapid");
+  await cable.order("suelto");
+  await expect(step(1)).toContainText("0403:6001", { timeout: 15_000 });
+  await expect(step(1)).toContainText(/^Pendiente/);
+  await main.getByRole("button", { name: "Conectar", exact: true }).click();
+  await expect(page.getByText(/Ninguno de los puertos USB se identifica como un OBDLink/).first()).toBeVisible();
+  await step(1).getByRole("button", { name: "Usar este adaptador" }).click();
+  await state("Adaptador en el USB, sin respuesta del coche");
+  expect(await checkCable(3, "adaptador")).toContain("Al adaptador no le llega corriente del coche");
+
+  await cable.order("callado");
+  await page.getByRole("button", { name: "Reintentar ahora" }).click();
+  await state("El coche no contesta");
+
+  await cable.order("contacto");
+  await page.getByRole("button", { name: "Reintentar ahora" }).click();
+  await state(/Conectado · motor/);
+  await state(/\d,\d V/);
+  await expect(main).toContainText("Adaptador: OBDLink EX");
+  const check = await checkCable(3, "adaptador");
+  expect(check).toMatch(/El adaptador comunica bien: (\d+) de \1 peticiones contestadas y enteras/);
+
+  for (let i = 0; i < 3; i++) {
+    await cable.order("perder");
+    await scan(step(4).getByRole("button", { name: "Escanear" }));
+  }
+  await expect(step(4)).toContainText("Los últimos 3 escaneos han leído lo mismo.");
+  await go("Averías");
+  await expect(page.getByText("Motor · P0171")).toBeVisible();
+  await expect(page.getByText("BCM · 10099221")).toBeVisible();
+
+  await go("En vivo");
+  await expect(page.getByText(/Frecuencia medida/)).toBeVisible({ timeout: 30_000 });
+  await pause(5000);
+  await expect(page.getByText(/sin actualizar/)).toHaveCount(0);
+
+  expect(new Set(await tryToWrite())).toEqual(new Set([403]));
+  expect(await connectionReport()).toContain("y todas son lecturas conocidas.");
+
+  // Desenchufarlo leyendo en vivo, y a mitad de un escaneo: se dice, y al volver se conecta solo.
+  const heard: string[] = [];
+  for (const where of ["En vivo", "Averías"]) {
+    await go(where);
+    if (where === "Averías") {
+      await page.getByRole("button", { name: "Escanear" }).first().click();
+      await expect(page.getByRole("progressbar")).toBeVisible();
+    } else {
+      await expect(page.getByText(/Frecuencia medida/)).toBeVisible({ timeout: 30_000 });
+    }
+    await pause(900);
+    await cable.unplug();
+    heard.push(...cable.requests());
+    await state("Sin adaptador");
+    await expect(page.getByText(/Error interno/)).toHaveCount(0);
+    cable = await Cable.plug("rapid");
+    await state(/Conectado · motor/);
+  }
+
+  heard.push(...cable.requests());
+  const reads = heard.filter((line) => ADAPTER.reads.test(line));
+  expect(reads.length).toBeGreaterThan(800);
+  // Ni una línea que no se conozca, ni un retorno de carro suelto, que en un adaptador de verdad repite la última petición.
+  expect(heard.filter((line) => !ADAPTER.reads.test(line) && !ADAPTER.orders.test(line) && !ADAPTER.refused.test(line))).toEqual([]);
+  console.log(`      ${reads.length} peticiones han llegado al adaptador: todas son lecturas conocidas.`);
+
+  // Y de vuelta a un BMW, con su cable.
+  await cable.unplug();
+  await carButton("320d E90").click();
+  cable = await Cable.plug("e90");
+  await go("Conexión");
+  await expect(step(2)).toContainText("0403:6001", { timeout: 15_000 });
+  await main.getByRole("button", { name: "Conectar", exact: true }).click();
+  await state(/Conectado · DDE/);
   expect(cable.requests().filter((request) => !READS.e90.test(request))).toEqual([]);
 });

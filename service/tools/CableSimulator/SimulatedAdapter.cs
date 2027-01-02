@@ -97,6 +97,9 @@ public sealed class SimulatedAdapter(SimulatedCar car)
     /// <summary>Cambia las líneas con las que contesta a una petición; null para las normales.</summary>
     public Func<byte, byte[], IReadOnlyList<string>, IReadOnlyList<string>?>? Script { get; set; }
 
+    /// <summary>Cada línea que ha dado por terminada, también las que rechaza; vacía si solo ha llegado un retorno de carro.</summary>
+    public Action<string>? LineHeard { get; set; }
+
     public int OpenCount { get; private set; }
 
     /// <summary>Ha recibido un retorno de carro suelto, que en uno de verdad repite la última petición.</summary>
@@ -266,6 +269,7 @@ public sealed class SimulatedAdapter(SimulatedCar car)
 
                 var line = _line.Replace(" ", "").ToString().ToUpperInvariant();
                 _line.Clear();
+                LineHeard?.Invoke(line);
                 if (line.Length == 0)
                 {
                     Repeated += CarriageReturnRepeats;

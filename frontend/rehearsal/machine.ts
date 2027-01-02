@@ -68,16 +68,18 @@ export function finish(): void {
 
 const BRIDGE = join(import.meta.dirname, "../../service/tools/CableBridge/bin/Release/net10.0/obd-carscan-cable-bridge.dll");
 
-/** Los dos coches inventados. */
-export type CarId = "e90" | "f31";
+/** Los coches inventados. */
+export type CarId = "e90" | "f31" | "rapid";
 
-/** El cable: al crearlo se enchufa al USB de la máquina virtual, con el coche inventado detrás. */
+/** El cable, o el adaptador del Škoda: al crearlo se enchufa al USB de la máquina virtual, con el coche inventado detrás. */
 export class Cable {
   private readonly process: ChildProcess;
   private readonly log: string;
   private readonly answers: string[] = [];
+  private readonly car: CarId;
 
   private constructor(latency: number, car: CarId) {
+    this.car = car;
     this.log = join(mkdtempSync(join(tmpdir(), "obdcs-ensayo-")), "telegramas.txt");
     this.process = spawn("dotnet", [BRIDGE, setting("ENSAYO_CABLE"), this.log, String(latency), car], { stdio: ["pipe", "pipe", "inherit"] });
     createInterface({ input: this.process.stdout! }).on("line", (line) => this.answers.push(line));
@@ -110,10 +112,14 @@ export class Cable {
     await ended;
   }
 
-  /** Lo que ha salido del ordenador hacia el coche: «dirección petición», en hexadecimal. */
+  /**
+   * Todo lo que ha salido del ordenador. Hacia un BMW, «dirección petición» en hexadecimal; al adaptador del Škoda, cada línea de
+   * texto como él la ha oído.
+   */
   requests(): string[] {
-    return readFileSync(this.log, "utf8").split("\n").filter((line) => line.includes(" PC ")).map((line) => {
-      const frame = Buffer.from(line.split(" PC ")[1], "hex");
+    const sent = readFileSync(this.log, "utf8").split("\n").filter((line) => line.includes(" PC ")).map((line) => line.split(" PC ")[1]);
+    return this.car === "rapid" ? sent : sent.map((hex) => {
+      const frame = Buffer.from(hex, "hex");
       const data = frame.subarray((frame[0] & 0x3f) > 0 ? 3 : 4, -1);
       return `${frame[1].toString(16).padStart(2, "0")} ${data.toString("hex")}`;
     });

@@ -1,13 +1,14 @@
-# Ensayo con un cable emulado
+# Ensayo con un cable y un adaptador emulados
 
 Prueba la aplicación **instalada** en Ubuntu 24.04, con el controlador real de Linux (`ftdi_sio`), udev y los permisos de verdad,
-sin tener el cable. QEMU emula el chip FTDI y detrás se pone un coche inventado del simulador: primero el E90 y después el F31. No
-sustituye al cable ni a los coches: el chip emulado es otra revisión (FT232B) y no tiene los defectos de una copia.
+sin tener ni el cable ni el adaptador. QEMU emula el chip FTDI y detrás se pone un coche inventado del simulador: el E90 y el F31 con
+un cable K+DCAN, y el Škoda Rapid con un OBDLink EX. No sustituye a nada de verdad: el chip emulado es otra revisión (FT232B), no
+tiene los defectos de una copia y no dice ser un OBDLink, así que al adaptador hay que elegirlo a mano, como a un ELM327.
 
 Es una sesión entera, desde el navegador: actualizar desde la versión anterior, instalar, conectar con cada botón, comprobar el
 cable, escanear, desenchufar en mal momento, compartir el puerto con otro programa, intentar escribir por la API, restaurar una
-copia, desinstalar y cambiar de coche. Comprueba, en el registro del propio cable, que a cada coche solo le han llegado lecturas
-conocidas.
+copia, desinstalar y cambiar de coche. Comprueba, en el registro de lo que ha salido del ordenador, que a cada coche solo le han
+llegado lecturas conocidas.
 
 ## La máquina virtual
 
@@ -34,10 +35,11 @@ dotnet service/tools/DemoData/bin/Release/net10.0/obd-carscan-demo-data.dll /tmp
 cd frontend
 export ENSAYO_SSH="-p 2222 -i ~/.ssh/ensayo prueba@127.0.0.1"               # cómo entrar en la máquina
 export ENSAYO_CABLE=/tmp/cable.sock
-export ENSAYO_PAQUETE=$PWD/../artifacts/obd-carscan-2.2.0-linux-x64.tar.gz
+export ENSAYO_PAQUETE=$PWD/../artifacts/obd-carscan-2.3.0-linux-x64.tar.gz
 export ENSAYO_PERFIL=/tmp/perfil.sqlite
-export ENSAYO_ANTERIOR=~/obd-carscan-2.1.0-linux-x64.tar.gz                 # opcional: desde qué versión actualizar
+export ENSAYO_ANTERIOR=~/obd-carscan-2.2.0-linux-x64.tar.gz                 # opcional: desde qué versión actualizar
 export ENSAYO_LARGO=1                                                       # opcional: incluye la pausa de cinco minutos
 pnpm rehearsal --trace off
 pnpm rehearsal --trace off -g F31                                           # solo el 318d F31
+pnpm rehearsal --trace off -g Škoda                                         # solo el Škoda, con su adaptador
 ```
