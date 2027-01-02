@@ -133,13 +133,19 @@ public static class ServiceHost
             return new SerialCableFactory(services.GetRequiredService<IPortScanner>(), services.GetRequiredService<SettingsStore>());
         }
 
-        // Hay un coche simulado de cada modelo, y el cable está en el que se elija.
+        // Hay un coche simulado de cada modelo. El cable K+DCAN está en el BMW que se elija, y el adaptador, siempre en el Škoda.
         var profile = services.GetRequiredService<ProfileManager>();
         var cars = services.GetRequiredService<CarSelection>();
         var simulated = CarModel.All.ToDictionary(m => m, m => SimulatedCar.CreateDemo(m, sgbd => profile.Store?.Variant(sgbd)));
-        var cable = new SimulatedCable(simulated[cars.Current]);
-        cars.Changed += (model, _) => cable.Car = simulated[model];
-        return new SimulatorCableFactory(cable);
+        var cable = new SimulatedCable(simulated[cars.Current.Cable == CableKind.KDcan ? cars.Current : CarModel.E90]);
+        cars.Changed += (model, _) =>
+        {
+            if (model.Cable == CableKind.KDcan)
+            {
+                cable.Car = simulated[model];
+            }
+        };
+        return new SimulatorCableFactory(cable, adapter: new SimulatedAdapter(simulated[CarModel.Rapid]));
     }
 
     /// <summary>Base de datos, perfil, avisos entre piezas, y arranque y parada ordenados.</summary>
@@ -210,7 +216,7 @@ public static class ServiceHost
             {
                 _ = worker.Run("connect", JobPriority.Read, () =>
                 {
-                    session.Connect(SimulatorCableFactory.PortName);
+                    session.Connect(services.GetRequiredService<ICableFactory>().Choose(session.Model, null, null));
                     return true;
                 });
             }

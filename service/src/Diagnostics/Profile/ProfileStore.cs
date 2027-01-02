@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using Microsoft.Data.Sqlite;
+using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Diagnostics.Vehicle;
 
 namespace ObdCarScan.Diagnostics.Profile;
@@ -9,8 +10,22 @@ public sealed record RoutingEntry(byte Address, int VariantIndex, string? Family
 
 public sealed record PcodeText(string Code, string Text);
 
-/// <summary>Lectura del perfil local generado por <see cref="ProfileBuilder"/>.</summary>
-public sealed class ProfileStore
+/// <summary>De dónde salen las tablas con las que se interpreta lo que dicen las centralitas de un coche.</summary>
+public interface IVariantTables
+{
+    /// <summary>Qué variante es una centralita, o null si no se reconoce.</summary>
+    string? Recognize(byte address, Identification identification);
+
+    /// <param name="identification">
+    /// Lo que ha dicho de sí misma la centralita, si se sabe: en OBD-II, el motor solo tiene los valores que dice tener.
+    /// </param>
+    VariantData? Variant(string sgbd, Identification? identification = null);
+
+    PcodeText? Pcode(ushort code);
+}
+
+/// <summary>Las de los BMW: el perfil local generado por <see cref="ProfileBuilder"/>.</summary>
+public sealed class ProfileStore : IVariantTables
 {
     private readonly string _connectionString;
     private readonly ConcurrentDictionary<string, VariantData?> _variants = new(StringComparer.Ordinal);
@@ -76,7 +91,10 @@ public sealed class ProfileStore
 
     public IReadOnlyList<RoutingEntry> Routing => _routing.Value;
 
-    public VariantData? Variant(string sgbd) => _variants.GetOrAdd(sgbd, ReadVariant);
+    public string? Recognize(byte address, Identification identification) =>
+        VariantResolver.Resolve(Routing, address, identification.VariantIndex, identification.Family).Sgbd;
+
+    public VariantData? Variant(string sgbd, Identification? identification = null) => _variants.GetOrAdd(sgbd, ReadVariant);
 
     public PcodeText? Pcode(ushort code)
     {

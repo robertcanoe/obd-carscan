@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using ObdCarScan.Diagnostics.Policy;
+using ObdCarScan.Diagnostics.Profile;
 using ObdCarScan.Diagnostics.Scanning;
 using ObdCarScan.Diagnostics.Sources;
 using ObdCarScan.Service.Profiles;
@@ -26,7 +27,7 @@ public sealed class ScanService(
     /// <summary>El escaneo en curso o uno nuevo (nunca dos a la vez).</summary>
     /// <param name="only">Para reintentar solo algunos módulos.</param>
     /// <param name="stoppedConfirmed">
-    /// El usuario ha dicho que el coche está parado. Solo cuenta si la DDE no da la velocidad.
+    /// El usuario ha dicho que el coche está parado. Solo cuenta si el motor no da la velocidad.
     /// </param>
     public string Start(IReadOnlyCollection<byte>? only = null, bool stoppedConfirmed = false)
     {
@@ -144,7 +145,7 @@ public sealed class ScanService(
         }
 
         /// <summary>
-        /// Solo se escanea con el coche parado: porque lo dice la DDE o, si no da la velocidad, porque lo dice el usuario.
+        /// Solo se escanea con el coche parado: porque lo dice el motor o, si no da la velocidad, porque lo dice el usuario.
         /// </summary>
         private bool CheckBeforeStarting()
         {
@@ -159,7 +160,7 @@ public sealed class ScanService(
             {
                 if (!stoppedConfirmed)
                 {
-                    return Done(null, "La DDE no da la velocidad: no se puede comprobar que el coche está parado.",
+                    return Done(null, $"{service.EngineName} no da la velocidad: no se puede comprobar que el coche está parado.",
                         needsConfirmation: true);
                 }
 
@@ -179,10 +180,10 @@ public sealed class ScanService(
                 return Interrupt("El coche se ha puesto en marcha: se ha parado el escaneo.");
             }
 
-            // Si lo confirmó el usuario ya se sabía que la DDE no la daba.
+            // Si lo confirmó el usuario ya se sabía que el motor no la daba.
             _speedFailures = speed is null && !_byUser ? _speedFailures + 1 : 0;
             return _speedFailures >= UnreadableSpeeds
-                && Interrupt("La DDE ha dejado de dar la velocidad: no consta que el coche siga parado.");
+                && Interrupt($"{service.EngineName} ha dejado de dar la velocidad: no consta que el coche siga parado.");
         }
 
         private double? ReadEssentials(bool once = false)
@@ -236,7 +237,9 @@ public sealed class ScanService(
 
     private IDiagnosisSource? Source() => session.Source;
 
-    private Diagnostics.Profile.ProfileStore? Store() => profile.Store;
+    private IVariantTables? Store() => profile.For(session.Model);
+
+    private string EngineName => session.Model.EngineNameFirst;
 
     private TimeProvider Time => time;
 

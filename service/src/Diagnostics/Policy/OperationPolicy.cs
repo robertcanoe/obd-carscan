@@ -9,15 +9,27 @@ public sealed record PolicyDecision(bool Allowed, string Reason, PolicyRule? Rul
     public static PolicyDecision Deny(string reason) => new(false, reason);
 }
 
+/// <summary>Quién decide qué se le puede preguntar a un coche.</summary>
+public interface IRequestPolicy
+{
+    PolicyDecision Check(byte address, ReadOnlySpan<byte> request, Addressing addressing, VariantData? variant);
+
+    /// <summary>
+    /// Identificar la electrónica del motor y leer sus valores: lo que hace falta para saber si el coche se mueve, y lo único que se
+    /// pregunta en marcha.
+    /// </summary>
+    bool AllowedInMotion(byte address, ReadOnlySpan<byte> request);
+}
+
 /// <summary>
-/// Autoriza cada petición antes de que llegue al cable: deniega por defecto. Comprueba la forma de la
+/// Autoriza cada petición a un BMW antes de que llegue al cable: deniega por defecto. Comprueba la forma de la
 /// petición, las reglas, la dirección, los argumentos y la variante.
 /// </summary>
 /// <param name="simulatedCable">
 /// Con el cable simulado no hay ninguna centralita que dañar: no se exige que las tablas sean las que se comprobaron
 /// (así se puede probar una escritura con datos inventados). Los demás límites se aplican igual.
 /// </param>
-public sealed class OperationPolicy(PolicyDocument document, bool simulatedCable = false)
+public sealed class OperationPolicy(PolicyDocument document, bool simulatedCable = false) : IRequestPolicy
 {
     public static TimeSpan GrantLifetime { get; } = TimeSpan.FromSeconds(60);
 
@@ -78,6 +90,11 @@ public sealed class OperationPolicy(PolicyDocument document, bool simulatedCable
 
         return new PolicyDecision(true, "Permitida", rule);
     }
+
+    public bool AllowedInMotion(byte address, ReadOnlySpan<byte> request) =>
+        address == KwpRequests.EngineAddress
+        && (Answers.IsIdentification(request) || request is [0x2C, 0x10, ..]
+            || (request is [0x22, var high, _] && UdsRequests.IsMeasurement(high)));
 
     /// <summary>Si sus tablas son, byte a byte, las que se comprobaron para poder escribir.</summary>
     public bool IsDocumented(VariantData variant) => simulatedCable

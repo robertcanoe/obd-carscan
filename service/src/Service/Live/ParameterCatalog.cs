@@ -1,14 +1,13 @@
 using ObdCarScan.Diagnostics.Faults;
 using ObdCarScan.Diagnostics.Profile;
-using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Session;
 using ObdCarScan.Service.Storage;
 
 namespace ObdCarScan.Service.Live;
 
-/// <param name="Label">Nombre en español (traducción propia), si lo hay.</param>
-/// <param name="Original">Descripción de la base de datos, en alemán.</param>
+/// <param name="Label">Nombre en español, si lo hay: una traducción propia o el que tiene en la norma OBD-II.</param>
+/// <param name="Original">Descripción de la base de datos de BMW, en alemán; null si no la hay.</param>
 /// <param name="Note">Aviso sobre un parámetro dudoso.</param>
 /// <param name="ValidatedAt">Cuándo dijiste haberlo contrastado en este coche (T-303); null = sin validar.</param>
 /// <param name="Digits">Decimales que tienen sentido según la escala.</param>
@@ -16,11 +15,11 @@ public sealed record CatalogEntry(
     string Name, int Id, string? Unit, string? Label, string? Original, string? Note, DateTimeOffset? ValidatedAt,
     int Digits);
 
-/// <param name="Available">False sin DDE identificada o con una revisión provisional (T-301).</param>
+/// <param name="Available">False sin motor identificado o con una revisión provisional de sus tablas (T-301).</param>
 public sealed record ParameterCatalog(
     bool Available, string? Problem, string? Sgbd, IReadOnlyList<CatalogEntry> Parameters);
 
-/// <summary>El catálogo de parámetros en vivo de la variante de DDE identificada.</summary>
+/// <summary>El catálogo de parámetros en vivo del motor identificado.</summary>
 public sealed class CatalogService(
     DiagnosisSession session, SettingsStore settings, RecordingStore recordings, TimeProvider time, LogStore log)
 {
@@ -37,24 +36,26 @@ public sealed class CatalogService(
     /// <summary>
     /// De lo que miran estos dependen las escrituras, y verlos a cero no prueba nada: hay que haberlos visto moverse.
     /// </summary>
-    private static readonly Dictionary<string, (double AtLeast, string How)> SeenMoving = new(StringComparer.Ordinal)
-    {
-        [DiagnosisSession.SpeedParameter] = (20,
-            "Para dar por contrastada la velocidad hace falta haberla visto por encima de 20 km/h: graba un trayecto y " +
-            "compárala con el cuadro."),
-        [DiagnosisSession.EngineSpeedParameter] = (500,
-            "Para dar por contrastado el régimen hace falta haberlo visto con el motor en marcha."),
-    };
+    private static (double AtLeast, string How)? SeenMoving(CarModel model, string name) =>
+        name == model.SpeedParameter
+            ? (20, "Para dar por contrastada la velocidad hace falta haberla visto por encima de 20 km/h: graba un trayecto y " +
+                "compárala con el cuadro.")
+        : name == model.EngineSpeedParameter
+            ? (500, "Para dar por contrastado el régimen hace falta haberlo visto con el motor en marcha.")
+        : null;
 
     private readonly Lock _gate = new();
 
     public ParameterCatalog Catalog()
     {
-        var engine = session.VariantAt(KwpRequests.EngineAddress);
+        var engine = session.Engine;
+        var model = session.Model;
         if (engine is null)
         {
-            return new(false, "Todavía no se ha identificado la DDE: conecta y escanea, con el perfil generado.",
-                session.SgbdAt(KwpRequests.EngineAddress), []);
+            return new(false, model.NeedsBmwData
+                    ? $"Todavía no se ha identificado {model.EngineName}: conecta y escanea, con el perfil generado."
+                    : $"Todavía no se ha identificado {model.EngineName}: conecta el adaptador al coche y pon el contacto.",
+                session.SgbdAt(model.EngineAddress), []);
         }
 
         if (engine.IsImmature)
@@ -72,18 +73,18 @@ public sealed class CatalogService(
         return new(true, null, engine.Sgbd, entries);
     }
 
-    /// <summary>Los parámetros contrastados en un coche con una variante de DDE, con su fecha.</summary>
+    /// <summary>Los parámetros contrastados en un coche con una variante de motor, con su fecha.</summary>
     public IReadOnlyDictionary<string, DateTimeOffset> Validated(string? vin, string sgbd) =>
         vin is null ? new Dictionary<string, DateTimeOffset>() : Validations().GetValueOrDefault(Car(vin, sgbd)) ?? [];
 
     public bool Exists(string name) =>
-        session.VariantAt(KwpRequests.EngineAddress) is { IsImmature: false } engine && engine.Parameter(name) is not null;
+        session.Engine is { IsImmature: false } engine && engine.Parameter(name) is not null;
 
     /// <summary>Apunta o retira que un parámetro se ha contrastado en el coche conectado.</summary>
     /// <returns>Null, o por qué no se puede dar por contrastado.</returns>
     public string? Validate(string name, bool validated)
     {
-        var engine = session.VariantAt(KwpRequests.EngineAddress)!;
+        var engine = session.Engine!;
         if (session.Vehicle?.Vin is not { } vin)
         {
             return "Escanea antes el coche: lo que se contrasta se apunta a su bastidor.";
@@ -126,31 +127,34 @@ public sealed class CatalogService(
 
     private string? NotSeen(string name)
     {
-        if (!SeenMoving.TryGetValue(name, out var needed))
+        if (SeenMoving(session.Model, name) is not var (least, how))
         {
             return session.Highest(name) is null && Recorded(name) is null
                 ? "Míralo antes en vivo en este coche y compáralo."
                 : null;
         }
 
-        return session.Highest(name) >= needed.AtLeast || Recorded(name) >= needed.AtLeast ? null : needed.How;
+        return session.Highest(name) >= least || Recorded(name) >= least ? null : how;
     }
 
     private double? Recorded(string name) => recordings.Highest(session.Vehicle!.Id, name);
 
     private static string Car(string vin, string sgbd) => $"{vin}|{sgbd}";
 
-    /// <summary>Nombre legible de un parámetro: la traducción propia o el nombre técnico.</summary>
-    public static string Label(VariantData engine, ParameterDefinition parameter) =>
-        Translations.Embedded.Parameter(engine.Sgbd, parameter.Name, parameter.Description)?.Text ?? parameter.Name;
+    /// <summary>Nombre legible de un parámetro: el nombre en español o, si no lo hay, el técnico.</summary>
+    public static string Label(VariantData engine, ParameterDefinition parameter) => Spanish(engine, parameter) ?? parameter.Name;
+
+    private static string? Spanish(VariantData engine, ParameterDefinition parameter) => engine.OwnTexts
+        ? parameter.Description
+        : Translations.Embedded.Parameter(engine.Sgbd, parameter.Name, parameter.Description)?.Text;
 
     private static CatalogEntry Entry(
         VariantData engine, ParameterDefinition parameter, IReadOnlyDictionary<string, DateTimeOffset> validated) =>
         new(parameter.Name,
             parameter.Id,
             Units.Display(parameter.Unit),
-            Translations.Embedded.Parameter(engine.Sgbd, parameter.Name, parameter.Description)?.Text,
-            Described(parameter) ? parameter.Description : null,
+            Spanish(engine, parameter),
+            !engine.OwnTexts && Described(parameter) ? parameter.Description : null,
             engine.Protocol == DiagnosticProtocol.Kwp ? Notes.GetValueOrDefault(parameter.Name) : null,
             validated.TryGetValue(parameter.Name, out var at) ? at : null,
             Digits(parameter));

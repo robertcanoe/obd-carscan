@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ObdCarScan.CableSimulator;
 using ObdCarScan.Diagnostics.Policy;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service;
 using ObdCarScan.Service.Api;
 using ObdCarScan.Service.Security;
@@ -20,10 +21,11 @@ internal sealed class RunningService : IAsyncDisposable
 {
     public const string Key = "clave-de-prueba";
 
-    private RunningService(WebApplication app, SimulatedCable cable, string data)
+    private RunningService(WebApplication app, SimulatedCable cable, SimulatedAdapter adapter, string data)
     {
         App = app;
         Cable = cable;
+        Adapter = adapter;
         DataDirectory = data;
         Port = new Uri(app.Urls.First()).Port;
         Http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{Port}") };
@@ -33,6 +35,9 @@ internal sealed class RunningService : IAsyncDisposable
     public WebApplication App { get; }
 
     public SimulatedCable Cable { get; }
+
+    /// <summary>El del Škoda: está enchufado siempre, y solo se usa si se elige ese coche.</summary>
+    public SimulatedAdapter Adapter { get; }
 
     public string DataDirectory { get; }
 
@@ -48,10 +53,11 @@ internal sealed class RunningService : IAsyncDisposable
     public static async Task<RunningService> Start(
         SimulatedCable? cable = null, string? profile = null, Func<ServiceOptions, ServiceOptions>? configure = null,
         OperationPolicy? policy = null, TimeProvider? time = null, Func<IServiceProvider, ICableFactory>? factory = null,
-        string? data = null, WriteLock? writes = null)
+        string? data = null, WriteLock? writes = null, SimulatedAdapter? adapter = null)
     {
         data ??= Directory.CreateTempSubdirectory("obd-carscan-servicio-").FullName;
         cable ??= new SimulatedCable(DemoProfile.CreateCar());
+        adapter ??= new SimulatedAdapter(SimulatedCar.CreateDemo(CarModel.Rapid)) { Listens = TimeSpan.FromMilliseconds(15) };
         var options = new ServiceOptions
         {
             Port = 0,
@@ -61,10 +67,10 @@ internal sealed class RunningService : IAsyncDisposable
             FixedKey = Key,
         };
         var app = ServiceHost.Create(
-            configure?.Invoke(options) ?? options, factory ?? (_ => new SimulatorCableFactory(cable, writes)), policy: policy,
+            configure?.Invoke(options) ?? options, factory ?? (_ => new SimulatorCableFactory(cable, writes, adapter)), policy: policy,
             time: time, writes: writes);
         await app.StartAsync();
-        return new RunningService(app, cable, data);
+        return new RunningService(app, cable, adapter, data);
     }
 
     public Task<TestWindow> OpenWindow() => TestWindow.Open(this);

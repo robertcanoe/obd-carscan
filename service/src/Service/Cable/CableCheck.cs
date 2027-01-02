@@ -1,3 +1,4 @@
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Ports;
 
 namespace ObdCarScan.Service.Cable;
@@ -54,17 +55,21 @@ public sealed record CableSeries(
 }
 
 /// <summary>Con qué cable se hizo, según lo que dice ser.</summary>
+/// <param name="Firmware">El programa de un adaptador OBD. El cable K+DCAN no dice nada de sí mismo.</param>
 public sealed record CableIdentity(
-    string Port, string? Chip, string? UsbId, string? Revision, string? Product, string? Serial, string? Driver, int? LatencyMs)
+    string Port, string? Chip, string? UsbId, string? Revision, string? Product, string? Serial, string? Driver, int? LatencyMs,
+    string? Firmware = null)
 {
-    public static CableIdentity From(string port, PortInfo? info) => new(
-        port, info?.Chip, info?.UsbId, info?.Revision, info?.Product, info?.Serial, info?.Driver, info?.LatencyMs);
+    public static CableIdentity From(string port, PortInfo? info, string? firmware = null) => new(
+        port, info?.Chip, info?.UsbId, info?.Revision, info?.Product, info?.Serial, info?.Driver, info?.LatencyMs, firmware);
 }
 
 /// <param name="Engine">La variante de la electrónica del motor que contestó, si se reconoció.</param>
 /// <param name="Problem">Por qué no ha terminado.</param>
+/// <param name="Kind">Qué se ha comprobado: el cable K+DCAN o un adaptador OBD.</param>
 public sealed record CableCheckResult(
-    CableIdentity Cable, CableVerdict Verdict, IReadOnlyList<CableSeries> Series, string? Engine, double? Voltage, string? Problem)
+    CableIdentity Cable, CableVerdict Verdict, IReadOnlyList<CableSeries> Series, string? Engine, double? Voltage, string? Problem,
+    CableKind Kind = CableKind.KDcan)
 {
     /// <summary>Con una respuesta perdida de cada cien o menos se puede leer: lo que falla se repite.</summary>
     private const double Tolerated = 0.01;
@@ -79,14 +84,20 @@ public sealed record CableCheckResult(
     public string Summary => Verdict switch
     {
         CableVerdict.Good =>
-            $"El cable comunica bien: {Sent} de {Sent} peticiones contestadas y enteras. Si fallase más de una de cada {Sent / 3}, " +
+            $"El {Thing} comunica bien: {Sent} de {Sent} peticiones contestadas y enteras. Si fallase más de una de cada {Sent / 3}, " +
             $"casi seguro que se habría visto.{OnlyShort()}",
         CableVerdict.Occasional =>
-            $"El cable sirve para leer, pero ha fallado en {Failed} de {Sent} peticiones ({Causes()}). La aplicación repite lo que se " +
+            $"El {Thing} sirve para leer, pero ha fallado en {Failed} de {Sent} peticiones ({Causes()}). La aplicación repite lo que se " +
             $"pierde. Repite la comprobación: si siempre falla alguna, prueba otro USB.{OnlyShort()}",
         CableVerdict.Unreliable =>
-            $"El cable no es de fiar: ha fallado en {Failed} de {Sent} peticiones ({Causes()}). Prueba otro USB y mira que esté bien " +
-            "encajado en la toma del coche. Si sigue igual, el cable o su chip no son buenos.",
+            $"El {Thing} no es de fiar: ha fallado en {Failed} de {Sent} peticiones ({Causes()}). Prueba otro USB y mira que esté bien " +
+            $"encajado en la toma del coche. Si sigue igual, el {(Kind == CableKind.Obd ? "adaptador no es bueno" : "cable o su chip no son buenos")}.",
+        CableVerdict.CarSilent when Kind == CableKind.Obd =>
+            "El adaptador funciona, pero la electrónica del motor no contesta. Comprueba que el contacto está puesto y que el adaptador " +
+            "está bien encajado en la toma.",
+        CableVerdict.NoEcho when Kind == CableKind.Obd =>
+            "Al adaptador no le llega corriente del coche. Si está solo en el USB es lo normal: enchúfalo en la toma OBD. Si ya lo está, " +
+            "no hace contacto, no llegan los 12 V a la toma o está averiado.",
         CableVerdict.CarSilent =>
             "El cable tiene corriente y devuelve el eco, pero la electrónica del motor no contesta. Comprueba que el contacto está " +
             "puesto y que el interruptor del cable está en DCAN. Si las dos cosas están bien, el cable puede tener apagado su modo CAN.",
@@ -121,6 +132,8 @@ public sealed record CableCheckResult(
             ? CableVerdict.Occasional
             : CableVerdict.Unreliable;
     }
+
+    private string Thing => Kind.Word();
 
     private string Causes()
     {

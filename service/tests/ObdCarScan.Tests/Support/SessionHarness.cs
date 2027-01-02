@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using ObdCarScan.Diagnostics.Bus;
 using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Diagnostics.Protocol;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service;
 using ObdCarScan.Service.Profiles;
 using ObdCarScan.Service.Session;
@@ -76,9 +77,9 @@ internal sealed class SessionHarness : ICableFactory, IEcuBus
 
     public const string Port = "prueba";
 
-    public string Choose(string? requested, string? current) => Port;
+    public string Choose(CarModel model, string? requested, string? current) => Port;
 
-    public IEcuBus Open(string port) => this;
+    public IEcuBus Open(CarModel model, string port) => this;
 
     public bool IsPresent(string port) => Plugged;
 
@@ -88,8 +89,9 @@ internal sealed class SessionHarness : ICableFactory, IEcuBus
     {
         var copy = request.ToArray();
         _asked.Add((Time.GetUtcNow(), address, copy));
-        var status = Outcome(address, copy);
-        var response = status == ExchangeStatus.Ok ? Car.Ecu(address).Respond(copy) : null;
+        var ecu = Car.Ecus.FirstOrDefault(e => e.Address == address);
+        var status = ecu is null ? ExchangeStatus.NoResponse : Outcome(address, copy);
+        var response = status == ExchangeStatus.Ok ? ecu!.Respond(copy) : null;
         return new Exchange
         {
             Address = address,

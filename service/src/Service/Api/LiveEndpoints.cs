@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.AspNetCore.Http.HttpResults;
 using ObdCarScan.Service.Live;
+using ObdCarScan.Service.Session;
 using ObdCarScan.Service.Storage;
 using ObdCarScan.Service.Vehicle;
 
@@ -23,7 +24,7 @@ public static class LiveEndpoints
                 ? TypedResults.Conflict(new ErrorResponse(problem))
                 : TypedResults.NoContent());
 
-        api.MapGet("/panels", (PanelStore panels) => TypedResults.Ok(panels.Get()));
+        api.MapGet("/panels", (PanelStore panels, DiagnosisSession session) => TypedResults.Ok(panels.Get().For(session.Engine)));
 
         control.MapPut("/panels", Results<Ok<PanelSet>, BadRequest<ErrorResponse>> (
             PanelsRequest request, PanelStore panels) =>
@@ -31,7 +32,8 @@ public static class LiveEndpoints
                 ? TypedResults.BadRequest(new ErrorResponse(problem))
                 : TypedResults.Ok(panels.Get()));
 
-        control.MapPost("/panels/restore", (PanelStore panels) => TypedResults.Ok(panels.Restore()));
+        control.MapPost("/panels/restore", (PanelStore panels, DiagnosisSession session) =>
+            TypedResults.Ok(panels.Restore().For(session.Engine)));
 
         api.MapGet("/thresholds", (ThresholdStore thresholds) => TypedResults.Ok(thresholds.List()));
 
@@ -90,7 +92,7 @@ public static class LiveEndpoints
                 return TypedResults.NotFound();
             }
 
-            var csv = RecordingCsv.Write(recording, recordings.Samples(id, 0, long.MaxValue), database.Origin);
+            var csv = RecordingCsv.Write(cars.Current, recording, recordings.Samples(id, 0, long.MaxValue), database.Origin);
             // Con marca de orden de bytes para que las hojas de cálculo reconozcan los acentos.
             return TypedResults.File(
                 [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(csv)], "text/csv; charset=utf-8",

@@ -20,7 +20,7 @@ public sealed record AppStateResponse(
     string Version, bool ReadOnly, CarView Car, IReadOnlyList<CarView> Cars, SessionSnapshot Session, ProfileStatus Profile,
     IReadOnlyList<string> Telemetry, RecordingStatus? Recording);
 
-/// <param name="Id">«e90» o «f31».</param>
+/// <param name="Id">«e90», «f31» o «rapid».</param>
 public sealed record CarRequest(string? Id);
 
 public sealed record ConnectRequest(string? Port);
@@ -80,7 +80,7 @@ public sealed record ScanView(
 }
 
 /// <param name="Modules">Direcciones en hexadecimal de los módulos a reintentar; sin ellas, escaneo completo.</param>
-/// <param name="StoppedConfirmed">El usuario confirma que el coche está parado; solo cuenta si la DDE no lo dice.</param>
+/// <param name="StoppedConfirmed">El usuario confirma que el coche está parado; solo cuenta si su electrónica no lo dice.</param>
 public sealed record ScanRequest(IReadOnlyList<string>? Modules, bool StoppedConfirmed = false);
 
 /// <param name="Note">Vacía para quitarla.</param>

@@ -1,0 +1,585 @@
+{
+  "version": 1,
+  "variants": {
+    "gasolina": [
+      "obd2"
+    ]
+  },
+  "source": "Redacción propia a partir de conocimientos generales de motores de gasolina con turbo. No contrastada con documentación del fabricante.",
+  "date": "2027-01-02",
+  "reviewer": "Sin revisión humana",
+  "cards": [
+    {
+      "codes": {
+        "gasolina": ["P0300", "P0313", "P0314", "P0316", "P0363"]
+      },
+      "title": "Fallos de encendido en varios cilindros",
+      "causes": [
+        "Bujías gastadas o con una distancia entre electrodos que no es la suya",
+        "Bobinas de encendido cansadas",
+        "Entrada de aire sin medir, que empobrece la mezcla",
+        "Poca presión de gasolina, o gasolina en mal estado",
+        "Compresión baja en algún cilindro"
+      ],
+      "checks": [
+        "Mira cuándo se cambiaron las bujías y cada cuánto tocan",
+        "Comprueba en vivo los ajustes de la mezcla: si suman mucho, falta gasolina o sobra aire",
+        "Fíjate en si falla solo en frío, solo al acelerar o siempre: dáselo así al taller"
+      ],
+      "live": ["PID_0C", "PID_04", "PID_06", "PID_07"],
+      "warning": "Si el testigo del motor parpadea, el catalizador se está estropeando: levanta el pie y para en cuanto puedas."
+    },
+    {
+      "codes": {
+        "gasolina": ["P0301", "P0302", "P0303", "P0304"]
+      },
+      "title": "Fallos de encendido en un cilindro",
+      "causes": [
+        "Bujía de ese cilindro gastada, rota o mal apretada",
+        "Bobina de encendido de ese cilindro",
+        "Inyector sucio o averiado",
+        "Compresión baja en ese cilindro"
+      ],
+      "checks": [
+        "Un taller puede pasar su bobina a otro cilindro: si el fallo se va con ella, es la bobina",
+        "Mira el estado de su bujía: color, desgaste y porcelana",
+        "Si no es ni la bujía ni la bobina, toca medir el inyector y la compresión"
+      ],
+      "live": ["PID_0C", "PID_04", "PID_06"],
+      "warning": "Si el testigo del motor parpadea, el catalizador se está estropeando: levanta el pie y para en cuanto puedas."
+    },
+    {
+      "codes": {
+        "gasolina": ["P0350", "P0351", "P0352", "P0353", "P0354", "P2300", "P2301", "P2302", "P2303", "P2304", "P2305", "P2306", "P2307", "P2308", "P2309", "P2310", "P2311"]
+      },
+      "title": "Circuito de una bobina de encendido",
+      "causes": [
+        "Conector de la bobina flojo, sucio o con la pestaña rota",
+        "Cable cortado o rozado hasta la centralita",
+        "Bobina averiada"
+      ],
+      "checks": [
+        "Mira el conector y el cable de esa bobina",
+        "Un taller puede cambiarla por la de al lado y ver si el fallo la sigue"
+      ],
+      "live": ["PID_0C"],
+      "warning": "Las bobinas dan alta tensión: no las desenchufes con el motor en marcha."
+    },
+    {
+      "codes": {
+        "gasolina": ["P0171", "P2096", "P2177", "P2187", "P2191"]
+      },
+      "title": "La mezcla es demasiado pobre",
+      "causes": [
+        "Entrada de aire sin medir: manguitos, junta del colector o respiradero del cárter",
+        "Poca presión de gasolina: bomba, filtro o regulador",
+        "Inyectores sucios",
+        "Fuga de escape antes de la sonda lambda, que la engaña"
+      ],
+      "checks": [
+        "Mira en vivo los ajustes de la mezcla: si bajan al acelerar, sospecha de una entrada de aire; si suben, de falta de gasolina",
+        "Escucha si hay silbidos en la admisión con el motor al ralentí",
+        "Comprueba que los manguitos del turbo y del respiradero están enteros y en su sitio"
+      ],
+      "live": ["PID_06", "PID_07", "PID_34_AB", "PID_24_AB", "PID_23", "PID_0B"]
+    },
+    {
+      "codes": {
+        "gasolina": ["P0172", "P2097", "P2178", "P2188", "P2192"]
+      },
+      "title": "La mezcla es demasiado rica",
+      "causes": [
+        "Válvula de purga de los vapores del depósito que se queda abierta",
+        "Inyector que gotea",
+        "Presión de gasolina demasiado alta",
+        "Filtro de aire muy obstruido",
+        "Gasolina en el aceite, por hacer muchos trayectos cortos en frío"
+      ],
+      "checks": [
+        "Mira en vivo los ajustes de la mezcla: aquí restan gasolina",
+        "Comprueba el filtro de aire",
+        "Huele el aceite por la varilla: si huele a gasolina, toca cambiarlo"
+      ],
+      "live": ["PID_06", "PID_07", "PID_34_AB", "PID_24_AB", "PID_23", "PID_2E"]
+    },
+    {
+      "codes": {
+        "gasolina": ["P0030", "P0031", "P0032", "P0053", "P0130", "P0131", "P0132", "P0133", "P0134", "P0135", "P2195", "P2196", "P2231", "P2237", "P2238", "P2239", "P2243", "P2244", "P2245", "P2246", "P2251", "P2252", "P2253", "P2297", "P2414", "P2626", "P2627", "P2628", "P2A00"]
+      },
+      "title": "Sonda lambda anterior al catalizador",
+      "causes": [
+        "Sonda gastada o con la calefacción cortada",
+        "Conector o cable quemados por el escape",
+        "Fuga de escape cerca de la sonda",
+        "Una mezcla mal ajustada por otra causa: la sonda solo la cuenta"
+      ],
+      "checks": [
+        "Mira si hay también averías de mezcla: entonces busca primero esas",
+        "Revisa el cable y el conector de la sonda, lejos del escape caliente",
+        "En vivo, con el motor caliente, su valor debe moverse alrededor de lo pedido"
+      ],
+      "live": ["PID_34_AB", "PID_24_AB", "PID_44", "PID_06", "PID_07"],
+      "warning": "El escape quema mucho rato después de parar: espera a que se enfríe."
+    },
+    {
+      "codes": {
+        "gasolina": ["P0036", "P0037", "P0038", "P0054", "P0136", "P0137", "P0138", "P0139", "P0140", "P0141", "P2232", "P2270", "P2271", "P2A01"]
+      },
+      "title": "Sonda lambda posterior al catalizador",
+      "causes": [
+        "Sonda gastada o con la calefacción cortada",
+        "Conector o cable quemados, rozados o con agua: va debajo del coche",
+        "Fuga de escape entre el catalizador y la sonda"
+      ],
+      "checks": [
+        "Revisa el cable y el conector de la sonda por debajo del coche",
+        "En vivo, con el motor caliente, su tensión debe ser bastante estable"
+      ],
+      "live": ["PID_15_A", "PID_55", "PID_56"],
+      "warning": "El escape quema mucho rato después de parar: espera a que se enfríe."
+    },
+    {
+      "codes": {
+        "gasolina": ["P0420", "P0421", "P0422"]
+      },
+      "title": "El catalizador rinde menos de lo que debería",
+      "causes": [
+        "Catalizador gastado",
+        "Daños por fallos de encendido o por consumir aceite",
+        "Fuga de escape cerca de las sondas, que falsea la medida",
+        "Sonda lambda posterior que no mide bien"
+      ],
+      "checks": [
+        "Mira si hay o ha habido fallos de encendido: si no se arreglan, estropean también el catalizador nuevo",
+        "En vivo, la tensión de la sonda posterior no debe subir y bajar al ritmo de la anterior",
+        "Busca fugas de escape antes de cambiar nada: es una pieza cara"
+      ],
+      "live": ["PID_15_A", "PID_34_AB", "PID_3C", "PID_0C"]
+    },
+    {
+      "codes": {
+        "gasolina": ["P0299", "P2262"]
+      },
+      "title": "La presión del turbo se queda corta",
+      "causes": [
+        "Manguito suelto o rajado entre el turbo y la admisión",
+        "Válvula de descarga del turbo que no cierra",
+        "Filtro de aire muy obstruido",
+        "Turbo desgastado"
+      ],
+      "checks": [
+        "Busca manguitos sueltos, rajados o manchados de aceite",
+        "Acelera en una marcha larga y mira en vivo si la presión sube",
+        "Fíjate en si silba al acelerar: suele ser una fuga"
+      ],
+      "live": ["PID_0B", "PID_70_BC", "PID_70_DE", "PID_72_B", "PID_72_C", "PID_0C", "PID_11"]
+    },
+    {
+      "codes": {
+        "gasolina": ["P0234", "P226B"]
+      },
+      "title": "La presión del turbo se pasa de lo pedido",
+      "causes": [
+        "Válvula de descarga del turbo que no abre",
+        "Actuador de la válvula agarrotado o mal ajustado",
+        "Sensor de presión que marca de más"
+      ],
+      "checks": [
+        "Mira en vivo la presión al acelerar",
+        "Con el contacto puesto y el motor parado, la presión de admisión debe parecerse a la atmosférica"
+      ],
+      "live": ["PID_0B", "PID_33", "PID_70_BC", "PID_70_DE", "PID_72_B", "PID_72_C"],
+      "warning": "Evita acelerar a fondo hasta repararlo: demasiada presión puede dañar el motor."
+    },
+    {
+      "codes": {
+        "gasolina": ["P0045", "P0046", "P0047", "P0048", "P0243", "P0244", "P0245", "P0246", "P2562", "P2563", "P2564", "P2565", "P2566"]
+      },
+      "title": "Mando de la válvula de descarga del turbo",
+      "causes": [
+        "Conector del actuador flojo o con suciedad",
+        "Cable cortado o rozado cerca del turbo",
+        "Actuador averiado"
+      ],
+      "checks": [
+        "Revisa el conector y el cable del actuador, con el motor frío"
+      ],
+      "live": ["PID_0B", "PID_72_B", "PID_72_C"]
+    },
+    {
+      "codes": {
+        "gasolina": ["P0105", "P0106", "P0107", "P0108", "P0109", "P0235", "P0236", "P0237", "P0238"]
+      },
+      "title": "Sensor de presión de admisión",
+      "causes": [
+        "Sensor sucio de aceite",
+        "Conector flojo o cable cortado",
+        "Sensor averiado"
+      ],
+      "checks": [
+        "Con el contacto puesto y el motor parado, su valor debe parecerse a la presión atmosférica",
+        "Revisa el conector del sensor en el colector de admisión"
+      ],
+      "live": ["PID_0B", "PID_33"]
+    },
+    {
+      "codes": {
+        "gasolina": ["P0095", "P0096", "P0097", "P0098", "P0099", "P0110", "P0111", "P0112", "P0113", "P0114"]
+      },
+      "title": "Sensor de temperatura del aire de admisión",
+      "causes": [
+        "Conector flojo o cable cortado",
+        "Sensor averiado"
+      ],
+      "checks": [
+        "Con el coche parado toda la noche, debe marcar casi lo mismo que la temperatura exterior"
+      ],
+      "live": ["PID_0F", "PID_46"]
+    },
+    {
+      "codes": {
+        "gasolina": ["P0087", "P008A"]
+      },
+      "title": "Presión de la gasolina demasiado baja",
+      "causes": [
+        "Bomba del depósito cansada",
+        "Filtro de gasolina obstruido",
+        "Bomba de alta presión o su regulador",
+        "Fuga de gasolina"
+      ],
+      "checks": [
+        "Mira en vivo la presión del raíl al ralentí y al acelerar",
+        "Fíjate en si le cuesta arrancar o si pierde fuerza al acelerar",
+        "Comprueba que el depósito no está casi vacío"
+      ],
+      "live": ["PID_23", "PID_6D_BC", "PID_6D_DE", "PID_07"],
+      "warning": "La gasolina va a mucha presión: no aflojes nada del circuito. Si huele a gasolina, no arranques."
+    },
+    {
+      "codes": {
+        "gasolina": ["P0088", "P008B"]
+      },
+      "title": "Presión de la gasolina demasiado alta",
+      "causes": [
+        "Regulador de la bomba de alta presión atascado",
+        "Sensor de presión que marca de más"
+      ],
+      "checks": [
+        "Mira en vivo la presión del raíl: compárala con la pedida, si tu motor la da"
+      ],
+      "live": ["PID_23", "PID_6D_BC", "PID_6D_DE"],
+      "warning": "La gasolina va a mucha presión: no aflojes nada del circuito. Si huele a gasolina, no arranques."
+    },
+    {
+      "codes": {
+        "gasolina": ["P0089", "P0090", "P0091", "P0092", "P0190", "P0191", "P0192", "P0193", "P0194", "P2539", "P2540", "P2541", "P2542", "P2543"]
+      },
+      "title": "Sensor o regulador de la presión de gasolina",
+      "causes": [
+        "Conector flojo o con suciedad",
+        "Cable cortado",
+        "Sensor o regulador averiados"
+      ],
+      "checks": [
+        "Revisa los conectores de la bomba de alta presión y del raíl, sin aflojar ningún tubo"
+      ],
+      "live": ["PID_23", "PID_6D_DE"],
+      "warning": "La gasolina va a mucha presión: no aflojes nada del circuito. Si huele a gasolina, no arranques."
+    },
+    {
+      "codes": {
+        "gasolina": ["P0200", "P0201", "P0202", "P0203", "P0204", "P0261", "P0262", "P0264", "P0265", "P0267", "P0268", "P0270", "P0271"]
+      },
+      "title": "Circuito eléctrico de un inyector",
+      "causes": [
+        "Conector del inyector flojo o sucio",
+        "Cable cortado o rozado",
+        "Inyector averiado"
+      ],
+      "checks": [
+        "Revisa el conector y el cable de ese inyector",
+        "Un taller puede medir su resistencia"
+      ],
+      "live": ["PID_0C"],
+      "warning": "La gasolina va a mucha presión: no aflojes nada del circuito. Si huele a gasolina, no arranques."
+    },
+    {
+      "codes": {
+        "gasolina": ["P0324", "P0325", "P0326", "P0327", "P0328", "P0329", "P0330", "P0331", "P0332", "P0333", "P0334"]
+      },
+      "title": "Sensor de picado",
+      "causes": [
+        "Conector flojo o con suciedad",
+        "Sensor mal apretado: la fuerza de apriete importa",
+        "Sensor averiado"
+      ],
+      "checks": [
+        "Revisa su conector y que el sensor está bien sujeto al bloque"
+      ],
+      "live": ["PID_0E"]
+    },
+    {
+      "codes": {
+        "gasolina": ["P2336", "P2337", "P2338", "P2339"]
+      },
+      "title": "Picado en un cilindro",
+      "causes": [
+        "Gasolina de menos octanos de los que pide el motor",
+        "Mezcla pobre",
+        "Carbonilla en el cilindro",
+        "Motor demasiado caliente"
+      ],
+      "checks": [
+        "Mira en la tapa del depósito qué octanaje pide y cuál has puesto",
+        "Comprueba si hay también averías de mezcla o de temperatura"
+      ],
+      "live": ["PID_0E", "PID_05", "PID_06", "PID_07"],
+      "warning": "Hasta aclararlo, no le pidas mucho al motor: el picado fuerte rompe pistones."
+    },
+    {
+      "codes": {
+        "gasolina": ["P0335", "P0336", "P0337", "P0338", "P0339", "P0340", "P0341", "P0342", "P0343", "P0344", "P0365", "P0366", "P0367", "P0368", "P0369"]
+      },
+      "title": "Sensor del cigüeñal o del árbol de levas",
+      "causes": [
+        "Conector flojo o con aceite",
+        "Cable rozado",
+        "Sensor averiado",
+        "Rueda que lee el sensor sucia o dañada"
+      ],
+      "checks": [
+        "Revisa los conectores de los dos sensores",
+        "Fíjate en si tarda en arrancar o se para en caliente"
+      ],
+      "live": ["PID_0C"]
+    },
+    {
+      "codes": {
+        "gasolina": ["P0008", "P0016", "P0017"]
+      },
+      "title": "El cigüeñal y el árbol de levas no concuerdan",
+      "causes": [
+        "Correa de la distribución saltada o mal montada",
+        "Variador del árbol de levas averiado",
+        "Sensor del cigüeñal o de levas que lee mal"
+      ],
+      "checks": [
+        "Piensa si se ha tocado hace poco la distribución",
+        "Un taller tiene que comprobar los puntos de la distribución antes de seguir"
+      ],
+      "warning": "Si suena raro o ha perdido fuerza de golpe, no lo arranques: si la correa ha saltado, las válvulas pueden golpear los pistones."
+    },
+    {
+      "codes": {
+        "gasolina": ["P0010", "P0011", "P0012", "P0013", "P0014", "P0015", "P2088", "P2089", "P2090", "P2091", "P000A", "P000B"]
+      },
+      "title": "Distribución variable",
+      "causes": [
+        "Nivel de aceite bajo, o aceite viejo o que no es el suyo",
+        "Electroválvula sucia o averiada",
+        "Variador del árbol de levas desgastado"
+      ],
+      "checks": [
+        "Comprueba el nivel del aceite y cuándo se cambió",
+        "Revisa el conector de la electroválvula"
+      ],
+      "live": ["PID_0C", "PID_5C"]
+    },
+    {
+      "codes": {
+        "gasolina": ["P0440", "P0441", "P0442", "P0443", "P0444", "P0445", "P0446", "P0447", "P0448", "P0449", "P0450", "P0451", "P0452", "P0453", "P0454", "P0455", "P0456", "P0457", "P0458", "P0459", "P0465", "P0466", "P0467", "P0468", "P0469", "P0496", "P0497", "P0498", "P0499", "P2421", "P2422"]
+      },
+      "title": "Vapores del depósito",
+      "causes": [
+        "Tapón del depósito mal cerrado o con la junta vieja",
+        "Válvula de purga que no cierra o no abre",
+        "Manguito de vapores suelto o rajado"
+      ],
+      "checks": [
+        "Cierra bien el tapón y mira su junta",
+        "Fíjate en si le cuesta arrancar justo después de repostar: suele ser la válvula de purga",
+        "En vivo, la purga debe ser cero nada más arrancar en frío"
+      ],
+      "live": ["PID_2E", "PID_06"]
+    },
+    {
+      "codes": {
+        "gasolina": ["P0125", "P0126", "P0128"]
+      },
+      "title": "El motor no se calienta como debería",
+      "causes": [
+        "Termostato que no cierra",
+        "Nivel de refrigerante bajo",
+        "Sensor de temperatura que marca de menos"
+      ],
+      "checks": [
+        "Mira en vivo cuánto tarda en llegar a unos 90 °C circulando",
+        "Comprueba el nivel del refrigerante con el motor frío"
+      ],
+      "live": ["PID_05", "PID_46"]
+    },
+    {
+      "codes": {
+        "gasolina": ["P0217", "P2181", "P00B7"]
+      },
+      "title": "El motor se calienta demasiado, o la refrigeración no rinde",
+      "causes": [
+        "Nivel de refrigerante bajo por una fuga",
+        "Termostato que no abre",
+        "Bomba de agua que no mueve bastante caudal",
+        "Ventilador que no arranca"
+      ],
+      "checks": [
+        "Con el motor frío, mira el nivel del refrigerante y si hay restos secos alrededor de la bomba y del termostato",
+        "Comprueba que el ventilador se pone en marcha al calentarse"
+      ],
+      "live": ["PID_05"],
+      "warning": "Si la temperatura sube de lo normal, para. No abras nunca el tapón del refrigerante en caliente: quema."
+    },
+    {
+      "codes": {
+        "gasolina": ["P0115", "P0116", "P0117", "P0118", "P0119", "P2182", "P2183", "P2184", "P2185", "P2186"]
+      },
+      "title": "Sensor de temperatura del refrigerante",
+      "causes": [
+        "Conector flojo o con refrigerante",
+        "Cable cortado",
+        "Sensor averiado"
+      ],
+      "checks": [
+        "Con el coche parado toda la noche, debe marcar casi lo mismo que la temperatura exterior"
+      ],
+      "live": ["PID_05", "PID_46"]
+    },
+    {
+      "codes": {
+        "gasolina": ["P0120", "P0121", "P0122", "P0123", "P0124", "P0220", "P0221", "P0222", "P0223", "P0224", "P2100", "P2101", "P2102", "P2103", "P2104", "P2105", "P2106", "P2107", "P2108", "P2109", "P2110", "P2111", "P2112", "P2118", "P2119", "P2135", "P2176", "P0638"]
+      },
+      "title": "Cuerpo de la mariposa",
+      "causes": [
+        "Mariposa sucia de aceite y carbonilla",
+        "Conector flojo o cable cortado",
+        "Motor o sensores de la mariposa averiados"
+      ],
+      "checks": [
+        "Mira en vivo si la mariposa sigue a lo pedido",
+        "Revisa su conector",
+        "Si se limpia, puede hacer falta que el taller la vuelva a ajustar"
+      ],
+      "live": ["PID_11", "PID_47", "PID_4C", "PID_45"],
+      "warning": "No metas los dedos en la mariposa con el contacto puesto: se mueve con fuerza."
+    },
+    {
+      "codes": {
+        "gasolina": ["P2120", "P2121", "P2122", "P2123", "P2124", "P2125", "P2126", "P2127", "P2128", "P2129", "P2138"]
+      },
+      "title": "Pedal del acelerador",
+      "causes": [
+        "Conector del pedal flojo",
+        "Sensor del pedal desgastado",
+        "Cable rozado"
+      ],
+      "checks": [
+        "Con el contacto puesto y el motor parado, pisa despacio y mira en vivo si sube sin saltos"
+      ],
+      "live": ["PID_49", "PID_4A"]
+    },
+    {
+      "codes": {
+        "gasolina": ["P0560", "P0561", "P0562", "P2502", "P2503"]
+      },
+      "title": "Tensión de la batería baja o inestable",
+      "causes": [
+        "Batería gastada o descargada",
+        "Alternador que no carga",
+        "Bornes o masa flojos"
+      ],
+      "checks": [
+        "En vivo, con el motor en marcha suele estar entre 13,5 y 14,8 V, aunque un coche con recuperación de energía la baja a ratos; parado, por encima de 12,4 V",
+        "Mira que los bornes están limpios y apretados",
+        "Con poca tensión, otras centralitas apuntan averías que no son reales: arregla esto primero"
+      ],
+      "live": ["PID_42"]
+    },
+    {
+      "codes": {
+        "gasolina": ["P0563", "P2504"]
+      },
+      "title": "Tensión de la batería demasiado alta",
+      "causes": [
+        "Regulador del alternador averiado",
+        "Arranque con pinzas o con un cargador de otra tensión"
+      ],
+      "checks": [
+        "Mira en vivo la tensión con el motor en marcha: si se queda por encima de unos 15,5 V, algo va mal"
+      ],
+      "live": ["PID_42"],
+      "warning": "Demasiada tensión puede estropear las centralitas: no lo dejes para más adelante."
+    },
+    {
+      "codes": {
+        "gasolina": ["P0520", "P0521", "P0522", "P0523", "P0524"]
+      },
+      "title": "Presión de aceite",
+      "causes": [
+        "Nivel de aceite bajo",
+        "Sensor o cable averiados",
+        "Bomba de aceite, o un motor desgastado"
+      ],
+      "checks": [
+        "Comprueba el nivel del aceite con el motor parado y en llano"
+      ],
+      "warning": "Si se enciende el testigo rojo del aceite, para el motor en cuanto sea seguro: sin presión se rompe en minutos."
+    },
+    {
+      "codes": {
+        "gasolina": ["P0601", "P0602", "P0603", "P0604", "P0605", "P0606", "P0607"]
+      },
+      "title": "Fallo interno de la centralita del motor",
+      "causes": [
+        "Tensión baja o un corte mientras escribía su memoria",
+        "Humedad en la centralita o en su conector",
+        "Centralita averiada"
+      ],
+      "checks": [
+        "Comprueba primero la batería y las masas",
+        "Si solo ha salido una vez y no vuelve, puede no ser nada"
+      ],
+      "live": ["PID_42"]
+    },
+    {
+      "codes": {
+        "gasolina": ["U0001", "U0073", "U0100", "U0101", "U0121", "U0122", "U0126", "U0131", "U0140", "U0146", "U0151", "U0155", "U0164", "U0401", "U0415", "U0422", "U0423"]
+      },
+      "title": "Una centralita no contesta a las demás",
+      "causes": [
+        "Batería baja o desconectada hace poco",
+        "Fusible de esa centralita",
+        "Conector flojo, mojado o con suciedad",
+        "Cable de la red cortado o en cortocircuito"
+      ],
+      "checks": [
+        "Mira qué centralitas no han contestado en el escaneo",
+        "Comprueba la batería y los fusibles antes que nada",
+        "Si salió al cambiar la batería y no vuelve, no es nada"
+      ],
+      "live": ["PID_42"]
+    },
+    {
+      "codes": {
+        "gasolina": ["P023A", "P023B", "P023C"]
+      },
+      "title": "Bomba del circuito del intercooler",
+      "causes": [
+        "Conector o fusible de la bomba",
+        "Bomba averiada",
+        "Cable cortado"
+      ],
+      "checks": [
+        "Un taller puede hacerla funcionar y oír si arranca",
+        "Mira en vivo si la temperatura del aire de admisión sube mucho al acelerar"
+      ],
+      "live": ["PID_0F", "PID_77_B"]
+    }
+  ]
+}

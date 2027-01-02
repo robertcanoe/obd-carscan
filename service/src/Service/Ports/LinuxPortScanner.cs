@@ -1,4 +1,5 @@
 using System.Globalization;
+using ObdCarScan.Diagnostics.Vehicle;
 
 namespace ObdCarScan.Service.Ports;
 
@@ -41,21 +42,21 @@ public sealed class LinuxPortScanner(
         return new PortReport(ports, SystemAdvice(ports));
     }
 
-    public string? WhyNotYet(string port)
+    public string? WhyNotYet(string port, CableKind kind)
     {
         if (Find(port) is not { } found)
         {
             return null;
         }
 
-        return found.Users.Count > 0 ? InUse(found.Users)
+        return found.Users.Count > 0 ? InUse(kind, found.Users)
             : found.Accessible ? null
             : AccessAdvice().Text;
     }
 
-    public string WhyItFailed(string port)
+    public string WhyItFailed(string port, CableKind kind)
     {
-        if (WhyNotYet(port) is { } reason)
+        if (WhyNotYet(port, kind) is { } reason)
         {
             return reason;
         }
@@ -64,18 +65,18 @@ public sealed class LinuxPortScanner(
         return error switch
         {
             LinuxFiles.Busy =>
-                "Otro programa está usando el cable, y no se puede ver cuál. Cierra los demás programas de diagnosis o de " +
-                "puertos serie. Si acabas de enchufar el cable, espera unos segundos.",
+                $"Otro programa está usando el {kind.Word()}, y no se puede ver cuál. Cierra los demás programas de diagnosis o de " +
+                $"puertos serie. Si acabas de enchufar el {kind.Word()}, espera unos segundos.",
             LinuxFiles.AccessDenied or LinuxFiles.NotPermitted => AccessAdvice().Text,
-            LinuxFiles.NoEntry or LinuxFiles.NoDevice or LinuxFiles.NoDeviceOrAddress => "El cable ya no está en el USB.",
-            LinuxFiles.InputOutput => "El cable no responde en el USB. Desenchúfalo y vuelve a enchufarlo.",
-            0 => "No se pudo abrir el cable. Vuelve a intentarlo; si sigue igual, desenchúfalo y vuelve a enchufarlo.",
-            _ => $"No se pudo abrir el cable (error {error} del sistema). Desenchúfalo y vuelve a enchufarlo.",
+            LinuxFiles.NoEntry or LinuxFiles.NoDevice or LinuxFiles.NoDeviceOrAddress => $"El {kind.Word()} ya no está en el USB.",
+            LinuxFiles.InputOutput => $"El {kind.Word()} no responde en el USB. Desenchúfalo y vuelve a enchufarlo.",
+            0 => $"No se pudo abrir el {kind.Word()}. Vuelve a intentarlo; si sigue igual, desenchúfalo y vuelve a enchufarlo.",
+            _ => $"No se pudo abrir el {kind.Word()} (error {error} del sistema). Desenchúfalo y vuelve a enchufarlo.",
         };
     }
 
-    private static string InUse(IReadOnlyList<PortUser> users) =>
-        $"El cable lo está usando otro programa: {string.Join(", ", users.Select(u => $"«{u.Name}» (proceso {u.ProcessId})"))}. " +
+    private static string InUse(CableKind kind, IReadOnlyList<PortUser> users) =>
+        $"El {kind.Word()} lo está usando otro programa: {string.Join(", ", users.Select(u => $"«{u.Name}» (proceso {u.ProcessId})"))}. " +
         "Ciérralo y vuelve a intentarlo: dos programas a la vez se quitan las respuestas.";
 
     private PortInfo? Find(string port) => Scan().Ports.FirstOrDefault(p => p.Is(port));
@@ -96,11 +97,12 @@ public sealed class LinuxPortScanner(
             : (int?)null;
         var accessible = _canAccess(Path.Combine(root, "dev", name));
 
-        var (chip, chipAdvice) = UsbChip.Describe(usbId, revision, serial);
+        var (chip, chipAdvice) = UsbChip.Describe(usbId, revision, serial, description);
+        var kind = UsbChip.IsObdLink(description) ? CableKind.Obd : CableKind.KDcan;
         List<PortAdvice> advice = [];
         if (users.Count > 0)
         {
-            advice.Add(new PortAdvice("error", InUse(users)));
+            advice.Add(new PortAdvice("error", InUse(kind, users)));
         }
 
         if (!accessible)
@@ -112,7 +114,7 @@ public sealed class LinuxPortScanner(
         if (driver == "ftdi_sio" && latency is > 1)
         {
             advice.Add(new PortAdvice("warning",
-                $"La latencia del chip es {latency} ms; con 1 ms se lee más deprisa. Pon la regla de udev, desenchufa el cable y " +
+                $"La latencia del chip es {latency} ms; con 1 ms se lee más deprisa. Pon la regla de udev, desenchufa el {kind.Word()} y " +
                 "vuelve a enchufarlo.",
                 RuleCommand));
         }
@@ -146,7 +148,8 @@ public sealed class LinuxPortScanner(
         if (ports.Count == 0)
         {
             advice.Add(new PortAdvice("info",
-                "No hay ningún puerto USB serie. Enchufa el cable K+DCAN a un USB del ordenador: aparecerá aquí en unos segundos."));
+                "No hay ningún puerto USB serie. Enchufa a un USB del ordenador el cable K+DCAN, si vas a leer un BMW, o el adaptador OBD, si " +
+                "es el Škoda: aparecerá aquí en unos segundos."));
         }
 
         // En Ubuntu 24.04 no se queda con los chips de FTDI, pero en otros sistemas sí, y también con los CH340.
@@ -160,7 +163,7 @@ public sealed class LinuxPortScanner(
 
         if (!File.Exists(Path.Combine(root, UdevRulePath)) && ports.Any(p => p.Driver == "ftdi_sio" && p.LatencyMs is null or 1))
         {
-            advice.Add(new PortAdvice("info", "Falta la regla de udev que fija la latencia del cable a 1 ms.", RuleCommand));
+            advice.Add(new PortAdvice("info", "Falta la regla de udev que fija la latencia del chip a 1 ms.", RuleCommand));
         }
 
         return advice;

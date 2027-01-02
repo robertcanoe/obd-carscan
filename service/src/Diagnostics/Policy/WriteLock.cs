@@ -42,7 +42,21 @@ public sealed class WriteLock
             return;
         }
 
-        throw new WriteBlockedException(
-            shape == OperationClass.ServiceWrite ? Reason : "Petición desconocida: solo se envían las lecturas permitidas.");
+        throw new WriteBlockedException(shape == OperationClass.ServiceWrite ? Reason : Unknown);
     }
+
+    /// <summary>
+    /// Lo mismo para un adaptador OBD. Ahí no hay cierre que abrir: la aplicación no conoce ninguna petición que escriba, y lo que no
+    /// es una de sus lecturas no pasa.
+    /// </summary>
+    /// <exception cref="WriteBlockedException">No es una de las lecturas permitidas.</exception>
+    public static void CheckObd(ReadOnlySpan<byte> request)
+    {
+        if (!ObdRequests.IsRead(request))
+        {
+            throw new WriteBlockedException(Unknown);
+        }
+    }
+
+    private const string Unknown = "Petición desconocida: solo se envían las lecturas permitidas.";
 }

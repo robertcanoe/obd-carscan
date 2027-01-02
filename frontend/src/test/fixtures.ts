@@ -23,16 +23,27 @@ export function session(change: Partial<Session> = {}): Session {
     simulated: false,
     nextRetryAt: null,
     paused: false,
+    adapter: null,
     ...change,
   };
 }
 
+const bmw = {
+  make: "BMW", cable: "k_dcan", needsBmwData: true, engineName: "la DDE", engineAddress: 0x12, particulateFilter: true, unread: null,
+} as const;
+
 export const e90: Car = {
-  id: "e90", version: "320d", chassis: "E90", year: "2009", body: "Berlina", name: "BMW 320d E90", intervals: true, milestones: true,
+  ...bmw, id: "e90", version: "320d", chassis: "E90", year: "2009", body: "Berlina", name: "BMW 320d E90", intervals: true, milestones: true,
 };
 
 export const f31: Car = {
-  id: "f31", version: "318d", chassis: "F31", year: "2015", body: "Touring", name: "BMW 318d F31", intervals: false, milestones: false,
+  ...bmw, id: "f31", version: "318d", chassis: "F31", year: "2015", body: "Touring", name: "BMW 318d F31", intervals: false, milestones: false,
+};
+
+export const rapid: Car = {
+  id: "rapid", make: "Škoda", version: "Rapid", chassis: "1.2 TSI", year: "2017", body: "Cinco puertas", name: "Škoda Rapid 1.2 TSI",
+  cable: "obd", needsBmwData: false, engineName: "la centralita del motor", engineAddress: 0x01, particulateFilter: false,
+  intervals: false, milestones: false, unread: "De las que no aparecen no se sabe si están.",
 };
 
 export function appState(change: Partial<Session> = {}, car: Car = e90): AppState {
@@ -40,7 +51,7 @@ export function appState(change: Partial<Session> = {}, car: Car = e90): AppStat
     version: "0.0.0",
     readOnly: true,
     car,
-    cars: [e90, f31],
+    cars: [e90, f31, rapid],
     session: session(change),
     profile: {
       available: true,
@@ -86,7 +97,7 @@ export function fault(change: Partial<Fault> = {}): Fault {
   return {
     code: 0x4ce0,
     codeHex: "4CE0",
-    status: { raw: 0xe1, presence: "active", testNotCompleted: false, warningLamp: true, present: true },
+    status: { raw: 0xe1, presence: "active", testNotCompleted: false, warningLamp: true, present: true, permanent: false },
     severity: { level: "high", reason: "Activa, de las que encienden un testigo" },
     title: "Filtro de partículas: obstruido",
     titleUntranslated: false,
@@ -106,6 +117,7 @@ export function fault(change: Partial<Fault> = {}): Fault {
     detailProblem: null,
     rawDetail: null,
     history: [],
+    hint: null,
     ...change,
   };
 }
@@ -131,6 +143,7 @@ export function inventory(modules: ModuleSummary[], scanned = true): Inventory {
         }
       : null,
     modules,
+    silent: [],
   };
 }
 

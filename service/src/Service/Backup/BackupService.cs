@@ -56,7 +56,10 @@ public sealed class BackupService(Database database, TimeProvider time)
     /// de este ordenador.
     /// </summary>
     private static readonly string[] OnlyHere =
-        [.. Milestones.SettingKeys, CatalogService.SettingKey, SerialCableFactory.SettingKey, CarSelection.SettingKey];
+        [
+            .. Milestones.SettingKeys, CatalogService.SettingKey, SerialCableFactory.SettingKey, SerialCableFactory.AdapterSettingKey,
+            CarSelection.SettingKey,
+        ];
 
     private static readonly string[] Required = ["vehicle", "scan", "scan_module", "fault", "setting", "audit"];
 

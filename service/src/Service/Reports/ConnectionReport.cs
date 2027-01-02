@@ -6,16 +6,18 @@ using ObdCarScan.Service.Cable;
 using ObdCarScan.Service.Connection;
 using ObdCarScan.Service.Faults;
 using ObdCarScan.Service.Ports;
+using ObdCarScan.Service.Session;
 using ObdCarScan.Service.Storage;
 
 namespace ObdCarScan.Service.Reports;
 
 /// <summary>Lo que sale en un informe de conexión.</summary>
 /// <param name="Computer">El sistema operativo. Ni el nombre del equipo ni el del usuario.</param>
+/// <param name="Adapter">El adaptador OBD conectado, si lo hay.</param>
 /// <param name="Validated">Los valores en vivo que el usuario ha contrastado en este coche.</param>
 public sealed record ConnectionFacts(
     CarModel Car, DateTimeOffset GeneratedAt, DataOrigin Origin, string Computer, bool ReadOnly, bool Profile, string? Session,
-    PortReport Ports, IReadOnlyList<StoredCableCheck> Checks, RepeatedReading Repeated, IReadOnlyList<ModuleSummary> Modules,
+    AdapterView? Adapter, PortReport Ports, IReadOnlyList<StoredCableCheck> Checks, RepeatedReading Repeated, IReadOnlyList<ModuleSummary> Modules,
     IReadOnlyList<ScanSummary> Scans, IReadOnlyList<RequestCount> Requests, IReadOnlyList<TelegramRecord> Failures,
     IReadOnlyDictionary<string, DateTimeOffset> Validated);
 
@@ -55,9 +57,16 @@ public static class ConnectionReport
         var sent = facts.Requests.Sum(r => r.Sent);
         page.Facts(
             ("Estado", facts.Session),
-            ("Cable", facts.Checks is [var last, ..] ? last.Result.Summary : "Sin comprobar."),
+            ("Adaptador", facts.Adapter is null ? null : string.Join(" · ", new[]
+            {
+                facts.Adapter.Name, facts.Adapter.Firmware, facts.Adapter.Serial is { } serial ? $"n.º {serial}" : null,
+                facts.Adapter.Warning,
+            }.OfType<string>())),
+            ("Cable", facts.Checks.FirstOrDefault(c => c.Result.Kind == facts.Car.Cable)?.Result.Summary ?? "Sin comprobar."),
             ("Escaneos seguidos iguales", $"{facts.Repeated.Equal} (con {facts.Repeated.Needed} se da por buena la lectura)"),
-            ("Datos de BMW", facts.Profile ? "Generados." : "Sin generar: las averías no tienen nombre."),
+            ("Datos de BMW", !facts.Car.NeedsBmwData ? null
+                : facts.Profile ? "Generados." : "Sin generar: las averías no tienen nombre."),
+            ("Qué puede faltar", facts.Car.Unread),
             ("Modo", facts.ReadOnly ? "Solo lectura." : "NO es de solo lectura."),
             ("Peticiones anotadas", foreign == 0
                 ? $"{sent}, y todas son lecturas conocidas."
@@ -203,7 +212,9 @@ public static class ConnectionReport
     public static bool IsKnownRead(RequestCount request)
     {
         var data = Convert.FromHexString(request.Request);
-        return HardLimits.Shape(data) == OperationClass.Read && (request.Addressing != "functional" || Answers.IsIdentification(data));
+        return request.Addressing == "functional"
+            ? Answers.IsIdentification(data)
+            : HardLimits.Shape(data) == OperationClass.Read || ObdRequests.IsRead(data);
     }
 
     private static string Name(RequestCount request) => !IsKnownRead(request)
@@ -222,7 +233,18 @@ public static class ConnectionReport
             "19020C" => "19 02 0C · lista de averías",
             ['1', '9', '0', '4', ..] => "19 04 … · datos de una avería",
             ['1', '9', '0', '6', ..] => "19 06 … · contadores de una avería",
+            "19022D" => "19 02 2D · lista de averías",
+            "22F187" => "22 F1 87 · número de pieza",
+            "22F189" => "22 F1 89 · versión del programa",
+            "22F197" => "22 F1 97 · nombre de la centralita",
             ['2', '2', ..] => "22 … · un valor en vivo",
+            ['0', '1', ..] => "01 … · valores en vivo del motor",
+            ['0', '2', ..] => "02 … · datos guardados con una avería del motor",
+            "03" => "03 · averías confirmadas del motor",
+            "07" => "07 · averías pendientes del motor",
+            "0A" => "0A · averías permanentes del motor",
+            "0902" => "09 02 · bastidor",
+            "0904" => "09 04 · programa del motor (comprobación del adaptador)",
             _ => "2C 10 … · valores en vivo",
         };
 

@@ -35,7 +35,7 @@ public interface IMotionInterlock
 /// es y leer valores. A las demás centralitas (airbag, frenos, dirección…) no les llega nada, venga de donde venga.
 /// </remarks>
 public sealed class GuardedBus(
-    IEcuBus bus, OperationPolicy policy, Func<byte, VariantData?> variantAt, IExchangeLog log,
+    IEcuBus bus, IRequestPolicy policy, Func<byte, VariantData?> variantAt, IExchangeLog log,
     IMotionInterlock interlock, WriteLock writes, TimeProvider? time = null)
 {
     private readonly TimeProvider _time = time ?? TimeProvider.System;
@@ -51,7 +51,7 @@ public sealed class GuardedBus(
             throw Deny(address, request, decision.Allowed ? "Las escrituras no van por aquí." : decision.Reason);
         }
 
-        if (!AllowedInMotion(address, request))
+        if (!policy.AllowedInMotion(address, request))
         {
             CheckMotion(address, request);
         }
@@ -107,12 +107,6 @@ public sealed class GuardedBus(
         log.Exchanged(exchange, Addressing.Physical);
         return exchange;
     }
-
-    /// <summary>Identificar la DDE y leer sus valores en vivo: lo que hace falta para saber si el coche se mueve.</summary>
-    private static bool AllowedInMotion(byte address, ReadOnlySpan<byte> request) =>
-        address == KwpRequests.EngineAddress
-        && (Answers.IsIdentification(request) || request is [0x2C, 0x10, ..]
-            || (request is [0x22, var high, _] && UdsRequests.IsMeasurement(high)));
 
     private void CheckMotion(byte address, ReadOnlySpan<byte> request)
     {

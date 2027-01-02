@@ -8,7 +8,7 @@ using ObdCarScan.Diagnostics.Protocol;
 namespace ObdCarScan.Engine;
 
 /// <summary>El puerto no se pudo abrir.</summary>
-public sealed class BusOpenException(string message, Exception? inner = null) : Exception(message, inner);
+public class BusOpenException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>
 /// <see cref="IEcuBus"/> sobre EdInterfaceObd con el concepto D-CAN (<c>0x0110</c>): telegramas

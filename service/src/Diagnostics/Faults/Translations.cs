@@ -70,6 +70,13 @@ public sealed class Translations
     /// <summary>Significado de un código P, como «P0299». Están los de un motor diésel de cuatro cilindros.</summary>
     public Translation? Pcode(string code, string? german) => Find(PcodeTable, f => f.Pcodes, code, german);
 
+    /// <summary>
+    /// Los códigos estándar que hay en español, sin mirar de qué texto salieron: su significado lo fija la norma y vale para cualquier
+    /// marca.
+    /// </summary>
+    public IEnumerable<KeyValuePair<string, string>> StandardCodes =>
+        _files.GetValueOrDefault(PcodeTable)?.Pcodes?.Select(p => KeyValuePair.Create(p.Key, p.Value[1])) ?? [];
+
     private static string Key(int code) => code.ToString(code > 0xFFFF ? "X6" : "X4", CultureInfo.InvariantCulture);
 
     public static string Digest(string german) =>

@@ -10,7 +10,7 @@ public static class BmwFiles
 {
     public static IReadOnlyList<string>? Missing(string? folder, CarModel model, IEnumerable<string> sgbds)
     {
-        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+        if (!model.NeedsBmwData || string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
         {
             return null;
         }

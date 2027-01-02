@@ -1,11 +1,12 @@
 using ObdCarScan.Diagnostics.Protocol;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Session;
 
 namespace ObdCarScan.Service.Operations;
 
 /// <summary>
 /// Lo que dice la DDE del estado del coche en un momento. La tensión, la velocidad y el régimen se leen por dos caminos: un
-/// cero equivocado bastaría para dar por parado un motor en marcha.
+/// cero equivocado bastaría para dar por parado un motor en marcha. Solo es del E90, el único con escrituras escritas.
 /// </summary>
 /// <param name="Volts">Tensión de la batería.</param>
 /// <param name="SensorVolts">La misma, según el sensor y antes de corregirla.</param>
@@ -13,6 +14,8 @@ namespace ObdCarScan.Service.Operations;
 public sealed record CarState(
     double Volts, double SensorVolts, double Speed, double OtherSpeed, double Rpm, double RawRpm, double Ignition)
 {
+    private static CarModel Car => CarModel.E90;
+
     private const string SensorVoltage = "IUBAT";
     private const string OtherSpeedName = "IVKMH";
     private const string RawEngineSpeed = "OBD_PID0C_Epm_nEngRaw";
@@ -20,7 +23,7 @@ public sealed record CarState(
 
     /// <summary>Los que el usuario tiene que haber contrastado antes en su coche.</summary>
     public static IReadOnlyList<string> Validated { get; } =
-        [DiagnosisSession.VoltageParameter, DiagnosisSession.SpeedParameter, DiagnosisSession.EngineSpeedParameter];
+        [Car.VoltageParameter, Car.SpeedParameter, Car.EngineSpeedParameter];
 
     /// <summary>Todos los que hacen falta: si la DDE no tiene alguno, no se escribe.</summary>
     public static IReadOnlyList<string> Parameters { get; } =
@@ -30,9 +33,9 @@ public sealed record CarState(
     {
         var read = values.ToDictionary(v => v.Parameter.Name);
         return new CarState(
-            DiagnosisSession.Volts(read[DiagnosisSession.VoltageParameter]), DiagnosisSession.Volts(read[SensorVoltage]),
-            read[DiagnosisSession.SpeedParameter].Value, read[OtherSpeedName].Value,
-            read[DiagnosisSession.EngineSpeedParameter].Value, read[RawEngineSpeed].Value,
+            DiagnosisSession.Volts(read[Car.VoltageParameter]), DiagnosisSession.Volts(read[SensorVoltage]),
+            read[Car.SpeedParameter].Value, read[OtherSpeedName].Value,
+            read[Car.EngineSpeedParameter].Value, read[RawEngineSpeed].Value,
             read[Terminal15].Value);
     }
 }

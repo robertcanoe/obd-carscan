@@ -36,6 +36,9 @@ public sealed record PolicyRule(
     }
 }
 
+/// <summary>La clase de una petición según los límites escritos en el código, o null si la aplicación no la envía.</summary>
+public delegate OperationClass? RequestShape(ReadOnlySpan<byte> request);
+
 /// <summary>Las reglas cargadas y las que se descartaron por incumplir los límites del código.</summary>
 /// <param name="DocumentedVariants">
 /// Variante → huella de las tablas en las que se comprobó que BMW documenta el borrado. No dice que se haya probado en un
@@ -46,19 +49,24 @@ public sealed record PolicyDocument(
     IReadOnlyDictionary<string, string> DocumentedVariants,
     IReadOnlyList<string> Discarded)
 {
-    private const string ResourceName = "policy/database-source.json";
+    /// <summary>La de los BMW, que viaja dentro del ensamblado.</summary>
+    public static PolicyDocument LoadEmbedded() => Parse(Read("policy/database-source.json"));
 
-    /// <summary>La política que viaja dentro del ensamblado.</summary>
-    public static PolicyDocument LoadEmbedded()
+    /// <summary>La de los coches con adaptador OBD.</summary>
+    public static PolicyDocument LoadEmbeddedObd() => Parse(Read("policy/obd.json"), ObdPolicy.Shape);
+
+    private static string Read(string resource)
     {
-        using var stream = typeof(PolicyDocument).Assembly.GetManifestResourceStream(ResourceName)
-            ?? throw new InvalidOperationException($"Falta {ResourceName} en el ensamblado.");
+        using var stream = typeof(PolicyDocument).Assembly.GetManifestResourceStream(resource)
+            ?? throw new InvalidOperationException($"Falta {resource} en el ensamblado.");
         using var reader = new StreamReader(stream);
-        return Parse(reader.ReadToEnd());
+        return reader.ReadToEnd();
     }
 
-    public static PolicyDocument Parse(string json)
+    /// <param name="shape">Los límites del código; por defecto, los de los BMW.</param>
+    public static PolicyDocument Parse(string json, RequestShape? shape = null)
     {
+        shape ??= HardLimits.Shape;
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
         if (root.GetProperty("version").GetInt32() != 1)
@@ -71,7 +79,7 @@ public sealed record PolicyDocument(
         foreach (var element in root.GetProperty("rules").EnumerateArray())
         {
             var id = element.GetProperty("id").GetString()!;
-            if (TryReadRule(element, id, out var rule, out var reason))
+            if (TryReadRule(element, id, shape, out var rule, out var reason))
             {
                 rules.Add(rule!);
             }
@@ -93,7 +101,8 @@ public sealed record PolicyDocument(
         return new PolicyDocument(rules, documented, discarded);
     }
 
-    private static bool TryReadRule(JsonElement element, string id, out PolicyRule? rule, out string? reason)
+    private static bool TryReadRule(
+        JsonElement element, string id, RequestShape shapeOf, out PolicyRule? rule, out string? reason)
     {
         rule = null;
         var job = element.TryGetProperty("job", out var j) ? j.GetString() : null;
@@ -122,7 +131,7 @@ public sealed record PolicyDocument(
         // Una regla solo se acepta si todo lo que describe cabe dentro de los límites del código.
         var sample = pattern.Select(b => (byte)(b ?? 0)).Concat(openEnded ? new byte[2] : []).ToArray();
         // «Un dato en vivo» solo cabe en el tramo de las medidas: se comprueba con uno de dentro.
-        var shape = HardLimits.Shape(pattern is [0x22, null, null] ? [0x22, 0x40, 0x00] : sample);
+        var shape = shapeOf(pattern is [0x22, null, null] ? [0x22, 0x40, 0x00] : sample);
         if (shape is null || pattern.Count == 0 || pattern[0] is null)
         {
             reason = "describe una petición que la aplicación no envía";

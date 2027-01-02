@@ -55,7 +55,7 @@ public static class ApiEndpoints
             string port;
             try
             {
-                port = cables.Choose(request.Port, session.Snapshot.Port);
+                port = cables.Choose(session.Model, request.Port, session.Snapshot.Port);
             }
             catch (NoCableException e)
             {

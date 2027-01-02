@@ -1,3 +1,4 @@
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Ports;
 using ObdCarScan.Tests.Support;
 
@@ -15,7 +16,7 @@ public sealed class LinuxPortSystemTests : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    private static string Explain(string device) => new LinuxPortScanner().WhyItFailed(device);
+    private static string Explain(string device) => new LinuxPortScanner().WhyItFailed(device, CableKind.KDcan);
 
     [Fact]
     public void Un_dispositivo_que_ya_no_existe()

@@ -57,21 +57,29 @@ public static class HtmlReport
         Summary(html, scan);
         foreach (var module in Installed(scan))
         {
-            Module(html, module);
+            Module(html, module, scan.Car.NeedsBmwData);
         }
 
         if (scan.Modules.Where(m => m.Status == ResultStatus.NotInstalled).Select(m => m.ShortName).ToList()
             is { Count: > 0 } absent)
         {
             html.Append("<p class=\"muted\">No contestan, y puede que este coche no los lleve: ")
-                .Append(Encode(string.Join(", ", absent))).Append(".</p>");
+                .Append(Encode(string.Join(", ", absent))).Append('.');
+            if (scan.Car.Unread is { } unread)
+            {
+                html.Append(' ').Append(Encode(unread));
+            }
+
+            html.Append("</p>");
         }
 
         html.Append("<footer><p>Gravedad (orientativa): ");
         html.AppendJoin(" ", SeverityRule.Explanation.Select(l => $"<b>{Name(l.Level)}</b>: {Encode(l.Description)}"));
-        html.Append("</p><p>Traducciones propias automáticas, sin revisión humana; el texto original de BMW " +
-            "aparece debajo. Lecturas pendientes de contrastar con el coche y con una herramienta " +
-            "independiente.</p></footer>");
+        html.Append("</p><p>").Append(scan.Car.NeedsBmwData
+                ? "Traducciones propias automáticas, sin revisión humana; el texto original de BMW aparece debajo."
+                : "Los códigos del motor son los de la norma OBD-II, con un texto propio sin revisión humana. De los números de las " +
+                  "demás centralitas el fabricante no publica el significado.")
+            .Append(" Lecturas pendientes de contrastar con el coche y con una herramienta independiente.</p></footer>");
         return page.Finish();
     }
 
@@ -89,7 +97,8 @@ public static class HtmlReport
             .Append(faults.Count(f => f.Status.Present)).Append(" presentes ahora.</p>");
     }
 
-    private static void Module(StringBuilder html, ModuleView module)
+    /// <param name="bmw">Con las tablas de BMW se reconoce la variante; las demás centralitas dicen su nombre y su programa.</param>
+    private static void Module(StringBuilder html, ModuleView module, bool bmw)
     {
         html.Append("<h2>").Append(Encode(module.ShortName)).Append(" · ").Append(Encode(module.Name)).Append("</h2>");
         var identification = new List<string>();
@@ -103,7 +112,15 @@ public static class HtmlReport
             identification.Add($"fabricada el {date.ToString("d 'de' MMMM 'de' yyyy", Spanish)}");
         }
 
-        identification.Add(module.Sgbd is { } sgbd ? $"variante {sgbd}" : "no identificado");
+        if (bmw)
+        {
+            identification.Add(module.Sgbd is { } sgbd ? $"variante {sgbd}" : "no identificado");
+        }
+        else if (module.Identification is { } identity)
+        {
+            identification.AddRange(identity.SoftwareVersions.Select(s => $"programa {s}"));
+            identification.AddRange(identity.Name is { } name ? [name] : Array.Empty<string>());
+        }
         html.Append("<p class=\"muted\">").Append(Encode(string.Join(" · ", identification))).Append("</p>");
 
         if (module.Status == ResultStatus.NoResponse)
@@ -127,11 +144,11 @@ public static class HtmlReport
 
         foreach (var fault in module.Faults.OrderByDescending(f => f.Severity.Level).ThenBy(f => f.Code))
         {
-            Fault(html, fault);
+            Fault(html, fault, bmw);
         }
     }
 
-    private static void Fault(StringBuilder html, FaultView fault)
+    private static void Fault(StringBuilder html, FaultView fault, bool bmw)
     {
         html.Append("<div class=\"fault\"><table><tr><th style=\"width:110px\">").Append(fault.CodeHex)
             .Append("</th><td><b>").Append(Encode(fault.Title)).Append("</b>");
@@ -146,6 +163,11 @@ public static class HtmlReport
         html.Append("</td></tr><tr><th>Estado</th><td>").Append(Presence(fault.Status))
             .Append(fault.Status.WarningLamp ? " · puede encender un testigo" : "").Append(" · gravedad ")
             .Append(Name(fault.Severity.Level).ToLowerInvariant()).Append("</td></tr>");
+        if (fault.Hint is { } hint)
+        {
+            Row(html, "Qué significa", hint);
+        }
+
         if (fault.Symptom is { Specific: false } symptom)
         {
             Row(html, "Síntoma", symptom.Text);
@@ -176,7 +198,7 @@ public static class HtmlReport
             .Append(fault.Frequency?.ToString(Spanish) ?? "no disponible").Append("</td></tr>");
         if (fault.Records.Count == 0)
         {
-            html.Append("<tr><th>Detalle</th><td>no disponible</td></tr>");
+            html.Append("<tr><th>Detalle</th><td>").Append(Encode((bmw ? null : fault.DetailProblem) ?? "no disponible")).Append("</td></tr>");
         }
         else
         {
@@ -184,6 +206,11 @@ public static class HtmlReport
                 .Append(Encode(string.Join(", ", fault.Records.Select(r =>
                     r.MileageKm is { } km ? $"{km.ToString("N0", Spanish)} km" : "no lo guardó"))))
                 .Append("</td></tr>");
+            if (!bmw && fault.DetailProblem is { } caution)
+            {
+                Row(html, "Aviso", caution);
+            }
+
             var last = fault.Records[^1];
             if (last.Values.Count > 0)
             {

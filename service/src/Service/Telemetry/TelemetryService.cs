@@ -1,6 +1,7 @@
 using ObdCarScan.Diagnostics.Profile;
 using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Diagnostics.Sources;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Realtime;
 using ObdCarScan.Service.Session;
 using ObdCarScan.Service.Worker;
@@ -29,17 +30,13 @@ public interface ITelemetrySink
 }
 
 /// <summary>
-/// Lee en vivo de la DDE los parámetros elegidos (T-302). Añade siempre la tensión de la batería y la
+/// Lee en vivo del motor los parámetros elegidos (T-302). Añade siempre la tensión de la batería y la
 /// velocidad, para las que se reservan huecos: con ellas se muestra el estado del coche, se activa el modo
 /// de conducción y se bloquean operaciones.
 /// </summary>
 public sealed class TelemetryService(
     DiagnosisWorker worker, DiagnosisSession session, ClientHub hub, TimeProvider time)
 {
-    public const string VoltageName = DiagnosisSession.VoltageParameter;
-
-    public const string SpeedName = DiagnosisSession.SpeedParameter;
-
     private const string JobKind = "telemetry";
     private static readonly TimeSpan MinimumPeriod = TimeSpan.FromMilliseconds(80);
     private static readonly TimeSpan Waiting = TimeSpan.FromMilliseconds(500);
@@ -110,13 +107,12 @@ public sealed class TelemetryService(
         }
 
         var wanted = names.Distinct(StringComparer.Ordinal).ToList();
-        var engine = session.VariantAt(KwpRequests.EngineAddress);
-        if (engine is null || engine.IsImmature)
+        if (session.Engine is not { IsImmature: false } engine)
         {
-            return "Todavía no se ha identificado la DDE (o su variante no permite interpretar valores).";
+            return NotIdentified(session.Model);
         }
 
-        if ((Problem(engine, wanted) ?? Problem(engine, [.. wanted, .. Required()])) is { } problem)
+        if ((Problem(session.Model, engine, wanted) ?? Problem(session.Model, engine, [.. wanted, .. Required()])) is { } problem)
         {
             return problem;
         }
@@ -130,8 +126,13 @@ public sealed class TelemetryService(
         return null;
     }
 
+    /// <summary>Por qué todavía no se pueden leer valores.</summary>
+    public static string NotIdentified(CarModel model) => model.NeedsBmwData
+        ? $"Todavía no se ha identificado {model.EngineName} (o su variante no permite interpretar valores)."
+        : $"Todavía no se ha identificado {model.EngineName}.";
+
     /// <returns>Null, o por qué esos parámetros no se pueden leer juntos con esta variante.</returns>
-    public static string? Problem(VariantData engine, IReadOnlyCollection<string> names)
+    public static string? Problem(CarModel model, VariantData engine, IReadOnlyCollection<string> names)
     {
         var unknown = names.Where(n => engine.Parameter(n) is not { Size: > 0 }).Distinct(StringComparer.Ordinal).ToList();
         if (unknown.Count > 0)
@@ -139,7 +140,7 @@ public sealed class TelemetryService(
             return $"Parámetros desconocidos para {engine.Sgbd}: {string.Join(", ", unknown)}.";
         }
 
-        var total = names.Union(Essential(engine), StringComparer.Ordinal).Count();
+        var total = names.Union(Essential(model, engine), StringComparer.Ordinal).Count();
         return total > KwpRequests.MaxLiveParameters
             ? $"Como máximo {KwpRequests.MaxLiveParameters} parámetros a la vez, contando la tensión y la velocidad, " +
               "que se leen siempre."
@@ -147,8 +148,8 @@ public sealed class TelemetryService(
     }
 
     /// <summary>Se leen siempre que la variante los tenga.</summary>
-    private static IEnumerable<string> Essential(VariantData engine) =>
-        new[] { VoltageName, SpeedName }.Where(n => engine.Parameter(n) is { Size: > 0 });
+    private static IEnumerable<string> Essential(CarModel model, VariantData engine) =>
+        new[] { model.VoltageParameter, model.SpeedParameter }.Where(n => engine.Parameter(n) is { Size: > 0 });
 
     private IEnumerable<string> Required()
     {
@@ -206,7 +207,7 @@ public sealed class TelemetryService(
 
     /// <summary>Lo que se pide: primero la tensión y la velocidad, luego lo que se graba y lo que se mira.</summary>
     private IReadOnlyList<ParameterDefinition> Request(VariantData engine) =>
-        Essential(engine).Concat(Required()).Concat(Selection)
+        Essential(session.Model, engine).Concat(Required()).Concat(Selection)
             .Distinct(StringComparer.Ordinal)
             .Select(engine.Parameter)
             .OfType<ParameterDefinition>()
@@ -274,7 +275,7 @@ public sealed class TelemetryService(
             var request = engine is null or { IsImmature: true } ? null : service.Request(engine);
             if (request is null or { Count: 0 })
             {
-                Problem("No hay una DDE identificada que permita leer valores.");
+                Problem(NotIdentified(service.Model));
                 NotBefore = now + Waiting;
                 return false;
             }
@@ -339,7 +340,9 @@ public sealed class TelemetryService(
 
     private bool CarAnswers => session.Snapshot.State == ConnectionState.Connected;
 
-    private VariantData? Engine => session.VariantAt(KwpRequests.EngineAddress);
+    private VariantData? Engine => session.Engine;
+
+    private CarModel Model => session.Model;
 
     private void Apply(IReadOnlyList<LiveValue> values) => session.Apply(values);
 }

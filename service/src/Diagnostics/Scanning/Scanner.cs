@@ -8,12 +8,12 @@ namespace ObdCarScan.Diagnostics.Scanning;
 
 /// <summary>
 /// Lee el coche módulo a módulo. Es un iterador: entrega el progreso después de cada petición para que
-/// el trabajador pueda atender antes algo más prioritario o cancelar. A cada módulo solo se le pide lo que las tablas
-/// de BMW documentan para su variante.
+/// el trabajador pueda atender antes algo más prioritario o cancelar. A cada módulo solo se le pide lo que sus tablas
+/// documentan para su variante.
 /// </summary>
-public sealed class Scanner(IDiagnosisSource source, CarModel model, ProfileStore? profile, TimeProvider? time = null)
+/// <param name="tables">Con qué se interpreta lo que digan; null si todavía no hay datos de BMW.</param>
+public sealed class Scanner(IDiagnosisSource source, CarModel model, IVariantTables? tables, TimeProvider? time = null)
 {
-    private const string OdometerParameter = "ISKME";
     private const string NotRead = "No se llegaron a leer sus averías.";
     private const string NotRecognized = "No se ha pedido: sin una variante reconocida no se sabe qué admite.";
 
@@ -52,9 +52,9 @@ public sealed class Scanner(IDiagnosisSource source, CarModel model, ProfileStor
             replies = (discovery.Value ?? []).ToDictionary(r => r.Address);
             if (replies.Count == 0)
             {
-                // Que nadie conteste a la búsqueda general no significa que no estén: se les pregunta de una en una. Pero
+                // Que nadie conteste a la búsqueda inicial no significa que no estén: se les pregunta de una en una. Pero
                 // si tampoco contestan ni el motor ni la pasarela, el coche duerme, y no se insiste con las demás.
-                foreach (var address in new[] { KwpRequests.EngineAddress, model.GatewayAddress })
+                foreach (var address in model.Sentinels)
                 {
                     var identification = source.Identify(address);
                     replies[address] = new ModuleReply(address, identification);
@@ -84,11 +84,11 @@ public sealed class Scanner(IDiagnosisSource source, CarModel model, ProfileStor
         if (replies.GetValueOrDefault(model.VinAddress)?.Identification.Status == ResultStatus.Ok
             || (only is not null && known(null).Contains(model.VinAddress)))
         {
-            var vin = ReadVin();
+            var stop = ReadVin();
             yield return new ScanProgress(0, _scope?.Count ?? 0, model.VinAddress, "Bastidor");
-            if (vin.CableFailure)
+            if (stop is not null)
             {
-                Finish(complete: false, vin.Problem);
+                Finish(complete: false, stop);
                 yield break;
             }
         }
@@ -148,16 +148,16 @@ public sealed class Scanner(IDiagnosisSource source, CarModel model, ProfileStor
 
             if (address == model.VinAddress && !_vinAsked)
             {
-                var vin = ReadVin();
+                var stop = ReadVin();
                 yield return Progress("bastidor");
-                if (vin.CableFailure)
+                if (stop is not null)
                 {
-                    Finish(complete: false, vin.Problem);
+                    Finish(complete: false, stop);
                     yield break;
                 }
             }
 
-            var variant = module.Sgbd is null ? null : profile?.Variant(module.Sgbd);
+            var variant = VariantOf(module);
             var faults = source.ReadFaults(address);
             _modules[slot] = module = module with
             {
@@ -203,7 +203,7 @@ public sealed class Scanner(IDiagnosisSource source, CarModel model, ProfileStor
                         yield break;
                     }
 
-                    yield return Progress($"detalle {model.FaultCode(fault.Code)}");
+                    yield return Progress($"detalle {model.FaultCode(address, fault.Code)}");
                 }
             }
 
@@ -257,7 +257,7 @@ public sealed class Scanner(IDiagnosisSource source, CarModel model, ProfileStor
         {
             var values = source.ReadEngineValues([odometer], define: true);
             _odometer = values.IsOk ? (int)Math.Round(values.Value![0].Value) : null;
-            yield return new ScanProgress(addresses.Count, addresses.Count, KwpRequests.EngineAddress, "Kilometraje");
+            yield return new ScanProgress(addresses.Count, addresses.Count, model.EngineAddress, "Kilometraje");
         }
 
         if (FilterFor(_modules) is var (sgbd, filter))
@@ -269,7 +269,7 @@ public sealed class Scanner(IDiagnosisSource source, CarModel model, ProfileStor
                     ? values.Value!.Select(v => new VehicleReading(v.Parameter.Name, v.Value, Units.Display(v.Parameter.Unit))).ToList()
                     : [],
                 values.IsOk ? null : values.Problem ?? "La DDE no ha contestado a la lectura del filtro.");
-            yield return new ScanProgress(addresses.Count, addresses.Count, KwpRequests.EngineAddress, "Filtro de partículas");
+            yield return new ScanProgress(addresses.Count, addresses.Count, model.EngineAddress, "Filtro de partículas");
         }
 
         Finish(complete: true, _problem);
@@ -294,19 +294,28 @@ public sealed class Scanner(IDiagnosisSource source, CarModel model, ProfileStor
         return Result;
     }
 
-    private SourceResult<string> ReadVin()
+    /// <returns>Por qué no se puede seguir leyendo, o null. Que el coche no dé su bastidor no lo impide.</returns>
+    private string? ReadVin()
     {
         _vinAsked = true;
         var vin = source.ReadVin();
         _vin = vin.IsOk ? vin.Value : null;
-        return vin;
+        if (_vin is null || model.Accepts(_vin))
+        {
+            return vin.CableFailure ? vin.Problem : null;
+        }
+
+        // Lo leído es de otro coche: no se guarda nada.
+        _vin = null;
+        _modules.Clear();
+        return model.NotThisCar;
     }
 
     private ModuleScan Identify(byte address, SourceResult<Identification> identification)
     {
         var module = new ModuleScan(address)
         {
-            Protocol = model.Protocol,
+            Protocol = model.ProtocolOf(address),
             Status = identification.Status,
             Problem = identification.Problem,
             Identification = identification.Value,
@@ -319,15 +328,17 @@ public sealed class Scanner(IDiagnosisSource source, CarModel model, ProfileStor
             module = module with { Status = ResultStatus.Ok };
         }
 
-        if (identification.Value is not { } id || profile is null)
+        if (identification.Value is not { } id || tables?.Recognize(address, id) is not { } sgbd)
         {
             return module;
         }
 
-        var match = VariantResolver.Resolve(profile.Routing, address, id.VariantIndex, id.Family);
-        var variant = match.Sgbd is null ? null : profile.Variant(match.Sgbd);
+        var variant = tables.Variant(sgbd, id);
         return module with { Sgbd = variant?.Sgbd, Immature = variant?.IsImmature ?? false };
     }
+
+    private VariantData? VariantOf(ModuleScan module) =>
+        module.Sgbd is { } sgbd ? tables?.Variant(sgbd, module.Identification) : null;
 
     private ScannedFault ReadDetail(byte address, FaultEntry fault, VariantData variant, out bool cableFailure)
     {
@@ -357,12 +368,12 @@ public sealed class Scanner(IDiagnosisSource source, CarModel model, ProfileStor
     }
 
     private ParameterDefinition? OdometerFor(IEnumerable<ModuleScan> modules) =>
-        EngineVariant(modules)?.Parameter(OdometerParameter) is { Size: > 0 } parameter ? parameter : null;
+        EngineVariant(modules)?.Parameter(model.OdometerParameter) is { Size: > 0 } parameter ? parameter : null;
 
-    /// <summary>La variante de la DDE leída en este escaneo, si permite interpretar valores.</summary>
+    /// <summary>La variante del motor leída en este escaneo, si permite interpretar valores.</summary>
     private VariantData? EngineVariant(IEnumerable<ModuleScan> modules) =>
-        modules.FirstOrDefault(m => m.Address == KwpRequests.EngineAddress)
-            is { Status: ResultStatus.Ok, Sgbd: { } sgbd, Immature: false }
-            ? profile?.Variant(sgbd)
+        modules.FirstOrDefault(m => m.Address == model.EngineAddress)
+            is { Status: ResultStatus.Ok, Immature: false } engine
+            ? VariantOf(engine)
             : null;
 }

@@ -2964,6 +2964,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdapterView: {
+            name: null | string;
+            firmware: string;
+            serial: null | string;
+            warning: null | string;
+        };
         AppStateResponse: {
             version: string;
             readOnly: boolean;
@@ -3022,6 +3028,7 @@ export interface components {
             /** Format: double */
             voltage: null | number;
             problem: null | string;
+            kind?: components["schemas"]["CableKind"];
             /** Format: int32 */
             sent?: number;
             /** Format: int32 */
@@ -3040,7 +3047,10 @@ export interface components {
             driver: null | string;
             /** Format: int32 */
             latencyMs: null | number;
+            firmware?: null | string;
         };
+        /** @enum {unknown} */
+        CableKind: "k_dcan" | "obd";
         CableSeries: {
             title: string;
             long: boolean;
@@ -3088,13 +3098,21 @@ export interface components {
         };
         CarView: {
             id: string;
+            make: string;
             version: string;
             chassis: string;
             year: string;
             body: string;
             name: string;
+            cable: components["schemas"]["CableKind"];
+            needsBmwData: boolean;
+            engineName: string;
+            /** Format: int32 */
+            engineAddress: number;
+            particulateFilter: boolean;
             intervals: boolean;
             milestones: boolean;
+            unread: null | string;
         };
         CatalogEntry: {
             name: string;
@@ -3243,6 +3261,7 @@ export interface components {
             testNotCompleted: boolean;
             warningLamp: boolean;
             present: boolean;
+            permanent: boolean;
         };
         FaultView: {
             /** Format: int32 */
@@ -3271,6 +3290,7 @@ export interface components {
             detailProblem: null | string;
             rawDetail: null | string;
             history: null | components["schemas"]["FaultHistoryView"][];
+            hint: null | string;
         };
         FilterValue: {
             name: string;
@@ -3321,6 +3341,8 @@ export interface components {
             /** Format: uint8 */
             supplier: null | number;
             softwareVersions: string[];
+            name?: null | string;
+            values?: null | string;
         };
         ImportResult: {
             /** Format: int32 */
@@ -3348,6 +3370,7 @@ export interface components {
         InventoryView: {
             lastScan: null | components["schemas"]["ScanSummary"];
             modules: components["schemas"]["ModuleSummary"][];
+            silent: string[];
         };
         JobStarted: {
             jobId: string;
@@ -3583,6 +3606,7 @@ export interface components {
             advice: components["schemas"]["PortAdvice"][];
             bestPath?: null | string;
             saysFtdi?: boolean;
+            saysObdLink?: boolean;
         };
         PortReport: {
             ports: components["schemas"]["PortInfo"][];
@@ -3853,6 +3877,7 @@ export interface components {
             /** Format: date-time */
             nextRetryAt: null | string;
             paused: boolean;
+            adapter?: null | components["schemas"]["AdapterView"];
         };
         SettingsRequest: {
             bmwFolder: null | string;

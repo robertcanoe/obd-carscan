@@ -18,9 +18,9 @@ public enum ConnectionState
 /// <summary>Lo que se sabe del movimiento del coche.</summary>
 public enum Motion
 {
-    /// <summary>La DDE no ha dado la velocidad, o hace demasiado que la dio.</summary>
+    /// <summary>La electrónica del motor no ha dado la velocidad, o hace demasiado que la dio.</summary>
     Unknown,
-    /// <summary>La DDE acaba de decir 0 km/h.</summary>
+    /// <summary>Acaba de decir 0 km/h.</summary>
     Stationary,
     Moving,
 }
@@ -28,6 +28,7 @@ public enum Motion
 /// <param name="Moving">La última velocidad leída es mayor que cero: modo de conducción (T-308).</param>
 /// <param name="LowVoltage">La batería está por debajo de 12,0 V.</param>
 /// <param name="Paused">El coche no contesta desde hace rato y se ha dejado de preguntarle.</param>
+/// <param name="Adapter">El adaptador OBD abierto; null sin él o con el cable K+DCAN, que no dice nada de sí mismo.</param>
 public sealed record SessionSnapshot(
     ConnectionState State,
     bool Busy,
@@ -45,4 +46,5 @@ public sealed record SessionSnapshot(
     IReadOnlyList<int> Modules,
     bool Simulated,
     DateTimeOffset? NextRetryAt,
-    bool Paused);
+    bool Paused,
+    AdapterView? Adapter = null);

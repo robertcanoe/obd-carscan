@@ -118,6 +118,7 @@ const cable: PortInfo = {
   path: "/dev/ttyUSB0", stablePath: "/dev/serial/by-id/usb-FTDI-if00", bestPath: "/dev/serial/by-id/usb-FTDI-if00", chip: "FT232R",
   usbId: "0403:6001", revision: "6.00", product: "FTDI FT232R USB UART", serial: "A9PRUEBA", driver: "ftdi_sio", latencyMs: 1,
   accessible: true, users: [], advice: [{ level: "info", text: "Se identifica como FT232R.", command: null }], saysFtdi: true,
+  saysObdLink: false,
 };
 
 describe("el cable", () => {
@@ -190,7 +191,11 @@ describe("la primera vez en el coche", () => {
   const check = (id: number, verdict: CableVerdict, port = "/dev/ttyUSB0"): StoredCableCheck => ({
     id, at: "2026-12-22T10:00:00+00:00",
     result: {
-      cable: { port, chip: "FT232R", usbId: "0403:6001", revision: "6.00", product: null, serial: "A9PRUEBA", driver: "ftdi_sio", latencyMs: 1 },
+      cable: {
+        port, chip: "FT232R", usbId: "0403:6001", revision: "6.00", product: null, serial: "A9PRUEBA", driver: "ftdi_sio", latencyMs: 1,
+        firmware: null,
+      },
+      kind: "k_dcan",
       verdict, engine: "d71n47c0", voltage: 12.5, problem: null, sent: 600, answered: 597, failed: 3, summary: `Resumen ${verdict} ${id}`,
       series: [{
         title: "24 valores a la vez", long: true, planned: 200, sent: 200, answered: 197, rejected: 0, silent: 1, damaged: 2, changed: 0,

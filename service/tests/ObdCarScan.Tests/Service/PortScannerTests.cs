@@ -1,3 +1,4 @@
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Ports;
 
 namespace ObdCarScan.Tests.Service;
@@ -135,9 +136,9 @@ public sealed class PortScannerTests : IDisposable
         var port = Assert.Single(scanner.Scan().Ports);
         Assert.Equal(new PortUser(824, "python3"), Assert.Single(port.Users));
         Assert.Equal("error", port.Advice[0].Level);
-        var reason = scanner.WhyNotYet("/dev/serial/by-id/usb-FTDI_prueba-if00-port0")!;
+        var reason = scanner.WhyNotYet("/dev/serial/by-id/usb-FTDI_prueba-if00-port0", CableKind.KDcan)!;
         Assert.Contains("«python3» (proceso 824)", reason, StringComparison.Ordinal);
-        Assert.Equal(reason, scanner.WhyNotYet("/dev/ttyUSB0"));
+        Assert.Equal(reason, scanner.WhyNotYet("/dev/ttyUSB0", CableKind.KDcan));
         Assert.DoesNotContain("minicom", reason, StringComparison.Ordinal);
     }
 
@@ -164,11 +165,13 @@ public sealed class PortScannerTests : IDisposable
             return error;
         });
 
-        var why = scanner.WhyItFailed("/dev/ttyUSB0");
+        var why = scanner.WhyItFailed("/dev/ttyUSB0", CableKind.KDcan);
 
         Assert.Contains(text, why, StringComparison.Ordinal);
         Assert.DoesNotContain("IFH", why, StringComparison.Ordinal);
         Assert.Equal(Path.Combine(_root, "dev/ttyUSB0"), Assert.Single(asked));
+        // Con el Škoda, lo mismo de su adaptador: hablarle del cable llevaría a enchufar el de los BMW.
+        Assert.Equal(why.Replace("cable", "adaptador", StringComparison.Ordinal), scanner.WhyItFailed("/dev/ttyUSB0", CableKind.Obd));
     }
 
     [Fact]
@@ -193,7 +196,7 @@ public sealed class PortScannerTests : IDisposable
         Assert.Contains("ya está en el grupo dialout", granted.Text, StringComparison.Ordinal);
         Assert.Contains("Reinicia el ordenador", granted.Text, StringComparison.Ordinal);
         Assert.Null(granted.Command);
-        Assert.Equal(granted.Text, scanner.WhyNotYet("/dev/ttyUSB0"));
+        Assert.Equal(granted.Text, scanner.WhyNotYet("/dev/ttyUSB0", CableKind.KDcan));
     }
 
     [Fact]
@@ -225,9 +228,10 @@ public sealed class PortScannerTests : IDisposable
             }
         });
 
-        Assert.Contains("Otro programa", With(new UnauthorizedAccessException()).WhyItFailed("COM3"), StringComparison.Ordinal);
-        Assert.Contains("ya no está", With(null).WhyItFailed("COM9"), StringComparison.Ordinal);
-        Assert.Contains("no responde", With(new IOException()).WhyItFailed("com3"), StringComparison.Ordinal);
+        Assert.Contains("Otro programa", With(new UnauthorizedAccessException()).WhyItFailed("COM3", CableKind.KDcan), StringComparison.Ordinal);
+        Assert.Contains("ya no está", With(null).WhyItFailed("COM9", CableKind.KDcan), StringComparison.Ordinal);
+        Assert.Contains("no responde", With(new IOException()).WhyItFailed("com3", CableKind.KDcan), StringComparison.Ordinal);
+        Assert.Equal("El adaptador ya no está en el USB.", With(null).WhyItFailed("COM9", CableKind.Obd));
     }
 
     private void Rule()
@@ -236,8 +240,31 @@ public sealed class PortScannerTests : IDisposable
         File.WriteAllText(Path.Combine(_root, LinuxPortScanner.UdevRulePath), LinuxPortScanner.UdevRule);
     }
 
+    /// <summary>Un OBDLink también lleva un chip de FTDI: se le reconoce por cómo se presenta.</summary>
+    [Fact]
+    public void Un_OBDLink_no_se_confunde_con_el_cable_de_los_BMW()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Serial("ttyUSB0", "0403", "6015", "ftdi_sio", latency: "16", revision: "1000", serial: "PRUEBA", called: ("ScanTool.net LLC", "OBDLink EX"));
+
+        var port = Assert.Single(new LinuxPortScanner(_root, _ => true).Scan().Ports);
+
+        Assert.Equal(("OBDLink", "ScanTool.net LLC OBDLink EX"), (port.Chip, port.Product));
+        Assert.True(port.SaysFtdi && port.SaysObdLink);
+        Assert.Equal((true, false), (port.Suits(CableKind.Obd), port.Suits(CableKind.KDcan)));
+        // La misma regla de udev le pone la latencia a 1 ms: le conviene igual que al cable.
+        Assert.Contains(port.Advice, a => a.Command?.Contains("latency_timer", StringComparison.Ordinal) == true);
+        Assert.DoesNotContain(port.Advice, a => a.Text.Contains("copia", StringComparison.Ordinal));
+        Assert.Contains(port.Advice, a => a.Text.Contains("desenchufa el adaptador", StringComparison.Ordinal));
+    }
+
     private void Serial(
-        string name, string vendor, string product, string driver, string? latency, string? revision = null, string? serial = null)
+        string name, string vendor, string product, string driver, string? latency, string? revision = null, string? serial = null,
+        (string Maker, string Product)? called = null)
     {
         var usb = Path.Combine(_root, "sys/devices/usb1", name);
         var device = Path.Combine(usb, "1-1:1.0", name);
@@ -247,6 +274,12 @@ public sealed class PortScannerTests : IDisposable
         if (revision is not null)
         {
             File.WriteAllText(Path.Combine(usb, "bcdDevice"), revision + "\n");
+        }
+
+        if (called is not null)
+        {
+            File.WriteAllText(Path.Combine(usb, "manufacturer"), called.Value.Maker + "\n");
+            File.WriteAllText(Path.Combine(usb, "product"), called.Value.Product + "\n");
         }
 
         if (serial is not null)

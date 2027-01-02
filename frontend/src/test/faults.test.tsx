@@ -119,7 +119,7 @@ describe("memoria de información", () => {
   });
 
   it("sus textos salen traducidos o marcados", async () => {
-    const status = { raw: 0x24, presence: "stored" as const, testNotCompleted: false, warningLamp: false, present: false };
+    const status = { raw: 0x24, presence: "stored" as const, testNotCompleted: false, warningLamp: false, present: false, permanent: false };
     open({
       ...detail, infoStatus: "ok",
       info: [

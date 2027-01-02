@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using ObdCarScan.Diagnostics.Profile;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Storage;
 using ObdCarScan.Service.Vehicle;
 
@@ -8,12 +10,21 @@ namespace ObdCarScan.Service.Live;
 public sealed record Panel(string Name, IReadOnlyList<string> Parameters);
 
 /// <param name="Custom">False si son los paneles de serie.</param>
-public sealed record PanelSet(bool Custom, IReadOnlyList<Panel> Panels);
+public sealed record PanelSet(bool Custom, IReadOnlyList<Panel> Panels)
+{
+    /// <summary>
+    /// En OBD-II es cada motor el que dice qué valores tiene: de los paneles de serie se quita lo que este no da. Los que ha hecho el
+    /// usuario se quedan como están.
+    /// </summary>
+    /// <param name="engine">El motor identificado, o null.</param>
+    public PanelSet For(VariantData? engine) => Custom || engine is not { Protocol: DiagnosticProtocol.Obd } ? this : this with
+    {
+        Panels = [.. Panels.Select(p => p with { Parameters = [.. p.Parameters.Where(n => engine.Parameter(n) is not null)] })
+            .Where(p => p.Parameters.Count > 0)],
+    };
+}
 
-/// <summary>
-/// Paneles de la vista en vivo (T-305), los de cada coche aparte. Se guardan en orden; restaurar vuelve a los de serie, que valen para
-/// los dos: sus DDE son de la misma familia y llaman igual a esos valores.
-/// </summary>
+/// <summary>Paneles de la vista en vivo (T-305), los de cada coche aparte. Se guardan en orden; restaurar vuelve a los de serie.</summary>
 public sealed partial class PanelStore(Database database, CarSelection cars)
 {
     public const int MaximumPanels = 20;
@@ -21,6 +32,7 @@ public sealed partial class PanelStore(Database database, CarSelection cars)
     /// <summary>La tensión y la velocidad se leen siempre: quedan 22 huecos por petición.</summary>
     public const int MaximumParameters = 22;
 
+    /// <summary>Los de los dos BMW: sus DDE son de la misma familia y llaman igual a esos valores.</summary>
     public static readonly IReadOnlyList<Panel> Defaults =
     [
         new("Motor",
@@ -41,12 +53,32 @@ public sealed partial class PanelStore(Database database, CarSelection cars)
         ]),
     ];
 
+    /// <summary>Los de un motor de gasolina con turbo, con los valores de la norma OBD-II. Cada motor da los suyos, no todos estos.</summary>
+    public static readonly IReadOnlyList<Panel> PetrolDefaults =
+    [
+        new("Motor",
+        [
+            "PID_0C", "PID_0D", "PID_04", "PID_49", "PID_62", "PID_05", "PID_5C", "PID_0F", "PID_46", "PID_42", "PID_2F", "PID_5E",
+        ]),
+        new("Turbo y admisión",
+        [
+            "PID_0C", "PID_0B", "PID_33", "PID_70_BC", "PID_70_DE", "PID_72_B", "PID_72_C", "PID_11", "PID_4C", "PID_49", "PID_43",
+            "PID_10", "PID_0F", "PID_77_B", "PID_0D",
+        ]),
+        new("Mezcla y encendido",
+        [
+            "PID_0C", "PID_04", "PID_06", "PID_07", "PID_24_AB", "PID_34_AB", "PID_44", "PID_15_A", "PID_0E", "PID_23", "PID_6D_DE",
+            "PID_2E", "PID_3C", "PID_05",
+        ]),
+    ];
+
     public PanelSet Get()
     {
         var saved = database.Read(c => c.Query(
             "SELECT name, parameters FROM panel WHERE model = $model ORDER BY position",
             r => new Panel(r.GetString(0), JsonSerializer.Deserialize<List<string>>(r.GetString(1)) ?? []), ("$model", Model)));
-        return saved.Count == 0 ? new PanelSet(false, Defaults) : new PanelSet(true, saved);
+        return saved.Count > 0 ? new PanelSet(true, saved)
+            : new PanelSet(false, cars.Current.Cable == CableKind.Obd ? PetrolDefaults : Defaults);
     }
 
     /// <returns>Null, o por qué no se puede guardar.</returns>

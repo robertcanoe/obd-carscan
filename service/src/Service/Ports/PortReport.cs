@@ -1,3 +1,5 @@
+using ObdCarScan.Diagnostics.Vehicle;
+
 namespace ObdCarScan.Service.Ports;
 
 /// <param name="Level">ok, info, warning o error.</param>
@@ -18,6 +20,12 @@ public sealed record PortInfo(
     /// <summary>Se identifica como un chip de FTDI. No quiere decir que sea auténtico.</summary>
     public bool SaysFtdi => UsbId?.StartsWith("0403:", StringComparison.OrdinalIgnoreCase) == true;
 
+    /// <summary>Se identifica como un adaptador OBDLink. También lleva un chip de FTDI, pero no es un cable K+DCAN.</summary>
+    public bool SaysObdLink => UsbChip.IsObdLink(Product);
+
+    /// <summary>Si parece lo que hace falta para un coche.</summary>
+    public bool Suits(CableKind kind) => kind == CableKind.Obd ? SaysObdLink : SaysFtdi && !SaysObdLink;
+
     public bool Is(string path) => path == Path || path == StablePath;
 }
 
@@ -29,8 +37,9 @@ public interface IPortScanner
     PortReport Scan();
 
     /// <summary>Por qué no conviene abrir el puerto ahora, o null si no se ve ningún motivo.</summary>
-    string? WhyNotYet(string port);
+    /// <param name="kind">Qué se esperaba encontrar en él, para llamarlo por su nombre.</param>
+    string? WhyNotYet(string port, CableKind kind);
 
     /// <summary>Por qué no se ha podido abrir, después de haberlo intentado.</summary>
-    string WhyItFailed(string port);
+    string WhyItFailed(string port, CableKind kind);
 }

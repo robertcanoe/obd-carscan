@@ -1,4 +1,3 @@
-using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Service.Realtime;
 using ObdCarScan.Service.Session;
 using ObdCarScan.Service.Storage;
@@ -126,7 +125,7 @@ public sealed class ThresholdMonitor(
     }
 
     private string Label(string name) =>
-        session.VariantAt(KwpRequests.EngineAddress) is { } engine && engine.Parameter(name) is { } parameter
+        session.Engine is { } engine && engine.Parameter(name) is { } parameter
             ? CatalogService.Label(engine, parameter)
             : name;
 

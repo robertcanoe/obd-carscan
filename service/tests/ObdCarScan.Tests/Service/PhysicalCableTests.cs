@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using ObdCarScan.CableSimulator;
 using ObdCarScan.Diagnostics.Bus;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Engine;
 using ObdCarScan.Service.Session;
 using ObdCarScan.Service.Storage;
@@ -33,7 +34,7 @@ public sealed class PhysicalCableTests : IDisposable
 
     private SerialCableFactory Factory(IServiceProvider services) => new(
         _ports, services.GetRequiredService<SettingsStore>(),
-        port =>
+        (_, port) =>
         {
             _opened.Add(port);
             return _failure is null && !_cable.Unplugged
@@ -109,7 +110,7 @@ public sealed class PhysicalCableTests : IDisposable
 
         // Lo que hace el servicio cuando el botón no dice ningún puerto.
         car.Outcome = (_, _) => ExchangeStatus.Ok;
-        car.Session.Connect(cables.Choose(requested: null, car.Session.Snapshot.Port));
+        car.Session.Connect(cables.Choose(CarModel.E90, requested: null, car.Session.Snapshot.Port));
 
         Assert.Equal(asked + 1, car.Asked.Count);
         Assert.False(car.Session.Snapshot.Paused);
@@ -124,7 +125,7 @@ public sealed class PhysicalCableTests : IDisposable
         var car = new SessionHarness();
         _ports.Plugged.Clear();
 
-        Assert.Equal(FakePorts.Kdcan, new SerialCableFactory(_ports, car.Settings).Choose(null, FakePorts.Kdcan));
+        Assert.Equal(FakePorts.Kdcan, new SerialCableFactory(_ports, car.Settings).Choose(CarModel.E90, null, FakePorts.Kdcan));
         car.Clean();
     }
 
@@ -134,14 +135,14 @@ public sealed class PhysicalCableTests : IDisposable
     {
         var car = new SessionHarness();
         var cables = new SerialCableFactory(_ports, car.Settings);
-        cables.Choose(FakePorts.Kdcan, null);
+        cables.Choose(CarModel.E90, FakePorts.Kdcan, null);
         _ports.Plugged[0] = FakePorts.Another;
 
-        Assert.Equal(FakePorts.Another, cables.Choose(null, FakePorts.Kdcan));
+        Assert.Equal(FakePorts.Another, cables.Choose(CarModel.E90, null, FakePorts.Kdcan));
 
         // Si no está claro cuál es el nuevo, se sigue con el de antes hasta que se elija.
         _ports.Plugged[0] = FakePorts.Arduino;
-        Assert.Equal(FakePorts.Kdcan, cables.Choose(null, FakePorts.Kdcan));
+        Assert.Equal(FakePorts.Kdcan, cables.Choose(CarModel.E90, null, FakePorts.Kdcan));
         car.Clean();
     }
 

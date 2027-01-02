@@ -16,7 +16,7 @@ public sealed record CarCheck(string Id, string Text, Evidence? Declared, Eviden
 public sealed record InterlockValue(string Name, string Label, DateTimeOffset? ValidatedAt);
 
 /// <param name="Vehicle">El coche del que se habla, con el bastidor oculto; null si no se ha leído ninguno.</param>
-/// <param name="Checks">Vacía en un serie F: allí solo se contrastan los valores en vivo.</param>
+/// <param name="Checks">Vacía en los demás coches: allí solo se contrastan los valores en vivo.</param>
 /// <param name="FirstClear">El primer borrado comprobado de este coche (hito 3).</param>
 /// <param name="Simulated">Con el simulador no hace falta declarar nada: no hay coche.</param>
 public sealed record MilestonesResponse(
@@ -70,8 +70,8 @@ public sealed class MilestoneViews(
     }
 
     /// <summary>
-    /// De esas comprobaciones dependen los códigos P de la DDE y el borrado, que en un serie F no existen: allí solo se contrastan
-    /// los valores en vivo.
+    /// De esas comprobaciones dependen los códigos P de la DDE y el borrado, que solo existen en la serie E: en los demás coches solo se
+    /// contrastan los valores en vivo.
     /// </summary>
     private bool Declarable => session.Model.Protocol == DiagnosticProtocol.Kwp;
 
@@ -130,13 +130,15 @@ public sealed class MilestoneViews(
 
     private IReadOnlyList<InterlockValue> Values(VehicleRecord? car)
     {
-        if (session.VariantAt(KwpRequests.EngineAddress) is not { IsImmature: false } engine)
+        if (session.Engine is not { IsImmature: false } engine)
         {
             return [];
         }
 
         var validated = catalog.Validated(car?.Vin, engine.Sgbd);
-        return [.. CarState.Validated.Where(p => engine.Parameter(p) is not null).Select(p => new InterlockValue(
+        var model = session.Model;
+        string[] names = [model.VoltageParameter, model.SpeedParameter, model.EngineSpeedParameter];
+        return [.. names.Where(p => engine.Parameter(p) is not null).Select(p => new InterlockValue(
             p, CatalogService.Label(engine, engine.Parameter(p)!), validated.TryGetValue(p, out var at) ? at : null))];
     }
 }

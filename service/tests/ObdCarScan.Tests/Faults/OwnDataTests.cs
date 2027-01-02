@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using ObdCarScan.Diagnostics.Faults;
+using ObdCarScan.Diagnostics.Profile;
 
 namespace ObdCarScan.Tests.Faults;
 
@@ -204,7 +205,7 @@ public sealed partial class OwnDataTests
     public void Una_ficha_vale_para_todas_sus_variantes_porque_el_codigo_significa_lo_mismo()
     {
         // La huella del título en alemán es la misma en las tres variantes que comparten fichas.
-        var different = KnowledgeBase.Embedded.Covered
+        var different = Covered
             .Where(k => k.Code <= ushort.MaxValue)
             .Select(k => (k.Sgbd, Code: k.Code.ToString("X4")))
             .Where(k => File(k.Sgbd).Faults.TryGetValue(k.Code, out var entry)
@@ -239,7 +240,7 @@ public sealed partial class OwnDataTests
     [InlineData("Centralita de la calefacción de un asiento", "^Calefacción del asiento.*(centralita|tensión|temperatura|positivo|falta)")]
     public void Los_codigos_del_F31_hablan_de_lo_mismo_que_su_ficha(string card, string expected)
     {
-        var titles = KnowledgeBase.Embedded.Covered
+        var titles = Covered
             .Where(k => k.Code > ushort.MaxValue && KnowledgeBase.Embedded.Find(k.Sgbd, k.Code)!.Title == card)
             .Select(k => File(k.Sgbd).Faults.GetValueOrDefault(k.Code.ToString("X6"))?[1])
             .OfType<string>()
@@ -253,13 +254,16 @@ public sealed partial class OwnDataTests
     [Fact]
     public void Todos_los_codigos_con_ficha_existen_en_su_centralita()
     {
-        var unknown = KnowledgeBase.Embedded.Covered
+        var unknown = Covered
             .GroupBy(k => k.Code)
             .Where(g => !g.Any(k => File(k.Sgbd).Faults.ContainsKey(g.Key.ToString(g.Key > ushort.MaxValue ? "X6" : "X4"))))
             .Select(g => g.Key.ToString("X"));
 
         Assert.Empty(unknown);
     }
+
+    private static IEnumerable<(string Sgbd, int Code)> Covered =>
+        KnowledgeBase.Embedded.Covered.Where(k => k.Sgbd != ObdTables.EngineVariant);
 
     private static readonly string[] TouringEngines = ["d72n47a0", "d70bx7a0", "d75bx7a0"];
 
@@ -275,9 +279,10 @@ public sealed partial class OwnDataTests
 
     private static Translations.File File(string sgbd) => Translations.Embedded.Files.Single(f => f.Sgbd == sgbd);
 
+    /// <summary>Las fichas de los BMW. Las del motor de gasolina se comprueban en <see cref="PetrolDataTests"/>.</summary>
     private static List<KnowledgeCard> Cards() =>
     [
-        .. KnowledgeBase.Embedded.Covered
+        .. Covered
             .Select(key => KnowledgeBase.Embedded.Find(key.Sgbd, key.Code)!)
             .Distinct(),
     ];

@@ -11,7 +11,8 @@ public enum ModulePresence
     Rare,
 }
 
-/// <summary>Un módulo del mapa de un coche, según las tablas de asignación de BMW.</summary>
+/// <summary>Un módulo del mapa de un coche.</summary>
+/// <param name="Address">Su número: en BMW, el de sus tablas de asignación; en el grupo Volkswagen, el de sus herramientas.</param>
 /// <param name="SafetyProtected">Seguridad o inmovilizador.</param>
 /// <param name="NoWriteReason">Por qué la aplicación no escribe en él; null si puede llegar a hacerlo.</param>
 public sealed record ModuleInfo(
@@ -19,4 +20,15 @@ public sealed record ModuleInfo(
     string? NoWriteReason = null)
 {
     public bool Core => Presence == ModulePresence.Always;
+
+    /// <summary>
+    /// Identificador CAN con el que se le pregunta por un adaptador OBD. En BMW no hace falta: el cable lo saca de la dirección.
+    /// </summary>
+    public ushort? CanId { get; init; }
+
+    /// <summary>
+    /// Con cuál contesta: ocho más en el motor y el cambio, como manda la norma OBD-II, y <c>6A</c> más en las demás centralitas del
+    /// grupo Volkswagen.
+    /// </summary>
+    public ushort? AnswerCanId => CanId is { } id ? (ushort)(id + (id is >= 0x7E0 and <= 0x7E7 ? 0x08 : 0x6A)) : null;
 }

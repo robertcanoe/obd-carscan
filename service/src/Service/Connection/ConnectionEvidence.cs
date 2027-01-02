@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using ObdCarScan.Diagnostics.Policy;
-using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Service.Cable;
 using ObdCarScan.Service.Faults;
 using ObdCarScan.Service.Live;
@@ -30,10 +29,10 @@ public sealed class ConnectionEvidence(
     public string Report()
     {
         var car = Car;
-        var engine = views.Inventory().Modules.FirstOrDefault(m => m.Address == KwpRequests.EngineAddress)?.Sgbd;
+        var engine = views.Inventory().Modules.FirstOrDefault(m => m.Address == cars.Current.EngineAddress)?.Sgbd;
         return ConnectionReport.Write(new ConnectionFacts(
             cars.Current, time.GetUtcNow(), database.Origin, Computer(), !writes.IsOpen, profile.Store is not null, Describe(session.Snapshot),
-            ports.Scan(), checks.Recent(), Repeated(), views.Inventory().Modules,
+            session.Snapshot.Adapter, ports.Scan(), checks.Recent(), Repeated(), views.Inventory().Modules,
             car is null ? [] : scans.List(RecentScans, car.Id), log.RequestCounts(), log.Failures(RecentFailures),
             engine is null ? new Dictionary<string, DateTimeOffset>() : catalog.Validated(car?.Vin, engine)));
     }

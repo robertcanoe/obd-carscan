@@ -2,7 +2,8 @@ namespace ObdCarScan.Diagnostics.Protocol;
 
 /// <summary>
 /// Quién es una centralita. En la serie E lo dice todo una respuesta (<c>1A 80</c>); en la F solo se pregunta su índice de variante
-/// (<c>22 F1 50</c>), que basta para reconocerla: lo demás queda en null.
+/// (<c>22 F1 50</c>), que basta para reconocerla. En un coche con adaptador OBD, su pieza, su programa y cómo se llama ella misma. Lo
+/// que no se sabe queda en null.
 /// </summary>
 public sealed record Identification(
     string? PartNumber,
@@ -14,6 +15,18 @@ public sealed record Identification(
     byte? Supplier,
     IReadOnlyList<string> SoftwareVersions)
 {
+    /// <summary>Cómo se llama a sí misma, por ejemplo «R4 1.2l TFS». Solo en el Škoda.</summary>
+    public string? Name { get; init; }
+
+    /// <summary>
+    /// Solo del motor y en OBD-II: qué valores en vivo tiene, según él, en hexadecimal y seguidos. Son los únicos que se le piden.
+    /// </summary>
+    public string? Values { get; init; }
+
+    /// <summary>Una centralita de un coche con adaptador OBD. No tienen un índice que diga su variante.</summary>
+    public static Identification Obd(string? partNumber, IReadOnlyList<string> software) =>
+        new(partNumber, null, null, 0, null, null, null, software);
+
     /// <summary>Respuesta a <c>22 F1 50</c>: <c>62 F1 50</c> y tres bytes.</summary>
     public static Identification DecodeUds(ReadOnlySpan<byte> data)
     {

@@ -42,6 +42,15 @@ internal sealed class PseudoTerminal : IDisposable
         return [.. received];
     }
 
+    /// <summary>Lo que haya escrito el programa hasta ahora, esperando como mucho ese tiempo.</summary>
+    public byte[] Available(TimeSpan timeout)
+    {
+        var wait = new Poll { Descriptor = _master, Events = 1 };
+        var chunk = new byte[256];
+        return poll(ref wait, 1, (int)timeout.TotalMilliseconds) > 0 && (wait.Happened & 1) != 0
+            && read(_master, chunk, (nuint)chunk.Length) is > 0 and var some ? chunk[..(int)some] : [];
+    }
+
     public void Send(byte[] data) => Assert.Equal(data.Length, write(_master, data, (nuint)data.Length));
 
     /// <summary>Como desenchufar el cable.</summary>

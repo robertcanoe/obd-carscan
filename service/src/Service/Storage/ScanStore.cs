@@ -59,21 +59,29 @@ public sealed class ScanStore(Database database, TimeProvider time, CarSelection
     /// El coche al que se está conectado, por su electrónica del motor: para lo que se guarda sin haber escaneado.
     /// </summary>
     /// <param name="sameVehicle">El que ya se reconoció en esta conexión.</param>
-    public VehicleRecord WithEngine(Identification engine, long? sameVehicle) => database.Write(c =>
+    /// <param name="vin">El bastidor, si el coche lo ha dado al conectar: entonces no hay nada que suponer.</param>
+    public VehicleRecord WithEngine(Identification engine, long? sameVehicle, string? vin = null) => database.Write(c =>
     {
         var vehicles = Vehicles(c, cars.Current);
-        if (vehicles.FirstOrDefault(v => v.Id == sameVehicle) is { } connected)
+        if (vehicles.FirstOrDefault(v => vin is null ? v.Id == sameVehicle : v.Vin == vin) is { } connected)
         {
             return connected;
         }
 
-        var module = new ModuleScan(KwpRequests.EngineAddress) { Identification = engine };
-        var found = vehicles.FirstOrDefault(v => Modules(c, v.Id).Any(m => m.Address == module.Address && Same(m, module) == true))
+        var module = new ModuleScan(cars.Current.EngineAddress) { Identification = engine };
+        var found = (vin is null
+                ? vehicles.FirstOrDefault(v => Modules(c, v.Id).Any(m => m.Address == module.Address && Same(m, module) == true))
+                : null)
             ?? NeverConnected(c, vehicles);
         if (found is null)
         {
-            found = Create(c, null, cars.Current);
+            found = Create(c, vin, cars.Current);
             Remember(c, found.Id, module);
+        }
+        else if (vin is not null)
+        {
+            c.Execute("UPDATE vehicle SET vin = $vin WHERE id = $id", ("$vin", vin), ("$id", found.Id));
+            found = found with { Vin = vin };
         }
 
         return found;
@@ -280,7 +288,7 @@ public sealed class ScanStore(Database database, TimeProvider time, CarSelection
             (IReadOnlyList<ServiceInterval>)JsonSerializer.Deserialize<List<ServiceInterval>>(r.GetString(2), LogStore.JsonOptions)!),
         ("$vehicle", vehicleId)));
 
-    /// <summary>El último kilometraje que dio la DDE.</summary>
+    /// <summary>El último kilometraje que dio el coche.</summary>
     public (DateTimeOffset At, int Km)? LatestOdometer(long vehicleId) => database.Read(c => c.Query(
         "SELECT started_at, odometer_km FROM scan WHERE vehicle_id = $vehicle AND odometer_km IS NOT NULL ORDER BY id DESC LIMIT 1",
         r => ((DateTimeOffset, int)?)(r.Time(0), r.GetInt32(1)),
@@ -400,11 +408,12 @@ public sealed class ScanStore(Database database, TimeProvider time, CarSelection
                 var detail = r.TextOrNull(5) is { } json
                     ? JsonSerializer.Deserialize<StoredDetail>(json, LogStore.JsonOptions)
                     : null;
-                return (Address: (byte)r.GetInt64(0), Fault: new ScannedFault(code, status)
+                var address = (byte)r.GetInt64(0);
+                return (Address: address, Fault: new ScannedFault(code, status)
                 {
                     DetailStatus = Enum.Parse<ResultStatus>(r.GetString(3)),
                     DetailProblem = r.TextOrNull(4),
-                    Detail = detail is null ? null : new FaultDetail(code, new FaultStatus(status, model.Protocol),
+                    Detail = detail is null ? null : new FaultDetail(code, new FaultStatus(status, model.ProtocolOf(address)),
                         detail.Extended ?? detail.Symptom,
                         detail.PCode, detail.Frequency, detail.Counter, detail.Records)
                     {
@@ -426,7 +435,7 @@ public sealed class ScanStore(Database database, TimeProvider time, CarSelection
                 var address = (byte)r.GetInt64(0);
                 return new ModuleScan(address)
                 {
-                    Protocol = model.Protocol,
+                    Protocol = model.ProtocolOf(address),
                     Status = Enum.Parse<ResultStatus>(r.GetString(1)),
                     Problem = r.TextOrNull(2),
                     Sgbd = r.TextOrNull(3),
@@ -441,7 +450,7 @@ public sealed class ScanStore(Database database, TimeProvider time, CarSelection
                     InfoStatus = Enum.Parse<ResultStatus>(r.GetString(10)),
                     Info = r.TextOrNull(11) is { } info
                         ? [.. JsonSerializer.Deserialize<int[][]>(info, LogStore.JsonOptions)!
-                            .Select(e => new FaultEntry(e[0], new FaultStatus((byte)e[1], model.Protocol)))]
+                            .Select(e => new FaultEntry(e[0], new FaultStatus((byte)e[1], model.ProtocolOf(address))))]
                         : null,
                     IntervalsStatus = r.TextOrNull(12) is { } status ? Enum.Parse<ResultStatus>(status) : null,
                     IntervalsProblem = r.TextOrNull(13),

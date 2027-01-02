@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "comment": "Peticiones permitidas en un coche con adaptador OBD (el Škoda Rapid). Todas leen: al motor, las de la norma OBD-II (ISO 15031-5); a las demás centralitas, UDS con los identificadores del grupo Volkswagen. El código impide ampliar esto a cualquier otra petición, y no conoce ninguna que escriba.",
+  "rules": [
+    { "id": "obd-values", "title": "Valores en vivo, cuáles hay y testigo del motor", "class": 0, "request": "01 *", "addresses": ["01"] },
+    { "id": "obd-freeze-frame", "title": "Datos guardados al producirse una avería", "class": 0, "request": "02 ?? 00", "addresses": ["01"] },
+    { "id": "obd-stored-faults", "title": "Averías confirmadas", "class": 0, "request": "03", "addresses": ["01"] },
+    { "id": "obd-pending-faults", "title": "Averías pendientes de confirmar", "class": 0, "request": "07", "addresses": ["01"] },
+    { "id": "obd-permanent-faults", "title": "Averías permanentes", "class": 0, "request": "0A", "addresses": ["01"] },
+    { "id": "obd-vin", "title": "Número de bastidor", "class": 0, "request": "09 02", "addresses": ["01"] },
+    { "id": "obd-calibration", "title": "Programa del motor", "class": 0, "request": "09 04", "addresses": ["01"] },
+    { "id": "vag-part-number", "title": "Número de pieza", "class": 0, "request": "22 F1 87" },
+    { "id": "vag-software", "title": "Versión del programa", "class": 0, "request": "22 F1 89" },
+    { "id": "vag-name", "title": "Nombre de la centralita", "class": 0, "request": "22 F1 97" },
+    { "id": "vag-faults", "title": "Averías de una centralita", "class": 0, "request": "19 02 2D" },
+    { "id": "vag-fault-counters", "title": "Contadores de una avería", "class": 0, "request": "19 06 ?? ?? ?? FF" }
+  ]
+}

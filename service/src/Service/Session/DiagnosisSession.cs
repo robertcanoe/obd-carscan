@@ -25,10 +25,6 @@ namespace ObdCarScan.Service.Session;
 /// </remarks>
 public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, IDisposable
 {
-    public const string VoltageParameter = "IUBAT2";
-    public const string SpeedParameter = "OBD_PID0D_VehV_vSens";
-    public const string EngineSpeedParameter = "INMOT";
-
     /// <summary>Por debajo se avisa aunque solo se lea (criterio propio, sección 7.2 del roadmap).</summary>
     public const double LowVoltage = 12.0;
 
@@ -37,14 +33,20 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     private const string NotReachingCar =
         "El cable está en el USB, pero no llega nada del coche. Enchúfalo en la toma OBD.";
 
+    private const string AdapterNotInCar =
+        "El adaptador está en el USB, pero no le llega corriente del coche. Enchúfalo en la toma OBD.";
+
+    private const string NobodyOnNetwork =
+        "El adaptador tiene corriente del coche, pero en su red no le contesta nadie. Pon el contacto.";
+
     private const string StoppedAsking =
         "El coche lleva 5 minutos sin contestar y se ha dejado de preguntarle, para no mantenerlo despierto. " +
         "Pon el contacto y vuelve a buscarlo.";
 
-    /// <summary>Cuánto vale «está parado» desde que lo dice la DDE.</summary>
+    /// <summary>Cuánto vale «está parado» desde que lo dice el motor.</summary>
     private static readonly TimeSpan StationaryFor = TimeSpan.FromSeconds(15);
 
-    /// <summary>Cuánto se recuerda que se movía, aunque la DDE haya dejado de contestar.</summary>
+    /// <summary>Cuánto se recuerda que se movía, aunque el motor haya dejado de contestar.</summary>
     private static readonly TimeSpan MovingFor = TimeSpan.FromMinutes(2);
 
     private static readonly TimeSpan PresenceInterval = TimeSpan.FromMilliseconds(500);
@@ -53,7 +55,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     /// <summary>Tras este tiempo sin hablar con el coche podría ser otro: se vuelve a preguntar cuál es.</summary>
     private static readonly TimeSpan SameCarFor = TimeSpan.FromSeconds(30);
 
-    /// <summary>Con una DDE que no permite leer valores, solo se comprueba que sigue ahí.</summary>
+    /// <summary>Con un motor del que no se pueden leer valores, solo se comprueba que sigue ahí.</summary>
     private static readonly TimeSpan AliveInterval = TimeSpan.FromSeconds(10);
 
     /// <summary>Esperas entre preguntas a un coche que no contesta: suman cinco minutos, y después ninguna.</summary>
@@ -97,6 +99,9 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     private (double Speed, DateTimeOffset At)? _lastSpeed;
     private WorkerJob? _stoppedConfirmedFor;
     private bool _askAsTheOther;
+    private bool _vinAsked;
+    private volatile string? _vin;
+    private AdapterView? _adapter;
     private volatile SessionSnapshot _snapshot;
     private volatile VehicleRecord? _vehicle;
 
@@ -135,7 +140,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
 
     public GuardedBus? Bus { get; private set; }
 
-    /// <summary>Lo que se sabe del movimiento, según la última velocidad que dio la DDE.</summary>
+    /// <summary>Lo que se sabe del movimiento, según la última velocidad que dio el motor.</summary>
     public Motion Motion
     {
         get
@@ -159,13 +164,18 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         Motion.Moving => "El coche se está moviendo.",
         // El usuario ha confirmado que está parado, y solo para el trabajo que lo pidió.
         _ when _stoppedConfirmedFor is { } job && _worker.Current == job => null,
-        _ => "No consta que el coche esté parado: la DDE no ha dado la velocidad.",
+        _ => $"No consta que el coche esté parado: {Model.EngineName} no ha dado la velocidad.",
     };
 
     /// <summary>El coche guardado al que se está conectado, si ya se ha reconocido en esta conexión.</summary>
     public VehicleRecord? Vehicle => _vehicle;
 
     public void Recognize(VehicleRecord? vehicle) => _vehicle = vehicle;
+
+    /// <summary>
+    /// El bastidor que ha dado el coche al conectar. Solo se le pregunta entonces con un adaptador OBD; null si no, o si no lo ha dicho.
+    /// </summary>
+    public string? Vin => _vin;
 
     /// <summary>El valor más alto de un parámetro visto en esta conexión, o null si no se ha leído.</summary>
     public double? Highest(string parameter) => _highest.TryGetValue(parameter, out var value) ? value : null;
@@ -175,7 +185,10 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     public string? SgbdAt(byte address) => _inventory.GetValueOrDefault(address);
 
     public VariantData? VariantAt(byte address) =>
-        SgbdAt(address) is { } sgbd ? _profile.Store?.Variant(sgbd) : null;
+        SgbdAt(address) is { } sgbd ? _profile.For(Model)?.Variant(sgbd, IdentificationAt(address)) : null;
+
+    /// <summary>La variante de la electrónica del motor; null si todavía no se ha identificado.</summary>
+    public VariantData? Engine => VariantAt(Model.EngineAddress);
 
     public IReadOnlyCollection<byte> KnownModules => (IReadOnlyCollection<byte>)_inventory.Keys;
 
@@ -228,7 +241,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         _cars.Select(model);
         if (_simulated && port is not null)
         {
-            Connect(port);
+            Connect(_factory.Choose(model, null, null));
         }
         else
         {
@@ -244,8 +257,8 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     }
 
     /// <summary>
-    /// El usuario dice que el coche está parado, porque la DDE no da la velocidad. Vale solo para ese trabajo, y no
-    /// vale nada si la DDE dice que se mueve.
+    /// El usuario dice que el coche está parado, porque el motor no da la velocidad. Vale solo para ese trabajo, y no
+    /// vale nada si el motor dice que se mueve.
     /// </summary>
     public void ConfirmStopped(WorkerJob job) => _stoppedConfirmedFor = job;
 
@@ -256,13 +269,13 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         foreach (var value in values)
         {
             _highest.AddOrUpdate(value.Parameter.Name, value.Value, (_, before) => Math.Max(before, value.Value));
-            if (value.Parameter.Name == VoltageParameter)
+            if (value.Parameter.Name == Model.VoltageParameter)
             {
                 _voltage = Volts(value);
                 _voltageAt = _time.GetUtcNow();
                 changed = true;
             }
-            else if (value.Parameter.Name == SpeedParameter)
+            else if (value.Parameter.Name == Model.SpeedParameter)
             {
                 _speed = value.Value;
                 _speedAt = _time.GetUtcNow();
@@ -277,7 +290,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         }
     }
 
-    /// <summary>Lee ahora la tensión y la velocidad de la DDE, si la variante lo permite.</summary>
+    /// <summary>Lee ahora la tensión y la velocidad que da el motor, si su variante lo permite.</summary>
     /// <param name="once">Sin repetir la petición si no contesta.</param>
     /// <returns>La velocidad en km/h, o null si no se ha podido leer.</returns>
     public double? ReadEssentials(bool once = false)
@@ -295,15 +308,15 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         }
 
         Apply(values.Value!);
-        return values.Value!.FirstOrDefault(v => v.Parameter.Name == SpeedParameter)?.Value;
+        return values.Value!.FirstOrDefault(v => v.Parameter.Name == Model.SpeedParameter)?.Value;
     }
 
     private List<ParameterDefinition> Essentials()
     {
-        var engine = VariantAt(KwpRequests.EngineAddress);
+        var engine = Engine;
         return engine is null or { IsImmature: true }
             ? []
-            : new[] { engine.Parameter(VoltageParameter), engine.Parameter(SpeedParameter) }
+            : new[] { engine.Parameter(Model.VoltageParameter), engine.Parameter(Model.SpeedParameter) }
                 .OfType<ParameterDefinition>()
                 .Where(p => p.Size > 0)
                 .ToList();
@@ -315,11 +328,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         if (identification is not null)
         {
             _identified[address] = identification;
-            if (sgbd is null && _profile.Store is { } store)
-            {
-                sgbd = VariantResolver.Resolve(
-                    store.Routing, address, identification.VariantIndex, identification.Family).Sgbd;
-            }
+            sgbd ??= _profile.For(Model)?.Recognize(address, identification);
         }
 
         _inventory[address] = sgbd;
@@ -416,7 +425,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         Forget();
         try
         {
-            _bus = _factory.Open(_port!);
+            _bus = _factory.Open(Model, _port!);
         }
         catch (BusOpenException e)
         {
@@ -428,7 +437,8 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
             return;
         }
 
-        Bus = new GuardedBus(_bus, _policy, VariantAt, this, this, _writes, _time);
+        _adapter = _bus is AdapterBus adapter ? AdapterView.From(adapter.Identity) : null;
+        Bus = new GuardedBus(_bus, PolicyFor(Model), VariantAt, this, this, _writes, _time);
         Source = SourceFor(Model, Bus);
         _askAsTheOther = false;
         _unanswered = 0;
@@ -468,35 +478,44 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         _identified.Clear();
         _highest.Clear();
         _vehicle = null;
+        _vin = null;
+        _vinAsked = false;
     }
 
-    private static IDiagnosisSource SourceFor(CarModel model, GuardedBus bus) =>
-        model.Protocol == DiagnosticProtocol.Uds ? new UdsSource(bus) : new KwpSource(bus);
+    private static IDiagnosisSource SourceFor(CarModel model, GuardedBus bus) => model.Protocol switch
+    {
+        DiagnosticProtocol.Uds => new UdsSource(bus),
+        DiagnosticProtocol.Vag => new ObdSource(bus),
+        _ => new KwpSource(bus),
+    };
+
+    private IRequestPolicy PolicyFor(CarModel model) => model.Cable == CableKind.Obd ? ObdPolicy.For(model) : _policy;
 
     /// <summary>
-    /// Una sola pregunta, y solo a la DDE: hace falta para leer la velocidad, y hasta conocerla no se pregunta a nadie más.
+    /// Solo se pregunta al motor: hace falta para leer la velocidad, y hasta conocerla no se pregunta a nadie más.
     /// </summary>
     /// <remarks>
-    /// Si es la de otro coche rechaza la pregunta, y entonces se le hace la del otro: así se sabe cuál está enchufado aunque se haya
+    /// Si es el de otro BMW rechaza la pregunta, y entonces se le hace la del otro: así se sabe cuál está enchufado aunque se haya
     /// elegido mal. A un coche callado se le pregunta una vez de cada manera, no dos veces cada vez.
     /// </remarks>
     private void IdentifyEngine()
     {
         try
         {
-            var asOther = _askAsTheOther && _state != ConnectionState.Connected;
-            var model = asOther ? Other(Model) : Model;
+            var other = Other(Model);
+            var asOther = _askAsTheOther && _state != ConnectionState.Connected && other is not null;
+            var model = asOther ? other! : Model;
             var source = asOther ? SourceFor(model, Bus!) : Source!;
-            var engine = source.Identify(KwpRequests.EngineAddress, once: true);
-            if (engine.Status == ResultStatus.Rejected)
+            var engine = source.Identify(model.EngineAddress, once: true);
+            if (engine.Status == ResultStatus.Rejected && Other(model) is { } second)
             {
-                model = Other(model);
+                model = second;
                 source = model == Model ? Source! : SourceFor(model, Bus!);
-                engine = source.Identify(KwpRequests.EngineAddress, once: true);
+                engine = source.Identify(model.EngineAddress, once: true);
             }
 
             _askAsTheOther = engine.Status == ResultStatus.NoResponse && !asOther;
-            if (engine.IsOk)
+            if (engine.IsOk && !IsAnotherCar(source, model))
             {
                 if (model != Model)
                 {
@@ -506,7 +525,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
                     _cars.Select(model, recognized: true);
                 }
 
-                Remember(KwpRequests.EngineAddress, engine.Value);
+                Remember(model.EngineAddress, engine.Value);
             }
         }
         finally
@@ -515,7 +534,38 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         }
     }
 
-    private static CarModel Other(CarModel model) => CarModel.All.First(m => m != model);
+    /// <summary>El otro coche que usa el mismo cable, si lo hay.</summary>
+    private static CarModel? Other(CarModel model) => model.SameCable.FirstOrDefault(m => m != model);
+
+    /// <summary>
+    /// A la norma OBD-II contesta el motor de cualquier coche: antes de enseñar nada se mira el bastidor, una vez por conexión. Si es de
+    /// otro coche se suelta el adaptador. Que no lo dé no dice que sea otro.
+    /// </summary>
+    private bool IsAnotherCar(IDiagnosisSource source, CarModel model)
+    {
+        if (model.VinPattern is null || _vinAsked)
+        {
+            return false;
+        }
+
+        _vinAsked = true;
+        var vin = source.ReadVin();
+        if (vin.Value is not { } number)
+        {
+            return vin.CableFailure;
+        }
+
+        if (model.Accepts(number))
+        {
+            _vin = number;
+            return false;
+        }
+
+        _log.Audit("desconexión", new { motivo = "el bastidor es de otro coche" });
+        _port = null;
+        Close(ConnectionState.NoCable, model.NotThisCar);
+        return true;
+    }
 
     private void Probe()
     {
@@ -571,7 +621,9 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
                 _unanswered++;
                 if (_state != ConnectionState.Connected || _unanswered >= UnansweredBeforeSilent)
                 {
-                    _problem = null;
+                    _problem = exchange.Error != AdapterBus.NobodyThere ? null
+                        : _adapter?.Warning is { } known ? $"{NobodyOnNetwork} {known}"
+                        : NobodyOnNetwork;
                     Forget();
                     AskLater();
                     SetState(ConnectionState.CarSilent);
@@ -582,11 +634,11 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
     }
 
     /// <summary>
-    /// Que calle un módulo que quizá el coche no lleva no dice nada. La DDE la llevan todos, y uno que ya había
+    /// Que calle un módulo que quizá el coche no lleva no dice nada. El del motor lo llevan todos, y uno que ya había
     /// contestado debería seguir haciéndolo.
     /// </summary>
     private bool CountsAsSilence(byte address) =>
-        address is KwpRequests.EngineAddress || BmwFastFrame.IsFunctional(address) || _inventory.ContainsKey(address);
+        address == Model.EngineAddress || BmwFastFrame.IsFunctional(address) || _inventory.ContainsKey(address);
 
     void IExchangeLog.Denied(byte address, ReadOnlyMemory<byte> request, string reason)
     {
@@ -604,7 +656,13 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         // Sin cable no se intenta abrir nada hasta que vuelva a aparecer.
         _wasPresent = present;
         var state = present ? ConnectionState.CableReady : ConnectionState.NoCable;
-        var problem = present ? NotReachingCar : "Cable desconectado.";
+        var problem = (present, Model.Cable) switch
+        {
+            (false, CableKind.Obd) => "Adaptador desconectado.",
+            (false, _) => "Cable desconectado.",
+            (true, CableKind.Obd) => AdapterNotInCar,
+            (true, _) => NotReachingCar,
+        };
         if (state != _state || problem != _problem)
         {
             _log.Audit("conexión perdida", new { puerto = _port, motivo = problem });
@@ -648,6 +706,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         _bus = null;
         Bus = null;
         Source = null;
+        _adapter = null;
         _problem = problem;
         SetState(state);
     }
@@ -694,7 +753,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         _state, _activity is not null, _activity, _port, _port is not null, _problem, _since, _voltage, _voltageAt,
         _voltage < LowVoltage, _speed, _speedAt, _speed is > 0,
         _inventoryList = SameAs(_inventoryList, _inventory.Keys), _simulated,
-        _port is not null && _bus is null && !_paused ? _retryAt : null, _paused);
+        _port is not null && _bus is null && !_paused ? _retryAt : null, _paused, _adapter);
 
     private IReadOnlyList<int> _inventoryList = [];
 

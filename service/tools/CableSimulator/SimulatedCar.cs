@@ -51,7 +51,7 @@ public sealed class SimulatedCar
 
     public SimulatedEcu Ecu(byte address) => Ecus.First(e => e.Address == address);
 
-    /// <summary>A quién le llega: cada generación atiende a su propia dirección general.</summary>
+    /// <summary>A quién le llega por un cable K+DCAN: cada generación atiende a su propia dirección general.</summary>
     public IEnumerable<SimulatedEcu> Targets(byte target) =>
         target == (Model.Protocol == DiagnosticProtocol.Uds ? BmwFastFrame.UdsFunctionalAddress : BmwFastFrame.FunctionalAddress)
             ? Ecus
@@ -63,10 +63,13 @@ public sealed class SimulatedCar
     /// <summary>El del F31 simulado, igual de falso.</summary>
     public const string DemoTouringVin = "VINDEPRUEBA000002";
 
+    /// <summary>El del Škoda simulado: con la marca y el tipo de un Rapid, que la aplicación comprueba, y tres letras imposibles.</summary>
+    public const string DemoRapidVin = "TMBQIONHQPRUEBA03";
+
     /// <summary>El coche simulado de cada modelo.</summary>
     /// <param name="variants">Perfil con el que sintetizar detalles y datos en vivo.</param>
     public static SimulatedCar CreateDemo(CarModel model, Func<string, VariantData?>? variants = null) =>
-        model == CarModel.F31 ? CreateTouring(variants) : CreateSaloon(variants);
+        model == CarModel.Rapid ? CreateRapid() : model == CarModel.F31 ? CreateTouring(variants) : CreateSaloon(variants);
 
     /// <summary>El mismo coche con otra centralita en el sitio de una de las suyas.</summary>
     public SimulatedCar With(SimulatedEcu ecu) => new(Model, Ecus.Where(e => e.Address != ecu.Address).Append(ecu));
@@ -170,6 +173,39 @@ public sealed class SimulatedCar
         return new SimulatedCar(CarModel.F31,
         [
             airbag, tailgate, gateway, dde, chassis, dsc, steering, front, roof, cluster, radio, knob, rear, climate,
+        ]);
+    }
+
+    /// <summary>
+    /// Un Škoda Rapid inventado con 10 centralitas. Las direcciones son las de verdad; las piezas, los nombres, las averías y los
+    /// valores, no. No necesita datos de nadie: sus tablas van en el programa.
+    /// </summary>
+    private static SimulatedCar CreateRapid()
+    {
+        static SimulatedEcu Module(byte address, string name) => new(address, null)
+        {
+            Protocol = address == ObdRequests.EngineAddress ? DiagnosticProtocol.Obd : DiagnosticProtocol.Vag,
+            Labels = ($"9X0907{address:X2}0A", $"0{address:X2}1", name),
+            Vin = address == ObdRequests.EngineAddress ? DemoRapidVin : null,
+        };
+
+        var engine = Module(0x01, "Motor demo");
+        var brakes = Module(0x03, "Frenos demo");
+        var body = Module(0x09, "BCM demo");
+        var radio = Module(0x5F, "Radio demo");
+
+        // Confirmada, pendiente y permanente: sigue fallando y el testigo está encendido.
+        engine.Faults.Add(new SimulatedFault(0x0171,
+            FaultStatus.ObdConfirmed | FaultStatus.ObdPending | FaultStatus.ObdPermanent));
+        engine.Faults.Add(new SimulatedFault(0x0302, FaultStatus.ObdPending));
+        brakes.Faults.Add(new SimulatedFault(0x004A21, 0x28) { MileageKm = 91_240, Frequency = 1, Counter = 24 });
+        body.Faults.Add(new SimulatedFault(0x9A1A15, 0x2F) { MileageKm = 96_310, Frequency = 7, Counter = 40 });
+        radio.Faults.Add(new SimulatedFault(0xC11400, 0x28) { MileageKm = 95_870, Frequency = 2, Counter = 31 });
+
+        return new SimulatedCar(CarModel.Rapid,
+        [
+            engine, brakes, Module(0x08, "Clima demo"), body, Module(0x10, "PDC demo"), Module(0x15, "Airbag demo"),
+            Module(0x17, "Cuadro demo"), Module(0x19, "Pasarela demo"), Module(0x44, "Direccion demo"), radio,
         ]);
     }
 

@@ -46,6 +46,10 @@ public sealed class VehicleViews(ScanStore store, ProfileManager profile, Catalo
         "La aplicación no lee los intervalos de servicio de este coche: BMW cambió su formato en la serie F y no hay con qué " +
         "comprobar cómo se interpreta. Míralos en el cuadro o en el iDrive, y apunta aquí lo que hagas.";
 
+    private const string UnpublishedIntervals =
+        "La aplicación no lee los intervalos de servicio de este coche: el fabricante no publica dónde los guarda. Míralos en el " +
+        "cuadro o en la pantalla, y apunta aquí lo que hagas.";
+
     private static readonly string[] MileageNames = ["IKMRE0", "IKMRE1", "IKMRE2", "IKMRE3", "IKMRE4"];
 
     public VehicleCard Card()
@@ -57,7 +61,7 @@ public sealed class VehicleViews(ScanStore store, ProfileManager profile, Catalo
         }
 
         var modules = store.Modules(vehicle.Id);
-        var engine = modules.FirstOrDefault(m => m.Address == KwpRequests.EngineAddress);
+        var engine = modules.FirstOrDefault(m => m.Address == vehicle.Model.EngineAddress);
         var odometer = store.LatestOdometer(vehicle.Id);
         return new(
             vehicle.Vin is null ? null : Vin.Mask(vehicle.Vin), odometer?.Km, odometer?.At, engine?.Sgbd,
@@ -71,7 +75,7 @@ public sealed class VehicleViews(ScanStore store, ProfileManager profile, Catalo
         var model = cars.Current;
         if (model.IntervalModules.Count == 0)
         {
-            return new([], [], UnknownIntervals);
+            return new([], [], model.NeedsBmwData ? UnknownIntervals : UnpublishedIntervals);
         }
 
         var vehicle = store.CurrentVehicle();
@@ -122,6 +126,11 @@ public sealed class VehicleViews(ScanStore store, ProfileManager profile, Catalo
 
     public FilterView Filter()
     {
+        if (!cars.Current.ParticulateFilter)
+        {
+            return new(null, null, null, [], [], null, null, null, "Los valores del filtro de partículas solo se leen en los diésel.");
+        }
+
         var vehicle = store.CurrentVehicle();
         var readings = vehicle is null ? [] : store.FilterReadings(vehicle.Id, 20);
         var latest = readings.Count > 0 ? readings[0] : default;

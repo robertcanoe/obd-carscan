@@ -35,7 +35,8 @@ public sealed class SimulatedFault(int code, byte status)
 
 /// <summary>
 /// Una centralita simulada. En la serie E contesta a las peticiones del anexo E y al borrado (<c>14 FF FF</c>); en la F, a las
-/// lecturas UDS. Cualquier otra cosa la rechaza, como haría una real con un servicio que no admite.
+/// lecturas UDS; en el Škoda, el motor contesta a la norma OBD-II y las demás a UDS. Cualquier otra cosa la rechaza, como haría una
+/// real con un servicio que no admite.
 /// </summary>
 public sealed class SimulatedEcu(byte address, byte[]? identification)
 {
@@ -59,6 +60,9 @@ public sealed class SimulatedEcu(byte address, byte[]? identification)
     public byte[]? Assembly { get; set; }
 
     public string? Vin { get; set; }
+
+    /// <summary>Škoda: pieza, versión del programa y cómo se llama.</summary>
+    public (string Part, string Software, string Name)? Labels { get; init; }
 
     /// <summary>Lo que valen algunos parámetros en este coche, por su nombre y en su unidad; el resto, lo de cualquiera.</summary>
     public IReadOnlyDictionary<string, double> Values { get; init; } = new Dictionary<string, double>();
@@ -86,7 +90,13 @@ public sealed class SimulatedEcu(byte address, byte[]? identification)
     public int ClearCount { get; private set; }
 
     /// <summary>La respuesta (solo datos) o null si no contesta.</summary>
-    public byte[]? Respond(byte[] request) => Protocol == DiagnosticProtocol.Uds ? RespondUds(request) : RespondKwp(request);
+    public byte[]? Respond(byte[] request) => Protocol switch
+    {
+        DiagnosticProtocol.Uds => RespondUds(request),
+        DiagnosticProtocol.Obd => RespondObd(request),
+        DiagnosticProtocol.Vag => RespondVag(request),
+        _ => RespondKwp(request),
+    };
 
     private byte[]? RespondKwp(byte[] request) => request switch
     {
@@ -122,6 +132,57 @@ public sealed class SimulatedEcu(byte address, byte[]? identification)
             : Negative(request, 0x31),
         _ => Negative(request, 0x11),
     };
+
+    private byte[]? RespondObd(byte[] request) => request switch
+    {
+        [0x01, .. var pids] => DemoObd.Values(pids, Clock(), EngineRunning, Values, Monitors) ?? Negative(request, 0x12),
+        // De qué avería son los datos guardados: cero si no hay ninguno.
+        [0x02, 0x02, 0x00] => [0x42, 0x02, 0x00, (byte)((Frozen?.Code ?? 0) >> 8), (byte)(Frozen?.Code ?? 0)],
+        [0x02, var pid, 0x00] => Frozen is not null && DemoObd.FreezeFrame(pid) is { } saved
+            ? [0x42, pid, 0x00, .. saved]
+            : Negative(request, 0x12),
+        [0x03] => Codes(0x43, FaultStatus.ObdConfirmed),
+        [0x07] => Codes(0x47, FaultStatus.ObdPending),
+        [0x0A] => Codes(0x4A, FaultStatus.ObdPermanent),
+        [0x09, 0x02] when Vin is not null => [0x49, 0x02, 0x01, .. System.Text.Encoding.ASCII.GetBytes(Vin)],
+        [0x09, 0x04] => [0x49, 0x04, 0x01, .. "DEMO1234567890AB"u8],
+        [0x22, ..] => RespondVag(request),
+        _ => Negative(request, 0x11),
+    };
+
+    /// <summary>El testigo encendido, si hay alguna avería confirmada, y cuántas son.</summary>
+    private byte Monitors => (byte)Faults.Count(f => (f.Status & FaultStatus.ObdConfirmed) != 0) is > 0 and var count
+        ? (byte)(0x80 | count)
+        : (byte)0;
+
+    /// <summary>Solo se guardan los datos del momento de una avería: la primera confirmada.</summary>
+    private SimulatedFault? Frozen => Faults.Find(f => (f.Status & FaultStatus.ObdConfirmed) != 0);
+
+    private byte[] Codes(byte service, byte bit)
+    {
+        var codes = Faults.Where(f => (f.Status & bit) != 0).ToList();
+        return [service, (byte)codes.Count, .. codes.SelectMany(f => new[] { (byte)(f.Code >> 8), (byte)f.Code })];
+    }
+
+    private byte[] RespondVag(byte[] request) => request switch
+    {
+        [0x22, 0xF1, 0x87] when Labels is { } l => [0x62, 0xF1, 0x87, .. Text(l.Part, 11)],
+        [0x22, 0xF1, 0x89] when Labels is { } l => [0x62, 0xF1, 0x89, .. Text(l.Software, 4)],
+        [0x22, 0xF1, 0x97] when Labels is { } l => [0x62, 0xF1, 0x97, .. Text(l.Name, 13)],
+        [0x22, ..] => Negative(request, 0x31),
+        [0x19, 0x02, var mask] =>
+            [0x59, 0x02, 0xFF, .. Faults.Where(f => (f.Status & mask) != 0).SelectMany(f => Entry(f.Code, f.Status))],
+        [0x19, 0x06, _, _, _, 0xFF] => Fault(request) is not { } fault
+            ? Negative(request, 0x31)
+            :
+            [
+                0x59, 0x06, .. Entry(fault.Code, fault.Status), 0x01, 0x04, fault.Frequency, 0x00, fault.Counter,
+                (byte)(fault.MileageKm >> 16), (byte)(fault.MileageKm >> 8), (byte)fault.MileageKm, 0x1A, 0x0B, 0x0C, 0x0A, 0x1E, 0x00,
+            ],
+        _ => Negative(request, 0x11),
+    };
+
+    private static byte[] Text(string text, int length) => System.Text.Encoding.ASCII.GetBytes(text.PadRight(length));
 
     private SimulatedFault? Fault(byte[] request) =>
         Faults.FirstOrDefault(f => f.Code == ((request[2] << 16) | (request[3] << 8) | request[4]));

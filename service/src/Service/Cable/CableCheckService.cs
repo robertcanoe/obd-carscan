@@ -3,6 +3,7 @@ using ObdCarScan.Diagnostics.Bus;
 using ObdCarScan.Diagnostics.Profile;
 using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Diagnostics.Sources;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Ports;
 using ObdCarScan.Service.Realtime;
 using ObdCarScan.Service.Session;
@@ -30,7 +31,7 @@ public sealed class CableCheckService(
 
     /// <summary>
     /// Cuántas veces se lee algo largo: esas respuestas son las que más sufren. En la serie E, muchos valores a la vez; en la F, donde
-    /// se leen de uno en uno, la lista de piezas y programas.
+    /// se leen de uno en uno, la lista de piezas y programas; con un adaptador OBD, el nombre del programa del motor.
     /// </summary>
     public int LongRequests { get; set; } = 200;
 
@@ -186,6 +187,7 @@ public sealed class CableCheckService(
         private Tally? _long;
         private IDiagnosisSource? _source;
         private CableIdentity? _cable;
+        private CableKind _kind;
         private List<ParameterDefinition> _parameters = [];
         private string? _engine;
         private double? _voltage;
@@ -235,7 +237,9 @@ public sealed class CableCheckService(
         {
             var session = service.Session;
             var port = session.Snapshot.Port;
-            _short = new Tally("Identificación de la electrónica del motor", isLong: false, service.ShortRequests, constant: true);
+            _kind = session.Model.Cable;
+            _short = new Tally(_kind == CableKind.Obd ? "Qué valores tiene el motor" : "Identificación de la electrónica del motor",
+                isLong: false, service.ShortRequests, constant: true);
             if (port is null)
             {
                 return Done("No hay ningún cable elegido.");
@@ -247,7 +251,7 @@ public sealed class CableCheckService(
                 return Done("El coche se está moviendo: se hace con el coche parado.");
             }
 
-            session.SetActivity("Comprobando el cable");
+            session.SetActivity(_kind == CableKind.Obd ? "Comprobando el adaptador" : "Comprobando el cable");
             if (session.Source is null)
             {
                 // El puerto se cerró porque no volvía nada: se prueba otra vez ahora.
@@ -260,14 +264,22 @@ public sealed class CableCheckService(
                 return Lost();
             }
 
-            if (session.VariantAt(KwpRequests.EngineAddress) is { } engine)
+            if (session.Snapshot.Adapter is { } adapter)
+            {
+                _cable = _cable with { Product = adapter.Name ?? _cable.Product, Firmware = adapter.Firmware };
+            }
+
+            if (session.Engine is { } engine)
             {
                 _engine = engine.Sgbd;
-                _parameters = engine.IsImmature ? [] : Parameters(engine);
-                _long = _parameters.Count == 0 ? null
-                    : _source is UdsSource
-                        ? new Tally("Piezas y programas de la electrónica del motor", isLong: true, service.LongRequests, constant: true)
-                        : new Tally($"{_parameters.Count} valores a la vez", isLong: true, service.LongRequests, constant: false);
+                _parameters = engine.IsImmature ? [] : Parameters(session.Model, engine);
+                _long = _parameters.Count == 0 ? null : _source switch
+                {
+                    ObdSource => new Tally("Programa del motor", isLong: true, service.LongRequests, constant: true),
+                    UdsSource => new Tally(
+                        "Piezas y programas de la electrónica del motor", isLong: true, service.LongRequests, constant: true),
+                    _ => new Tally($"{_parameters.Count} valores a la vez", isLong: true, service.LongRequests, constant: false),
+                };
             }
 
             return false;
@@ -276,8 +288,8 @@ public sealed class CableCheckService(
         /// <summary>
         /// Tantos como caben en una petición. Primero los que dicen si el coche está parado: así se sigue vigilando mientras tanto.
         /// </summary>
-        private static List<ParameterDefinition> Parameters(VariantData engine) =>
-            new[] { DiagnosisSession.SpeedParameter, DiagnosisSession.VoltageParameter, DiagnosisSession.EngineSpeedParameter }
+        private static List<ParameterDefinition> Parameters(CarModel model, VariantData engine) =>
+            new[] { model.SpeedParameter, model.VoltageParameter, model.EngineSpeedParameter }
                 .Select(engine.Parameter).OfType<ParameterDefinition>()
                 .Concat(engine.Parameters)
                 .Where(p => p.Size > 0)
@@ -287,9 +299,21 @@ public sealed class CableCheckService(
 
         private void Ask(IDiagnosisSource source, Tally series)
         {
+            if (source is ObdSource obd)
+            {
+                CheckStopped();
+                if (!_movedOff && service.Session.Source == source)
+                {
+                    var reply = series == _short ? obd.Ping() : obd.ReadCalibration();
+                    series.Add(reply.Exchange!, reply.IsOk);
+                }
+
+                return;
+            }
+
             if (series == _short)
             {
-                var identity = source.Identify(KwpRequests.EngineAddress, once: true);
+                var identity = source.Identify(service.Session.Model.EngineAddress, once: true);
                 series.Add(identity.Exchange!, identity.IsOk);
                 return;
             }
@@ -317,7 +341,7 @@ public sealed class CableCheckService(
             }
         }
 
-        /// <summary>La lista de piezas no dice la velocidad: se lee aparte cada poco, y sin contarla en la prueba.</summary>
+        /// <summary>Esas respuestas no dicen la velocidad: se lee aparte cada poco, y sin contarla en la prueba.</summary>
         private void CheckStopped()
         {
             var now = service.Now;
@@ -366,7 +390,7 @@ public sealed class CableCheckService(
             Finished = true;
             List<CableSeries> series = [.. new[] { _short, _long }.OfType<Tally>().Where(t => t.Sent > 0).Select(t => t.Result())];
             service.Finished(Id, new CableCheckResult(_cable ?? CableIdentity.From("", null), CableCheckResult.Judge(series, problem, cut),
-                series, _engine, _voltage ?? service.Session.Snapshot.Voltage, problem));
+                series, _engine, _voltage ?? service.Session.Snapshot.Voltage, problem, _kind));
             return true;
         }
     }

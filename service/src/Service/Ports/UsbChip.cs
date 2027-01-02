@@ -21,8 +21,16 @@ public static class UsbChip
         "Las copias se identifican igual, así que esto no demuestra que sea auténtico. Lo que cuenta es que la " +
         "«Comprobación del cable» salga bien en el coche.";
 
-    public static (string Name, IReadOnlyList<PortAdvice> Advice) Describe(string? usbId, string? revision, string? serial)
+    /// <param name="product">Cómo se presenta en el USB: «ScanTool.net LLC OBDLink EX».</param>
+    public static (string Name, IReadOnlyList<PortAdvice> Advice) Describe(
+        string? usbId, string? revision, string? serial, string? product = null)
     {
+        if (IsObdLink(product))
+        {
+            return ("OBDLink", [new PortAdvice("info",
+                "Se identifica como un adaptador OBDLink: con él se lee el Škoda. Los BMW necesitan el cable K+DCAN.")]);
+        }
+
         switch (usbId?.ToLowerInvariant())
         {
             case AdvertisedId when revision is AdvertisedRevision or null:
@@ -51,6 +59,9 @@ public static class UsbChip
                     "Chip no reconocido. La «Comprobación del cable», en el coche, dirá si es un cable K+DCAN.")]);
         }
     }
+
+    /// <summary>Un ELM327 no dice lo que es: con cualquier otro nombre no se sabe.</summary>
+    public static bool IsObdLink(string? product) => product?.Contains("OBDLink", StringComparison.OrdinalIgnoreCase) == true;
 
     private static List<PortAdvice> FtdiAdvice(string? serial)
     {

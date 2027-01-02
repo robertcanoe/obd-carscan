@@ -18,6 +18,10 @@ public static class Answers
         {
             0x1A or 0x2C => data.Length >= 2 && data[1] == request[1],
             0x22 => data.Length >= 3 && data[1] == request[1] && data[2] == request[2],
+            // OBD-II: si se piden varios valores, contesta con los que tiene.
+            0x01 => data.Length >= 2 && request[1..].Contains(data[1]),
+            0x02 => data.Length >= 3 && data[1] == request[1] && data[2] == request[2],
+            0x09 => data.Length >= 2 && data[1] == request[1],
             // 57 00 es «sin detalle»: no repite el código.
             0x17 => data.Length >= 2 && (data[1] == 0 || (data.Length >= 4 && data[2] == request[1] && data[3] == request[2])),
             // El detalle de una avería repite su código.

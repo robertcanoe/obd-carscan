@@ -1,4 +1,5 @@
 using System.Globalization;
+using ObdCarScan.Diagnostics.Protocol;
 
 namespace ObdCarScan.Diagnostics.Faults;
 
@@ -14,8 +15,8 @@ public sealed record KnowledgeCard(
     string Reviewer);
 
 /// <remarks>
-/// Los dos coches llevan el mismo motor: una ficha vale para los dos, pero cada uno numera sus averías de una forma. Por
-/// eso las variantes van en grupos, y cada ficha da los códigos de cada grupo.
+/// Los dos BMW llevan el mismo motor: una ficha vale para los dos, pero cada uno numera sus averías de una forma. Por eso las
+/// variantes van en grupos, y cada ficha da los códigos de cada grupo. Los del Škoda son los estándar, como «P0301».
 /// </remarks>
 public sealed class KnowledgeBase
 {
@@ -42,7 +43,7 @@ public sealed class KnowledgeBase
                     file.Source, file.Date, file.Reviewer);
                 foreach (var (group, code) in card.Codes.SelectMany(g => g.Value.Select(code => (g.Key, code))))
                 {
-                    var number = int.Parse(code, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+                    var number = ObdCode.Parse(code) ?? int.Parse(code, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
                     foreach (var sgbd in file.Variants[group])
                     {
                         if (!_cards.TryAdd((sgbd, number), entry))

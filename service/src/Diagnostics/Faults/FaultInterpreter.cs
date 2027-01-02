@@ -1,6 +1,8 @@
+using System.Globalization;
 using ObdCarScan.Diagnostics.Profile;
 using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Diagnostics.Scanning;
+using ObdCarScan.Diagnostics.Vehicle;
 
 namespace ObdCarScan.Diagnostics.Faults;
 
@@ -23,6 +25,34 @@ public sealed record SymptomReading(string Original, Translation? Translation, b
     public string Text => Translation?.Text ?? Original;
 }
 
+/// <summary>Una avería de la que solo se sabe el número, porque el fabricante no publica qué significa.</summary>
+/// <param name="Hint">Qué se puede hacer con él.</param>
+public sealed record UnnamedFault(string Title, string Hint)
+{
+    private const string AskElsewhere =
+        "Con su número, un taller o un programa de la marca, como VCDS u OBDeleven, dicen qué es. También suele salir al buscarlo en internet.";
+
+    /// <summary>De una centralita del grupo Volkswagen.</summary>
+    /// <remarks>
+    /// Los tres bytes de las que empiezan por B, C o U son un código estándar y su subtipo, y así las escribe también VCDS. Las demás
+    /// llevan un número propio, que escrito de ese modo no querría decir nada.
+    /// </remarks>
+    public static UnnamedFault Vag(int code)
+    {
+        var standard = code >> 8;
+        return new UnnamedFault(
+            standard >> 14 == 0
+                ? "Sin descripción pública"
+                : string.Create(CultureInfo.InvariantCulture, $"{ObdCode.Format(standard)} {code & 0xFF:X2}, sin descripción pública"),
+            $"El grupo Volkswagen no publica qué significa. {AskElsewhere}");
+    }
+
+    /// <summary>Del motor, por la norma OBD-II.</summary>
+    public static UnnamedFault Obd(int code) => ObdCode.IsStandard(code)
+        ? new UnnamedFault("Código estándar sin descripción en la aplicación", AskElsewhere)
+        : new UnnamedFault("Código propio del fabricante", $"La norma deja que cada marca le dé el significado que quiera. {AskElsewhere}");
+}
+
 /// <summary>Todo lo que se puede decir de una avería. Lo que no se sabe queda en null: la interfaz dice «no disponible».</summary>
 /// <param name="Symptom">Lo que señala el estado, o null si no señala nada descrito.</param>
 /// <param name="PossibleCauses">Las causas que BMW asocia al código cuando el estado no señala una.</param>
@@ -42,6 +72,9 @@ public sealed record FaultDescription(
     IReadOnlyList<FaultReading> Records,
     KnowledgeCard? Knowledge)
 {
+    /// <summary>Por qué no tiene nombre y qué se puede hacer con su número; null si lo tiene.</summary>
+    public UnnamedFault? Unnamed { get; init; }
+
     /// <summary>
     /// La avería en una línea: el sitio y, si se conoce, la causa concreta. Sin ella, códigos distintos se llamarían
     /// igual (17 de la DDE son «Sistema del filtro de partículas»).
@@ -50,7 +83,7 @@ public sealed record FaultDescription(
     {
         get
         {
-            var place = Translation?.Text ?? Original ?? "Código sin texto";
+            var place = Translation?.Text ?? Original ?? Unnamed?.Title ?? "Código sin texto";
             return Symptom is { Specific: true } cause ? $"{place}: {Inline(cause)}" : place;
         }
     }
@@ -69,8 +102,8 @@ public sealed record FaultDescription(
     }
 }
 
-/// <summary>Une el detalle leído con el perfil, las traducciones y las fichas.</summary>
-public sealed class FaultInterpreter(ProfileStore? profile, Translations translations, KnowledgeBase knowledge)
+/// <summary>Une el detalle leído con las tablas del coche, las traducciones y las fichas.</summary>
+public sealed class FaultInterpreter(IVariantTables? tables, Translations translations, KnowledgeBase knowledge)
 {
     /// <param name="module">Módulo del que salió la avería; fija la variante con la que se interpreta.</param>
     /// <param name="engineCodesValidated">Si en el coche se contrastaron los códigos P de la DDE.</param>
@@ -78,7 +111,7 @@ public sealed class FaultInterpreter(ProfileStore? profile, Translations transla
     {
         var status = new FaultStatus(fault.Status, module.Protocol);
         // Una variante inmadura o desconocida se muestra en bruto (T-111).
-        var variant = module.Immature || module.Sgbd is null ? null : profile?.Variant(module.Sgbd);
+        var variant = module.Immature || module.Sgbd is null ? null : tables?.Variant(module.Sgbd, module.Identification);
         if (variant is null)
         {
             return new FaultDescription(null, null, SeverityRule.Evaluate(status, null), null, null, null, [], [], null,
@@ -86,13 +119,15 @@ public sealed class FaultInterpreter(ProfileStore? profile, Translations transla
         }
 
         var detail = fault.Detail;
-        var original = variant.FaultTexts.GetValueOrDefault(fault.Code);
+        var known = variant.FaultTexts.GetValueOrDefault(fault.Code);
+        // Un texto propio ya está en español: no hay un original que enseñar.
+        var original = variant.OwnTexts ? null : known;
         var hasPCode = detail?.PCode is > 0;
         var withheld = hasPCode && module.Address == KwpRequests.EngineAddress && !engineCodesValidated;
         var symptom = FaultSymptoms.Read(variant, fault.Code, status);
         return new FaultDescription(
             original,
-            translations.Fault(variant.Sgbd, fault.Code, original),
+            variant.OwnTexts ? Own(known) : translations.Fault(variant.Sgbd, fault.Code, original),
             SeverityRule.Evaluate(status, detail?.Frequency),
             detail?.Frequency,
             detail?.Counter,
@@ -102,15 +137,23 @@ public sealed class FaultInterpreter(ProfileStore? profile, Translations transla
                 ? [.. FaultSymptoms.Extended(variant, extended)
                     .Select(t => new BmwText(t.Text, translations.Extended(variant.Sgbd, t.Mask, t.Text)))]
                 : [],
-            hasPCode && !withheld && profile!.Pcode(detail!.PCode!.Value) is { } pcode
+            hasPCode && !withheld && tables!.Pcode(detail!.PCode!.Value) is { } pcode
                 ? new PCodeInfo(pcode.Code, new BmwText(PcodeMeaning(pcode), translations.Pcode(pcode.Code, PcodeMeaning(pcode))))
                 : null,
             withheld,
             detail?.Records.Select(r => new FaultReading(r.MileageKm, [.. r.Values.Select(v => Localize(variant, v))], r.Incomplete))
                 .ToList() ?? [],
             // Sin texto en esta variante no se sabe qué es el código: una ficha sería una suposición.
-            original is null ? null : knowledge.Find(variant.Sgbd, fault.Code));
+            known is null ? null : knowledge.Find(variant.Sgbd, fault.Code))
+        {
+            Unnamed = !variant.OwnTexts || known is not null ? null
+                : variant.Protocol == DiagnosticProtocol.Obd ? UnnamedFault.Obd(fault.Code)
+                : UnnamedFault.Vag(fault.Code),
+        };
     }
+
+    /// <summary>Quién ha revisado los textos propios: nadie todavía.</summary>
+    private static Translation? Own(string? text) => text is null ? null : new Translation(text, "automatic");
 
     /// <summary>La tabla repite el código delante de su texto.</summary>
     private static string PcodeMeaning(PcodeText pcode) =>
@@ -125,7 +168,7 @@ public sealed class FaultInterpreter(ProfileStore? profile, Translations transla
 
     private EnvironmentReading Localize(VariantData variant, EnvironmentValue value)
     {
-        var name = translations.Environment(variant.Sgbd, value.Id, value.SourceName)?.Text;
+        var name = variant.OwnTexts ? value.SourceName : translations.Environment(variant.Sgbd, value.Id, value.SourceName)?.Text;
         var list = variant.Environment.GetValueOrDefault(value.Id)?.ListTable;
         return new EnvironmentReading(name ?? value.SourceName, value.SourceName, name is not null,
             Units.Display(value.Unit), value.Value,

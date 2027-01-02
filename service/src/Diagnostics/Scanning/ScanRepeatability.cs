@@ -29,7 +29,7 @@ public static class ScanRepeatability
             }
             else if (Read(a) && Read(b))
             {
-                AddFaults(differences, after.Model, name, a!, b!);
+                AddFaults(differences, after.Model, address, name, a!, b!);
             }
         }
 
@@ -37,17 +37,17 @@ public static class ScanRepeatability
     }
 
     private static void AddFaults(
-        List<string> differences, CarModel model, string name, ModuleScan before, ModuleScan after)
+        List<string> differences, CarModel model, byte address, string name, ModuleScan before, ModuleScan after)
     {
         var (old, now) = (Codes(before), Codes(after));
         foreach (var code in old.Except(now).Order())
         {
-            differences.Add($"{name}: la avería {model.FaultCode(code)} solo salió la primera vez.");
+            differences.Add($"{name}: la avería {model.FaultCode(address, code)} solo salió la primera vez.");
         }
 
         foreach (var code in now.Except(old).Order())
         {
-            differences.Add($"{name}: la avería {model.FaultCode(code)} solo salió la segunda vez.");
+            differences.Add($"{name}: la avería {model.FaultCode(address, code)} solo salió la segunda vez.");
         }
     }
 

@@ -1,4 +1,3 @@
-using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Service.Realtime;
 using ObdCarScan.Service.Session;
 using ObdCarScan.Service.Storage;
@@ -78,10 +77,10 @@ public sealed class RecordingService(
                 return (null, "Ya hay una grabación en marcha.");
             }
 
-            var engine = session.VariantAt(KwpRequests.EngineAddress);
-            if (engine is null || engine.IsImmature)
+            var model = session.Model;
+            if (session.Engine is not { IsImmature: false } engine)
             {
-                return (null, "Todavía no se ha identificado la DDE (o su variante no permite interpretar valores).");
+                return (null, TelemetryService.NotIdentified(model));
             }
 
             if (session.Snapshot.State != ConnectionState.Connected)
@@ -95,7 +94,7 @@ public sealed class RecordingService(
                 return (null, "Elige antes qué grabar.");
             }
 
-            if ((TelemetryService.Problem(engine, names) ?? TelemetryService.Problem(engine, [.. names, .. selection]))
+            if ((TelemetryService.Problem(model, engine, names) ?? TelemetryService.Problem(model, engine, [.. names, .. selection]))
                 is { } problem)
             {
                 return (null, problem);
@@ -108,12 +107,12 @@ public sealed class RecordingService(
             var label = string.IsNullOrWhiteSpace(name)
                 ? $"Grabación {started.ToLocalTime():dd/MM/yyyy HH:mm}"
                 : name.Trim()[..Math.Min(name.Trim().Length, 80)];
-            if (session.IdentificationAt(KwpRequests.EngineAddress) is not { } identification)
+            if (session.IdentificationAt(model.EngineAddress) is not { } identification)
             {
-                return (null, "Todavía no se ha identificado la DDE.");
+                return (null, TelemetryService.NotIdentified(model));
             }
 
-            var vehicle = scans.WithEngine(identification, session.Vehicle?.Id);
+            var vehicle = scans.WithEngine(identification, session.Vehicle?.Id, session.Vin);
             session.Recognize(vehicle);
             var id = recordings.Create(vehicle.Id, label, started, engine.Sgbd, channels);
             _active = new Active(id, label, started, channels);

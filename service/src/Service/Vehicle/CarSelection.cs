@@ -42,16 +42,24 @@ public sealed class CarSelection(SettingsStore settings, LogStore log)
 }
 
 /// <summary>Un coche como lo ve la interfaz.</summary>
+/// <param name="Cable">Con qué se conecta: los BMW, con el cable K+DCAN; el Škoda, con un adaptador OBD.</param>
+/// <param name="NeedsBmwData">Si hacen falta los datos de BMW para entender lo que dice.</param>
+/// <param name="EngineName">Cómo se nombra la electrónica del motor, con su artículo: «la DDE».</param>
+/// <param name="EngineAddress">En qué dirección está.</param>
+/// <param name="ParticulateFilter">Si es un diésel del que se lee el filtro de partículas.</param>
 /// <param name="Intervals">Si la aplicación sabe leer sus intervalos de servicio.</param>
 /// <param name="Milestones">
 /// Si tiene sentido declarar comprobaciones hechas en el coche: de ellas dependen los códigos P de la DDE y el borrado, que solo
 /// existen en la serie E.
 /// </param>
+/// <param name="Unread">Qué puede quedar sin leer, o null si no falta nada que se sepa.</param>
 public sealed record CarView(
-    string Id, string Version, string Chassis, string Year, string Body, string Name, bool Intervals, bool Milestones)
+    string Id, string Make, string Version, string Chassis, string Year, string Body, string Name, CableKind Cable, bool NeedsBmwData,
+    string EngineName, int EngineAddress, bool ParticulateFilter, bool Intervals, bool Milestones, string? Unread)
 {
-    public static CarView From(CarModel model) => new(model.Id, model.Version, model.Chassis, model.Year, model.Body, model.Name,
-        model.IntervalModules.Count > 0, model.Protocol == DiagnosticProtocol.Kwp);
+    public static CarView From(CarModel model) => new(model.Id, model.Make, model.Version, model.Chassis, model.Year, model.Body,
+        model.Name, model.Cable, model.NeedsBmwData, model.EngineName, model.EngineAddress, model.ParticulateFilter,
+        model.IntervalModules.Count > 0, model.Protocol == DiagnosticProtocol.Kwp, model.Unread);
 
     public static IReadOnlyList<CarView> All { get; } = [.. CarModel.All.Select(From)];
 }

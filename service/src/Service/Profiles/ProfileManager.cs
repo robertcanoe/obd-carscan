@@ -1,4 +1,5 @@
 using ObdCarScan.Diagnostics.Profile;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Storage;
 
 namespace ObdCarScan.Service.Profiles;
@@ -30,6 +31,12 @@ public sealed partial class ProfileManager
     public event Action<ProfileStatus>? Changed;
 
     public ProfileStore? Store => _store;
+
+    /// <summary>
+    /// Con qué se interpreta lo que dice un coche: los datos de BMW, que son null mientras no se generen, o las tablas propias, que van
+    /// en el programa.
+    /// </summary>
+    public IVariantTables? For(CarModel model) => model.NeedsBmwData ? _store : ObdTables.Instance;
 
     public ProfileStatus Status
     {

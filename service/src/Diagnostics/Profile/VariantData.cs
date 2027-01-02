@@ -57,7 +57,9 @@ public sealed record EnvironmentDefinition(
     }
 }
 
-/// <summary>Un parámetro en vivo (tabla <c>MESSWERTETAB</c> en la serie E y <c>SG_FUNKTIONEN</c> en la F).</summary>
+/// <summary>
+/// Un parámetro en vivo: de las tablas de BMW (<c>MESSWERTETAB</c> en la serie E y <c>SG_FUNKTIONEN</c> en la F) o de la norma OBD-II.
+/// </summary>
 public sealed record ParameterDefinition(
     string Name,
     ushort Id,
@@ -69,6 +71,12 @@ public sealed record ParameterDefinition(
     double Offset,
     string Description)
 {
+    /// <summary>OBD-II: byte en el que empieza dentro de los de su identificador, que puede traer varias medidas.</summary>
+    public int Position { get; init; }
+
+    /// <summary>OBD-II: bit del primer byte que dice si el coche da esta medida; null si no lo dice.</summary>
+    public int? SupportBit { get; init; }
+
     public bool Signed => DataType.StartsWith("signed", StringComparison.Ordinal);
 
     public int Size => DataType switch
@@ -133,6 +141,9 @@ public sealed class VariantData
 
     /// <summary>Cómo se le pregunta.</summary>
     public DiagnosticProtocol Protocol { get; init; }
+
+    /// <summary>Sus textos son propios y ya están en español: no hay un original que traducir ni que enseñar.</summary>
+    public bool OwnTexts { get; init; }
 
     /// <summary>Huella SHA-256 de las tablas usadas, para detectar cambios no revisados.</summary>
     public required string Fingerprint { get; init; }

@@ -2142,6 +2142,38 @@
   },
   "components": {
     "schemas": {
+      "AdapterView": {
+        "required": [
+          "name",
+          "firmware",
+          "serial",
+          "warning"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "firmware": {
+            "type": "string"
+          },
+          "serial": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "warning": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "AppStateResponse": {
         "required": [
           "version",
@@ -2385,6 +2417,9 @@
               "string"
             ]
           },
+          "kind": {
+            "$ref": "#/components/schemas/CableKind"
+          },
           "sent": {
             "type": "integer",
             "format": "int32"
@@ -2463,8 +2498,20 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "firmware": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
+      },
+      "CableKind": {
+        "enum": [
+          "k_dcan",
+          "obd"
+        ]
       },
       "CableSeries": {
         "required": [
@@ -2634,17 +2681,27 @@
       "CarView": {
         "required": [
           "id",
+          "make",
           "version",
           "chassis",
           "year",
           "body",
           "name",
+          "cable",
+          "needsBmwData",
+          "engineName",
+          "engineAddress",
+          "particulateFilter",
           "intervals",
-          "milestones"
+          "milestones",
+          "unread"
         ],
         "type": "object",
         "properties": {
           "id": {
+            "type": "string"
+          },
+          "make": {
             "type": "string"
           },
           "version": {
@@ -2662,11 +2719,33 @@
           "name": {
             "type": "string"
           },
+          "cable": {
+            "$ref": "#/components/schemas/CableKind"
+          },
+          "needsBmwData": {
+            "type": "boolean"
+          },
+          "engineName": {
+            "type": "string"
+          },
+          "engineAddress": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "particulateFilter": {
+            "type": "boolean"
+          },
           "intervals": {
             "type": "boolean"
           },
           "milestones": {
             "type": "boolean"
+          },
+          "unread": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3245,7 +3324,8 @@
           "presence",
           "testNotCompleted",
           "warningLamp",
-          "present"
+          "present",
+          "permanent"
         ],
         "type": "object",
         "properties": {
@@ -3263,6 +3343,9 @@
             "type": "boolean"
           },
           "present": {
+            "type": "boolean"
+          },
+          "permanent": {
             "type": "boolean"
           }
         }
@@ -3290,7 +3373,8 @@
           "detailStatus",
           "detailProblem",
           "rawDetail",
-          "history"
+          "history",
+          "hint"
         ],
         "type": "object",
         "properties": {
@@ -3424,6 +3508,12 @@
             "items": {
               "$ref": "#/components/schemas/FaultHistoryView"
             }
+          },
+          "hint": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3637,6 +3727,18 @@
             "items": {
               "type": "string"
             }
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "values": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3726,7 +3828,8 @@
       "InventoryView": {
         "required": [
           "lastScan",
-          "modules"
+          "modules",
+          "silent"
         ],
         "type": "object",
         "properties": {
@@ -3744,6 +3847,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ModuleSummary"
+            }
+          },
+          "silent": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           }
         }
@@ -4793,6 +4902,9 @@
             ]
           },
           "saysFtdi": {
+            "type": "boolean"
+          },
+          "saysObdLink": {
             "type": "boolean"
           }
         }
@@ -5871,6 +5983,16 @@
           },
           "paused": {
             "type": "boolean"
+          },
+          "adapter": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AdapterView"
+              }
+            ]
           }
         }
       },
