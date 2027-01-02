@@ -3172,6 +3172,7 @@
       "ExportedTelegram": {
         "required": [
           "at",
+          "car",
           "jobId",
           "jobKind",
           "address",
@@ -3189,6 +3190,12 @@
           "at": {
             "type": "string",
             "format": "date-time"
+          },
+          "car": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "jobId": {
             "type": [

@@ -11,7 +11,7 @@ public sealed class WrongDatabaseException(string message) : Exception(message);
 /// </summary>
 public sealed class Database
 {
-    public const int SchemaVersion = 8;
+    public const int SchemaVersion = 9;
 
     /// <summary>Cómo empieza el nombre de las copias que se guardan antes de actualizar los datos.</summary>
     public const string BeforeUpgrade = "antes-de-actualizar-v";
@@ -112,6 +112,8 @@ public sealed class Database
             AddColumn(connection, "scan", "voltage", "REAL");
             AddColumn(connection, "scan", "note");
             AddColumn(connection, "telegram", "resent", "INTEGER");
+            // Lo anotado antes de la 9 no dice de qué coche es: solo se sabe que era uno de los dos BMW.
+            AddColumn(connection, "telegram", "model");
             // Hasta ahora solo había un modelo.
             AddColumn(connection, "vehicle", "model", OneModel);
             AddColumn(connection, "panel", "model", OneModel);
@@ -238,7 +240,7 @@ public sealed class Database
         CREATE TABLE IF NOT EXISTS telegram(
             id INTEGER PRIMARY KEY, at TEXT NOT NULL, job_id TEXT, job_kind TEXT, address INTEGER NOT NULL,
             addressing TEXT NOT NULL, request_hex TEXT NOT NULL, response_hex TEXT, status TEXT NOT NULL,
-            nrc INTEGER, duration_ms REAL NOT NULL, error TEXT, resent INTEGER);
+            nrc INTEGER, duration_ms REAL NOT NULL, error TEXT, resent INTEGER, model TEXT);
         CREATE TABLE IF NOT EXISTS audit(
             id INTEGER PRIMARY KEY, at TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT NOT NULL);
         CREATE TRIGGER IF NOT EXISTS telegram_no_update BEFORE UPDATE ON telegram

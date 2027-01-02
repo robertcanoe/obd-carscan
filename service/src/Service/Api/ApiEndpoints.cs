@@ -299,7 +299,7 @@ public static class ApiEndpoints
         api.MapGet("/audit/export", (LogStore log, ScanStore store, Database database, TimeProvider time) =>
         {
             var vins = store.Vins();
-            var telegrams = log.Telegrams(ExportLimit).Reverse().Select(t => new ExportedTelegram(t.At, t.JobId,
+            var telegrams = log.Telegrams(ExportLimit).Reverse().Select(t => new ExportedTelegram(t.At, t.Car, t.JobId,
                 t.JobKind, t.Address.ToString("X2"), t.Addressing, t.Request,
                 Redaction.Response(t.Request, t.Response, vins), t.Status, t.Nrc, t.DurationMs, t.Error, t.Resent)).ToList();
             var totals = log.Totals();

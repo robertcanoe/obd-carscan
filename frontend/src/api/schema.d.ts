@@ -3222,6 +3222,7 @@ export interface components {
         ExportedTelegram: {
             /** Format: date-time */
             at: string;
+            car: null | string;
             jobId: null | string;
             jobKind: null | string;
             address: string;

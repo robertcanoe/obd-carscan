@@ -30,7 +30,8 @@ public sealed record SymptomReading(string Original, Translation? Translation, b
 public sealed record UnnamedFault(string Title, string Hint)
 {
     private const string AskElsewhere =
-        "Con su número, un taller o un programa de la marca, como VCDS u OBDeleven, dicen qué es. También suele salir al buscarlo en internet.";
+        "Con su número, un taller o un programa para coches del grupo, como VCDS u OBDeleven, dicen qué es. También suele salir al " +
+        "buscarlo en internet.";
 
     /// <summary>De una centralita del grupo Volkswagen.</summary>
     /// <remarks>

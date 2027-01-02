@@ -2,6 +2,7 @@ using System.Text.Json;
 using ObdCarScan.CableSimulator;
 using ObdCarScan.Diagnostics.Bus;
 using ObdCarScan.Diagnostics.Protocol;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Engine;
 using ObdCarScan.Service.Storage;
 using ObdCarScan.Tests.Support;
@@ -109,7 +110,7 @@ public sealed class LostEchoTests
         Assert.Equal(0, scan.GetProperty("modulesWithoutAnswer").GetInt32());
 
         _cable.Behaviour = null;
-        var noted = service.Service<LogStore>().RequestCounts().Sum(r => r.Resent);
+        var noted = service.Service<LogStore>().RequestCounts(CarModel.E90).Sum(r => r.Resent);
         // La última puede haber quedado para después.
         Assert.InRange(noted, lost - 1, lost);
         Assert.True(lost >= 5, $"{lost}");

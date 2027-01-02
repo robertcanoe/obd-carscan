@@ -603,7 +603,7 @@ public sealed partial class DiagnosisSession : IExchangeLog, IMotionInterlock, I
         var routine = _probing || job is { Priority: JobPriority.Telemetry } && exchange.IsOk;
         if (!routine || exchange is { Resent: true, Status: not ExchangeStatus.CableError })
         {
-            _log.Telegram(exchange, addressing, job?.Id, job?.Kind);
+            _log.Telegram(exchange, addressing, Model, job?.Id, job?.Kind);
         }
 
         switch (exchange.Status)

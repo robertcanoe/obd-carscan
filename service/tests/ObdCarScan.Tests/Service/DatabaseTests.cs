@@ -1,4 +1,7 @@
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging.Abstractions;
+using ObdCarScan.Diagnostics.Bus;
+using ObdCarScan.Diagnostics.Policy;
 using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Live;
 using ObdCarScan.Service.Storage;
@@ -171,6 +174,45 @@ public sealed class DatabaseTests
         // Y volver a abrirla no repite nada.
         new Database(path, DataOrigin.Real, pooled: false).Initialize();
         Assert.Equal(120, Assert.Single(thresholds.List()).Maximum);
+        Directory.Delete(directory, recursive: true);
+    }
+
+    /// <summary>Hasta la 8 no se anotaba a qué coche se le preguntaba. Eran los dos BMW: cuenta en ellos, y no en los de después.</summary>
+    [Fact]
+    public void Lo_anotado_antes_de_saber_de_que_coche_era_cuenta_solo_en_los_BMW()
+    {
+        var directory = Directory.CreateTempSubdirectory("obd-carscan-db-").FullName;
+        var path = Path.Combine(directory, "v8.sqlite");
+        new Database(path, DataOrigin.Real, pooled: false).Initialize();
+        using (var connection = new SqliteConnection($"Data Source={path};Pooling=False"))
+        {
+            connection.Open();
+            connection.Execute("""
+                ALTER TABLE telegram DROP COLUMN model;
+                INSERT INTO telegram(at, address, addressing, request_hex, status, duration_ms)
+                    VALUES ('2026-12-28T10:00:00+00:00', 18, 'physical', '1A80', 'NoResponse', 300);
+                PRAGMA user_version=8;
+                """);
+        }
+
+        var database = new Database(path, DataOrigin.Real, pooled: false);
+        database.Initialize();
+        var log = new LogStore(database, TimeProvider.System, NullLogger<LogStore>.Instance);
+        log.Telegram(new Exchange
+        {
+            Address = 0x01, Request = [0x03], Status = ExchangeStatus.NoResponse, StartedAt = DateTimeOffset.UtcNow, Duration = TimeSpan.Zero,
+        }, Addressing.Physical, CarModel.Rapid, null, null);
+
+        Assert.Single(Directory.GetFiles(directory, "antes-de-actualizar-v8-*.sqlite"));
+        foreach (var bmw in new[] { CarModel.E90, CarModel.F31 })
+        {
+            Assert.Equal("1A80", Assert.Single(log.RequestCounts(bmw)).Request);
+            Assert.Equal("1A80", Assert.Single(log.Failures(bmw, 10)).Request);
+        }
+
+        Assert.Equal("03", Assert.Single(log.RequestCounts(CarModel.Rapid)).Request);
+        Assert.Equal("rapid", Assert.Single(log.Failures(CarModel.Rapid, 10)).Car);
+        Assert.Equal(["rapid", null], log.Telegrams(10).Select(t => t.Car));
         Directory.Delete(directory, recursive: true);
     }
 

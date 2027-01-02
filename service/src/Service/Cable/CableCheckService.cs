@@ -242,7 +242,7 @@ public sealed class CableCheckService(
                 isLong: false, service.ShortRequests, constant: true);
             if (port is null)
             {
-                return Done("No hay ningún cable elegido.");
+                return Done($"No hay ningún {_kind.Word()} elegido.");
             }
 
             _cable = CableIdentity.From(port, service.Ports.Scan().Ports.FirstOrDefault(p => p.Is(port)));

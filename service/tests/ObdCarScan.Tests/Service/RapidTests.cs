@@ -158,6 +158,40 @@ public sealed class RapidTests
         Assert.Contains("No contestan", report, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Regresión: el informe de conexión contaba lo enviado a cualquier coche, y llamaba cable al adaptador. Es lo que se envía para
+    /// pedir ayuda: lo de otro coche confunde.
+    /// </summary>
+    [Fact]
+    public async Task El_informe_de_conexion_de_cada_coche_solo_habla_de_el()
+    {
+        await using var service = await RunningService.Start(configure: o => o with { Simulate = true });
+        await using var window = await service.OpenWindow();
+        await service.Connect(window);
+        await service.Scan(window);
+        (await Choose(service, window, "rapid")).EnsureSuccessStatusCode();
+        await service.WaitForState("connected", TimeSpan.FromSeconds(10));
+        await service.Scan(window);
+
+        var rapid = WebUtility.HtmlDecode(await service.Http.GetStringAsync("/api/connection/report"));
+        Assert.Contains("22 F1 87", rapid, StringComparison.Ordinal);
+        Assert.DoesNotContain("1A 80", rapid, StringComparison.Ordinal);
+        Assert.DoesNotContain("Variante", rapid, StringComparison.Ordinal);
+        Assert.Contains("Comprobaciones del adaptador", rapid, StringComparison.Ordinal);
+        Assert.Contains("Fallo del adaptador", rapid, StringComparison.Ordinal);
+        Assert.DoesNotContain("el propio cable", rapid, StringComparison.Ordinal);
+
+        (await Choose(service, window, "e90")).EnsureSuccessStatusCode();
+        var e90 = WebUtility.HtmlDecode(await service.Http.GetStringAsync("/api/connection/report"));
+        Assert.Contains("1A 80", e90, StringComparison.Ordinal);
+        Assert.Contains("Variante", e90, StringComparison.Ordinal);
+        Assert.DoesNotContain("22 F1 87", e90, StringComparison.Ordinal);
+        Assert.Contains("Comprobaciones del cable", e90, StringComparison.Ordinal);
+
+        var cars = (await service.Get("/api/audit/export")).GetProperty("telegrams").EnumerateArray().Select(t => Text(t, "car")).Distinct();
+        Assert.Equal(["e90", "rapid"], cars.Order());
+    }
+
     [Fact]
     public async Task En_vivo_solo_se_ofrece_y_se_lee_lo_que_tiene_el_motor()
     {

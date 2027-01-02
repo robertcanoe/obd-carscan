@@ -33,11 +33,11 @@ public static class ConnectionReport
         page.Paragraph($"Informe del {ReportPage.Date(facts.GeneratedAt)} · OBD CarScan {AppInfo.Version} · {facts.Computer}", "muted");
         Summary(page, facts);
         Ports(page, facts.Ports);
-        Checks(page, facts.Checks);
-        Modules(page, facts.Modules);
+        Checks(page, facts.Car, facts.Checks);
+        Modules(page, facts.Car, facts.Modules);
         Scans(page, facts);
-        Requests(page, facts.Requests);
-        Failures(page, facts.Failures);
+        Requests(page, facts.Car, facts.Requests);
+        Failures(page, facts.Car, facts.Failures);
         if (facts.Validated.Count > 0)
         {
             page.Heading("Valores contrastados en este coche");
@@ -62,7 +62,7 @@ public static class ConnectionReport
                 facts.Adapter.Name, facts.Adapter.Firmware, facts.Adapter.Serial is { } serial ? $"n.º {serial}" : null,
                 facts.Adapter.Warning,
             }.OfType<string>())),
-            ("Cable", facts.Checks.FirstOrDefault(c => c.Result.Kind == facts.Car.Cable)?.Result.Summary ?? "Sin comprobar."),
+            ($"Comprobación del {facts.Car.Cable.Word()}", facts.Checks is [var last, ..] ? last.Result.Summary : "Sin hacer."),
             ("Escaneos seguidos iguales", $"{facts.Repeated.Equal} (con {facts.Repeated.Needed} se da por buena la lectura)"),
             ("Datos de BMW", !facts.Car.NeedsBmwData ? null
                 : facts.Profile ? "Generados." : "Sin generar: las averías no tienen nombre."),
@@ -75,10 +75,10 @@ public static class ConnectionReport
 
     private static void Ports(ReportPage page, PortReport ports)
     {
-        page.Heading("Cables en el USB");
+        page.Heading("Qué hay en los USB");
         if (ports.Ports.Count == 0)
         {
-            page.Paragraph("No había ningún cable USB serie al hacer el informe.");
+            page.Paragraph("No había ningún puerto USB serie al hacer el informe.");
         }
 
         foreach (var port in ports.Ports)
@@ -88,7 +88,7 @@ public static class ConnectionReport
                 ("Chip", $"{port.Chip}{(port.UsbId is null ? "" : $" ({port.UsbId})")}"),
                 ("Revisión", port.Revision),
                 ("Producto", port.Product),
-                ("Número de serie del cable", port.Serial),
+                ("Número de serie", port.Serial),
                 ("Controlador", port.Driver),
                 ("Latencia", port.LatencyMs is { } ms ? $"{ms} ms" : null),
                 ("Permiso para abrirlo", port.Accessible ? "sí" : "NO"),
@@ -102,9 +102,9 @@ public static class ConnectionReport
         }
     }
 
-    private static void Checks(ReportPage page, IReadOnlyList<StoredCableCheck> checks)
+    private static void Checks(ReportPage page, CarModel car, IReadOnlyList<StoredCableCheck> checks)
     {
-        page.Heading("Comprobaciones del cable");
+        page.Heading($"Comprobaciones del {car.Cable.Word()}");
         if (checks.Count == 0)
         {
             page.Paragraph("No se ha hecho ninguna.");
@@ -116,8 +116,9 @@ public static class ConnectionReport
             page.Paragraph($"{ReportPage.Date(check.At)} · {result.Summary}");
             page.Paragraph(string.Join(" · ", new[]
             {
-                result.Cable.Chip, result.Cable.Serial is { } serial ? $"n.º {serial}" : null,
-                result.Cable.LatencyMs is { } ms ? $"latencia {ms} ms" : null, result.Engine,
+                result.Cable.Firmware is null ? null : result.Cable.Product, result.Cable.Firmware ?? result.Cable.Chip,
+                result.Cable.Serial is { } serial ? $"n.º {serial}" : null,
+                result.Cable.LatencyMs is { } ms ? $"latencia {ms} ms" : null, car.NeedsBmwData ? result.Engine : null,
                 result.Voltage is { } volts ? $"{volts.ToString("0.0", ReportPage.Spanish)} V" : null,
             }.OfType<string>()), "muted");
             if (result.Series.Count > 0)
@@ -134,11 +135,14 @@ public static class ConnectionReport
         }
     }
 
-    private static void Modules(ReportPage page, IReadOnlyList<ModuleSummary> modules)
+    /// <remarks>La variante es cosa de las tablas de BMW: en los demás coches no dice nada.</remarks>
+    private static void Modules(ReportPage page, CarModel car, IReadOnlyList<ModuleSummary> modules)
     {
+        string?[] Row(string address, string name, string? variant, params string?[] rest) =>
+            car.NeedsBmwData ? [address, name, variant, .. rest] : [address, name, .. rest];
+
         page.Heading("Centralitas");
-        page.Table(["Dirección", "Centralita", "Variante", "Pieza", "Última lectura", "Averías"], modules.Select(m => (IReadOnlyList<string?>)
-        [
+        page.Table(Row("Dirección", "Centralita", "Variante", "Pieza", "Última lectura", "Averías")!, modules.Select(m => (IReadOnlyList<string?>)Row(
             $"0x{m.Address:X2}", $"{m.ShortName} · {m.Name}",
             m.Sgbd is null ? "no identificada" : m.Immature ? $"{m.Sgbd} (provisional)" : m.Sgbd, m.PartNumber,
             m.State switch
@@ -148,8 +152,7 @@ public static class ConnectionReport
                 ModuleState.Unreadable => $"no se leyó: {m.Problem}",
                 _ => "leída",
             },
-            m.State is ModuleState.NoFaults or ModuleState.Faults ? $"{m.FaultCount}" : null,
-        ]));
+            m.State is ModuleState.NoFaults or ModuleState.Faults ? $"{m.FaultCount}" : null)));
     }
 
     private static void Scans(ReportPage page, ConnectionFacts facts)
@@ -174,12 +177,14 @@ public static class ConnectionReport
         ]));
     }
 
-    private static void Requests(ReportPage page, IReadOnlyList<RequestCount> requests)
+    private static void Requests(ReportPage page, CarModel car, IReadOnlyList<RequestCount> requests)
     {
         page.Heading("Qué se ha enviado al coche");
-        page.Paragraph("Las lecturas automáticas que salen bien (valores en vivo, tensión y velocidad) no se anotan: serían miles.", "muted");
+        page.Paragraph(
+            "Solo a este, desde que se usa la aplicación. Las lecturas automáticas que salen bien (valores en vivo, tensión y velocidad) " +
+            "no se anotan: serían miles.", "muted");
         page.Table(
-            ["Petición", "A quién", "Veces", "Bien", "Rechazadas", "Sin respuesta", "Dañadas", "Fallo del cable", "Repetidas", "Media"],
+            ["Petición", "A quién", "Veces", "Bien", "Rechazadas", "Sin respuesta", "Dañadas", $"Fallo del {car.Cable.Word()}", "Repetidas", "Media"],
             requests.GroupBy(r => (Kind: Name(r), r.Addressing)).Select(group => (IReadOnlyList<string?>)
             [
                 group.Key.Kind, group.Key.Addressing == "functional" ? "a todas" : "a una",
@@ -187,13 +192,15 @@ public static class ConnectionReport
                 $"{group.Sum(r => r.Damaged)}", $"{group.Sum(r => r.CableError)}", $"{group.Sum(r => r.Resent)}",
                 Milliseconds(group.Sum(r => r.AverageMs * r.Sent) / group.Sum(r => r.Sent)),
             ]));
-        page.Paragraph(
-            "A una pregunta a todas contestan varias centralitas: por eso puede haber más respuestas que veces. Una lectura que se queda " +
-            "sin respuesta, o a la que le llega dañada, se intenta una segunda vez y aquí cuenta como una. «Repetidas»: se perdió su eco, " +
-            "que lo devuelve el propio cable. Con un cable bueno son cero.", "muted");
+        const string Retried =
+            "Una lectura que se queda sin respuesta, o a la que le llega dañada, se intenta una segunda vez y aquí cuenta como una. ";
+        page.Paragraph(car.Cable == CableKind.Obd
+            ? Retried + "«Repetidas»: el adaptador no oyó bien la petición y se le volvió a escribir. Con uno bueno son cero."
+            : "A una pregunta a todas contestan varias centralitas: por eso puede haber más respuestas que veces. " + Retried +
+                "«Repetidas»: se perdió su eco, que lo devuelve el propio cable. Con un cable bueno son cero.", "muted");
     }
 
-    private static void Failures(ReportPage page, IReadOnlyList<TelegramRecord> failures)
+    private static void Failures(ReportPage page, CarModel car, IReadOnlyList<TelegramRecord> failures)
     {
         if (failures.Count == 0)
         {
@@ -204,7 +211,7 @@ public static class ConnectionReport
         page.Table(["Cuándo", "Dirección", "Petición", "Qué pasó", "Tardó", "Motor de diagnosis"], failures.Select(f => (IReadOnlyList<string?>)
         [
             f.At.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss", ReportPage.Spanish), $"0x{f.Address:X2}", f.Request,
-            Enum.TryParse<ExchangeStatus>(f.Status, out var status) ? Describe(status) : f.Status, Milliseconds(f.DurationMs), f.Error,
+            Enum.TryParse<ExchangeStatus>(f.Status, out var status) ? Describe(status, car) : f.Status, Milliseconds(f.DurationMs), f.Error,
         ]));
     }
 
@@ -248,12 +255,12 @@ public static class ConnectionReport
             _ => "2C 10 … · valores en vivo",
         };
 
-    private static string Describe(ExchangeStatus status) => status switch
+    private static string Describe(ExchangeStatus status, CarModel car) => status switch
     {
         ExchangeStatus.NoResponse => "sin respuesta",
         ExchangeStatus.StillBusy => "pidió tiempo y no contestó",
         ExchangeStatus.CommError => "respuesta dañada",
-        ExchangeStatus.CableError => "fallo del cable",
+        ExchangeStatus.CableError => $"fallo del {car.Cable.Word()}",
         _ => status.ToString(),
     };
 

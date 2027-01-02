@@ -161,7 +161,8 @@ public static class HtmlReport
         }
 
         html.Append("</td></tr><tr><th>Estado</th><td>").Append(Presence(fault.Status))
-            .Append(fault.Status.WarningLamp ? " · puede encender un testigo" : "").Append(" · gravedad ")
+            .Append(fault.Status.WarningLamp ? " · puede encender un testigo" : "")
+            .Append(fault.Status.Permanent ? " · permanente: solo la quita el propio coche" : "").Append(" · gravedad ")
             .Append(Name(fault.Severity.Level).ToLowerInvariant()).Append("</td></tr>");
         if (fault.Hint is { } hint)
         {

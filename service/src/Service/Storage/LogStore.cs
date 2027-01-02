@@ -2,15 +2,17 @@ using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using ObdCarScan.Diagnostics.Bus;
 using ObdCarScan.Diagnostics.Policy;
+using ObdCarScan.Diagnostics.Vehicle;
 
 namespace ObdCarScan.Service.Storage;
 
 public sealed record AuditEntry(long Id, DateTimeOffset At, string Kind, JsonElement Detail);
 
 /// <param name="Resent">Se perdió su eco y se envió dos veces.</param>
+/// <param name="Car">A qué coche se le preguntó; null si se anotó antes de la 2.3.0.</param>
 public sealed record TelegramRecord(
     long Id, DateTimeOffset At, string? JobId, string? JobKind, int Address, string Addressing, string Request,
-    string? Response, string Status, int? Nrc, double DurationMs, string? Error, bool Resent);
+    string? Response, string Status, int? Nrc, double DurationMs, string? Error, bool Resent, string? Car);
 
 /// <summary>Cuántas veces se ha enviado una petición y qué ha pasado con ella.</summary>
 /// <param name="Sent">Las que han salido por el cable: una pregunta a todas las centralitas es una, contesten las que contesten.</param>
@@ -32,19 +34,20 @@ public sealed record RequestCount(
 /// </remarks>
 public sealed partial class LogStore(Database database, TimeProvider time, ILogger<LogStore> logger)
 {
-    public void Telegram(Exchange exchange, Addressing addressing, string? jobId, string? jobKind) =>
+    public void Telegram(Exchange exchange, Addressing addressing, CarModel car, string? jobId, string? jobKind) =>
         Write(c => c.Execute(
             """
             INSERT INTO telegram(at, job_id, job_kind, address, addressing, request_hex, response_hex, status, nrc,
-                duration_ms, error, resent)
-            VALUES ($at, $job, $kind, $address, $addressing, $request, $response, $status, $nrc, $duration, $error, $resent)
+                duration_ms, error, resent, model)
+            VALUES ($at, $job, $kind, $address, $addressing, $request, $response, $status, $nrc, $duration, $error, $resent, $model)
             """,
             ("$at", exchange.StartedAt.Stamp()), ("$job", jobId), ("$kind", jobKind), ("$address", (int)exchange.Address),
             ("$addressing", addressing == Addressing.Functional ? "functional" : "physical"),
             ("$request", Convert.ToHexString(exchange.Request)),
             ("$response", exchange.Response is null ? null : Convert.ToHexString(exchange.Response)),
             ("$status", exchange.Status.ToString()), ("$nrc", (int?)exchange.NegativeResponseCode),
-            ("$duration", exchange.Duration.TotalMilliseconds), ("$error", exchange.Error), ("$resent", exchange.Resent ? 1 : 0)));
+            ("$duration", exchange.Duration.TotalMilliseconds), ("$error", exchange.Error), ("$resent", exchange.Resent ? 1 : 0),
+            ("$model", car.Id)));
 
     public void Audit(string kind, object detail) =>
         Write(c => c.Execute(
@@ -73,36 +76,43 @@ public sealed partial class LogStore(Database database, TimeProvider time, ILogg
 
     public IReadOnlyList<TelegramRecord> Telegrams(int limit, string? jobId = null) => database.Read(c => c.Query(
         """
-        SELECT id, at, job_id, job_kind, address, addressing, request_hex, response_hex, status, nrc, duration_ms, error, resent
+        SELECT id, at, job_id, job_kind, address, addressing, request_hex, response_hex, status, nrc, duration_ms, error, resent,
+            model
         FROM telegram WHERE $job IS NULL OR job_id = $job ORDER BY id DESC LIMIT $limit
         """,
         r => new TelegramRecord(r.GetInt64(0), r.Time(1), r.TextOrNull(2), r.TextOrNull(3), r.GetInt32(4),
             r.GetString(5), r.GetString(6), r.TextOrNull(7), r.GetString(8), (int?)r.LongOrNull(9), r.GetDouble(10),
-            r.TextOrNull(11), r.LongOrNull(12) == 1),
+            r.TextOrNull(11), r.LongOrNull(12) == 1, r.TextOrNull(13)),
         ("$limit", limit), ("$job", jobId)));
 
-    /// <summary>Todo lo anotado, contado por petición exacta.</summary>
+    /// <summary>Lo anotado de un coche. Lo de antes de la 2.3.0 no dice de cuál era: cuenta en los dos BMW, que eran los que había.</summary>
+    private const string OfThisCar = "(model = $model OR (model IS NULL AND $old))";
+
+    private static (string, object?)[] Of(CarModel car) => [("$model", car.Id), ("$old", car.Cable == CableKind.KDcan ? 1 : 0)];
+
+    /// <summary>Todo lo anotado de un coche, contado por petición exacta.</summary>
     /// <remarks>De una pregunta a todas se anota cada respuesta, con la misma hora: la del único envío.</remarks>
-    public IReadOnlyList<RequestCount> RequestCounts() => database.Read(c => c.Query(
-        """
+    public IReadOnlyList<RequestCount> RequestCounts(CarModel car) => database.Read(c => c.Query(
+        $"""
         SELECT request_hex, addressing, IIF(addressing = 'functional', COUNT(DISTINCT at), COUNT(*)),
             SUM(status = 'Ok'), SUM(status = 'Rejected'),
             SUM(status IN ('NoResponse', 'StillBusy')), SUM(status = 'CommError'), SUM(status = 'CableError'),
             IIF(addressing = 'functional', COUNT(DISTINCT IIF(resent = 1, at, NULL)), SUM(IFNULL(resent, 0))), AVG(duration_ms)
-        FROM telegram GROUP BY request_hex, addressing ORDER BY request_hex
+        FROM telegram WHERE {OfThisCar} GROUP BY request_hex, addressing ORDER BY request_hex
         """,
         r => new RequestCount(r.GetString(0), r.GetString(1), r.GetInt32(2), r.GetInt32(3), r.GetInt32(4), r.GetInt32(5),
-            r.GetInt32(6), r.GetInt32(7), r.GetInt32(8), r.GetDouble(9))));
+            r.GetInt32(6), r.GetInt32(7), r.GetInt32(8), r.GetDouble(9)),
+        Of(car)));
 
-    /// <summary>Las últimas peticiones que no se contestaron bien, la más reciente primero.</summary>
-    public IReadOnlyList<TelegramRecord> Failures(int limit) => database.Read(c => c.Query(
-        """
-        SELECT id, at, job_id, job_kind, address, addressing, request_hex, status, duration_ms, error, resent
-        FROM telegram WHERE status NOT IN ('Ok', 'Rejected') ORDER BY id DESC LIMIT $limit
+    /// <summary>Las últimas peticiones a un coche que no se contestaron bien, la más reciente primero.</summary>
+    public IReadOnlyList<TelegramRecord> Failures(CarModel car, int limit) => database.Read(c => c.Query(
+        $"""
+        SELECT id, at, job_id, job_kind, address, addressing, request_hex, status, duration_ms, error, resent, model
+        FROM telegram WHERE status NOT IN ('Ok', 'Rejected') AND {OfThisCar} ORDER BY id DESC LIMIT $limit
         """,
         r => new TelegramRecord(r.GetInt64(0), r.Time(1), r.TextOrNull(2), r.TextOrNull(3), r.GetInt32(4), r.GetString(5),
-            r.GetString(6), null, r.GetString(7), null, r.GetDouble(8), r.TextOrNull(9), r.LongOrNull(10) == 1),
-        ("$limit", limit)));
+            r.GetString(6), null, r.GetString(7), null, r.GetDouble(8), r.TextOrNull(9), r.LongOrNull(10) == 1, r.TextOrNull(11)),
+        [.. Of(car), ("$limit", limit)]));
 
     /// <summary>Cuántas anotaciones hay en total: lo que se exporta puede no llevarlas todas.</summary>
     public (long Audit, long Telegrams) Totals() => database.Read(c => (

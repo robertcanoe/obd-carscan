@@ -4,6 +4,7 @@ using ObdCarScan.CableSimulator;
 using ObdCarScan.Diagnostics.Protocol;
 using ObdCarScan.Diagnostics.Scanning;
 using ObdCarScan.Diagnostics.Sources;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Cable;
 using ObdCarScan.Service.Connection;
 using ObdCarScan.Service.Reports;
@@ -165,13 +166,13 @@ public sealed class ConnectionEvidenceTests : IDisposable
             .Where(r => r.Data[0] is 0x17 or 0x18 or 0x22 || r.Target == 0xEF)
             .GroupBy(r => (Convert.ToHexString(r.Data), r.Target == 0xEF))
             .ToDictionary(g => g.Key, g => g.Count());
-        var told = service.Service<LogStore>().RequestCounts()
+        var told = service.Service<LogStore>().RequestCounts(CarModel.E90)
             .Where(c => c.Request[..2] is "17" or "18" or "22" || c.Addressing == "functional")
             .ToDictionary(c => (c.Request, c.Addressing == "functional"), c => c.Sent);
 
         Assert.Equal(received, told);
         Assert.Equal(2, told[("1A80", true)]);
-        Assert.Equal(32, service.Service<LogStore>().RequestCounts().Single(c => c.Addressing == "functional").Ok);
+        Assert.Equal(32, service.Service<LogStore>().RequestCounts(CarModel.E90).Single(c => c.Addressing == "functional").Ok);
     }
 
     [Fact]

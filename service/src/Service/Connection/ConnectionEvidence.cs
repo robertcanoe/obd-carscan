@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using ObdCarScan.Diagnostics.Policy;
+using ObdCarScan.Diagnostics.Vehicle;
 using ObdCarScan.Service.Cable;
 using ObdCarScan.Service.Faults;
 using ObdCarScan.Service.Live;
@@ -29,11 +30,13 @@ public sealed class ConnectionEvidence(
     public string Report()
     {
         var car = Car;
-        var engine = views.Inventory().Modules.FirstOrDefault(m => m.Address == cars.Current.EngineAddress)?.Sgbd;
+        var model = cars.Current;
+        var engine = views.Inventory().Modules.FirstOrDefault(m => m.Address == model.EngineAddress)?.Sgbd;
         return ConnectionReport.Write(new ConnectionFacts(
-            cars.Current, time.GetUtcNow(), database.Origin, Computer(), !writes.IsOpen, profile.Store is not null, Describe(session.Snapshot),
-            session.Snapshot.Adapter, ports.Scan(), checks.Recent(), Repeated(), views.Inventory().Modules,
-            car is null ? [] : scans.List(RecentScans, car.Id), log.RequestCounts(), log.Failures(RecentFailures),
+            model, time.GetUtcNow(), database.Origin, Computer(), !writes.IsOpen, profile.Store is not null,
+            Describe(session.Snapshot, model.Cable.Word()), session.Snapshot.Adapter, ports.Scan(),
+            [.. checks.Recent().Where(c => c.Result.Kind == model.Cable)], Repeated(), views.Inventory().Modules,
+            car is null ? [] : scans.List(RecentScans, car.Id), log.RequestCounts(model), log.Failures(model, RecentFailures),
             engine is null ? new Dictionary<string, DateTimeOffset>() : catalog.Validated(car?.Vin, engine)));
     }
 
@@ -41,12 +44,13 @@ public sealed class ConnectionEvidence(
         ? $"{RuntimeInformation.OSDescription}, núcleo {Environment.OSVersion.Version}"
         : RuntimeInformation.OSDescription;
 
-    private static string Describe(SessionSnapshot session) => session.State switch
+    /// <param name="thing">Con qué se conecta ese coche: «cable» o «adaptador».</param>
+    private static string Describe(SessionSnapshot session, string thing) => session.State switch
     {
         ConnectionState.Connected => "Conectado con el coche.",
         ConnectionState.CarSilent => "El coche no contesta.",
-        ConnectionState.CableReady => "Cable en el USB, sin respuesta del coche.",
-        ConnectionState.CableBlocked => "El cable no se puede abrir.",
-        _ => session.WantsConnection ? "Sin cable." : "Sin conectar.",
+        ConnectionState.CableReady => $"El {thing} está en el USB, sin respuesta del coche.",
+        ConnectionState.CableBlocked => $"El {thing} no se puede abrir.",
+        _ => session.WantsConnection ? $"Sin {thing}." : "Sin conectar.",
     } + (session.Problem is null ? "" : $" {session.Problem}");
 }
