@@ -14,22 +14,45 @@ internal sealed class SystemAdapterPort : IAdapterPort
 
     public SystemAdapterPort(string name, int speed)
     {
-        _serial = new SerialPort(name, speed, Parity.None, 8, StopBits.One)
+        _serial = Open(name, speed);
+        _stream = _serial.BaseStream;
+    }
+
+    /// <summary>
+    /// Con las líneas DTR y RTS puestas, como hace cualquier programa. Hay puertos que no las tienen, y a un adaptador no le hacen falta:
+    /// entonces, sin ellas.
+    /// </summary>
+    private static SerialPort Open(string name, int speed)
+    {
+        try
+        {
+            return Open(name, speed, lines: true);
+        }
+        catch (IOException)
+        {
+            // Si el motivo era otro, vuelve a fallar igual.
+            return Open(name, speed, lines: false);
+        }
+    }
+
+    private static SerialPort Open(string name, int speed, bool lines)
+    {
+        var serial = new SerialPort(name, speed, Parity.None, 8, StopBits.One)
         {
             Handshake = Handshake.None,
             WriteTimeout = WriteTimeoutMs,
             ReadTimeout = WriteTimeoutMs,
-            DtrEnable = true,
-            RtsEnable = true,
+            DtrEnable = lines,
+            RtsEnable = lines,
         };
         try
         {
-            _serial.Open();
-            _stream = _serial.BaseStream;
+            serial.Open();
+            return serial;
         }
         catch
         {
-            _serial.Dispose();
+            serial.Dispose();
             throw;
         }
     }

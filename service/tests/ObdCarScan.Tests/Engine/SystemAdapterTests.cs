@@ -93,6 +93,12 @@ public sealed class SystemAdapterTests
 
         var missing = Assert.ThrowsAny<BusOpenException>(() => AdapterBus.OpenSerial("/dev/no-existe", CarModel.Rapid));
         Assert.IsNotType<NotAnAdapterException>(missing);
+        if (Environment.UserName == "root")
+        {
+            // A un administrador se le deja abrir también el que tiene otro programa: eso se comprueba en la integración continua.
+            return;
+        }
+
         using var terminal = new PseudoTerminal();
         using (terminal.TakeExclusively())
         {

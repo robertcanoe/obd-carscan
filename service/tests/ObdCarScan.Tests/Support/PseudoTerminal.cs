@@ -5,8 +5,8 @@ namespace ObdCarScan.Tests.Support;
 
 /// <summary>
 /// Una pseudoterminal de Linux: para el programa es un puerto serie del sistema y la prueba tiene el otro extremo. Al colgar
-/// (<see cref="HangUp"/>) el núcleo la deja en el mismo estado que a un USB serie desenchufado. No tiene líneas de control (DTR,
-/// RTS), así que el motor no puede hacer con ella un intercambio completo.
+/// (<see cref="HangUp"/>) el núcleo la deja en el mismo estado que a un USB serie desenchufado. En muchos núcleos no tiene líneas de
+/// control (DTR, RTS): EdiabasLib no puede hacer con ella un intercambio completo, y el adaptador tiene que abrirse sin ellas.
 /// </summary>
 internal sealed class PseudoTerminal : IDisposable
 {
